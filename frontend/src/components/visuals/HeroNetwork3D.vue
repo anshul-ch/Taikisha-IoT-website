@@ -39,6 +39,7 @@ let pointsGeo: THREE.BufferGeometry | null = null;
 let linesGeo: THREE.BufferGeometry | null = null;
 let cursorBeacon: THREE.Mesh | null = null;
 let cursorRing: THREE.Mesh | null = null;
+let telemetryRingGroup: THREE.Group | null = null;
 
 const baseCoords: Array<{ x: number; z: number; col: number; row: number }> = [];
 const lineIndexPairs: Array<[number, number]> = [];
@@ -262,6 +263,38 @@ function buildNetworkField(targetScene: THREE.Scene): void {
   );
   cursorRing.rotation.x = -Math.PI / 2;
   fieldGroup.add(cursorRing);
+
+  // Subtle architectural wireframe telemetry ring hovering cleanly over the data mesh (zero planet/moons)
+  telemetryRingGroup = new THREE.Group();
+  telemetryRingGroup.position.set(5.4, 2.3, -2.6);
+  telemetryRingGroup.rotation.set(0.58, -0.32, 0.24);
+
+  const outerWireTorus = new THREE.Mesh(
+    new THREE.TorusGeometry(3.45, 0.16, 12, 64),
+    new THREE.MeshBasicMaterial({
+      color: 0x2678c5,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.28,
+    }),
+  );
+  telemetryRingGroup.add(outerWireTorus);
+
+  const innerFineRing = new THREE.LineLoop(
+    new THREE.BufferGeometry().setFromPoints(
+      Array.from({ length: 96 }, (_, i) => {
+        const theta = (i / 96) * Math.PI * 2;
+        return new THREE.Vector3(Math.cos(theta) * 2.55, Math.sin(theta) * 2.55, 0);
+      }),
+    ),
+    new THREE.LineBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.42,
+    }),
+  );
+  telemetryRingGroup.add(innerFineRing);
+  targetScene.add(telemetryRingGroup);
 }
 
 function updateNetworkGeometry(t: number): void {
@@ -328,7 +361,7 @@ function initThree(): void {
 
     scene = new THREE.Scene();
     scene.background = null;
-    scene.fog = new THREE.FogExp2(0x09090b, 0.017);
+    scene.fog = new THREE.FogExp2(0x0b111e, 0.017);
 
     camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
     camera.position.set(-0.8, 4.3, 14.5);
@@ -403,6 +436,12 @@ function initThree(): void {
         camera.lookAt(1.8 + smoothNx * 0.35, -0.2 - smoothNy * 0.18, -1.0);
 
         updateNetworkGeometry(elapsed);
+
+        if (telemetryRingGroup) {
+          telemetryRingGroup.rotation.z = 0.24 + elapsed * 0.09;
+          telemetryRingGroup.rotation.y = -0.32 + smoothNx * 0.22;
+          telemetryRingGroup.rotation.x = 0.58 - smoothNy * 0.14;
+        }
       }
 
       renderer.render(scene, camera);
@@ -466,14 +505,14 @@ onUnmounted(() => {
       <path d="M0 660 Q380 545 740 615 T1440 555" stroke="#7DD3FC" stroke-width="1" />
     </svg>
 
-    <!-- Balanced Left Pure Carbon (#09090B) Readability Scrim Letting 3D Data Mesh Glow Prominently -->
+    <!-- Balanced Left Executive Graphite (#0B111E) Readability Scrim Letting 3D Data Mesh & Ring Glow Prominently -->
     <div
       class="absolute inset-0 z-[2]"
-      style="background: linear-gradient(90deg, rgba(9, 9, 11, 0.9) 0%, rgba(9, 9, 11, 0.48) 44%, rgba(9, 9, 11, 0) 82%);"
+      style="background: linear-gradient(90deg, rgba(11, 17, 30, 0.92) 0%, rgba(11, 17, 30, 0.54) 45%, rgba(11, 17, 30, 0.05) 84%);"
     />
     <div
-      class="absolute inset-x-0 bottom-0 h-24 z-[2]"
-      style="background: linear-gradient(0deg, rgba(9, 9, 11, 0.96) 0%, rgba(9, 9, 11, 0) 100%);"
+      class="absolute inset-x-0 bottom-0 h-28 z-[2]"
+      style="background: linear-gradient(0deg, rgba(11, 17, 30, 0.98) 0%, rgba(11, 17, 30, 0) 100%);"
     />
   </div>
 </template>

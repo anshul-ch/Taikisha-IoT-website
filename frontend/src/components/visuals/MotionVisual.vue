@@ -496,8 +496,8 @@ function initThreeScene(): void {
     const height = Math.max(1, mount.clientHeight || 340);
 
     scene = new THREE.Scene();
-    // Neutral Apple Studio backdrop (#F5F5F7) — zero bright-blue or muddy navy background
-    const bgColor = 0xf5f5f7;
+    // Crisp MNC Cool-Ice Studio backdrop (#F4F7FB) — zero clashing bright-blue background
+    const bgColor = 0xf4f7fb;
     scene.background = new THREE.Color(bgColor);
     scene.fog = new THREE.Fog(bgColor, 14, 28);
 
@@ -545,7 +545,7 @@ function initThreeScene(): void {
 
     // Clean Neutral Apple Studio Floor & Architectural Grid
     const floorMat = new THREE.MeshStandardMaterial({
-      color: 0xf5f5f7,
+      color: 0xf4f7fb,
       roughness: 0.92,
       metalness: 0.02,
     });
@@ -554,7 +554,7 @@ function initThreeScene(): void {
     floor.receiveShadow = true;
     scene.add(floor);
 
-    const grid = new THREE.GridHelper(16, 32, 0xd4d4d8, 0xe4e4e7);
+    const grid = new THREE.GridHelper(16, 32, 0xcbd5e1, 0xe2e8f0);
     grid.position.y = 0.004;
     scene.add(grid);
 
@@ -805,21 +805,27 @@ onUnmounted(() => {
   }
   beltSlats.length = 0;
 });
+
+function setTab(tab: 'rig' | 'conveyor'): void {
+  activeTab.value = tab;
+}
+
+defineExpose({ setTab });
 </script>
 
 <template>
-  <div ref="wrapperRef" class="w-full bg-white text-[#1D1D1F] overflow-hidden">
-    <!-- Crisp Apple Studio Header Bar -->
-    <div class="px-5 py-3.5 bg-white border-b border-black/[0.06] flex flex-wrap items-center justify-between gap-3">
+  <div ref="wrapperRef" class="w-full bg-white text-[#0F172A] overflow-hidden">
+    <!-- Crisp MNC Studio Header Bar -->
+    <div class="px-5 py-3.5 bg-white border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-2.5">
-        <span class="w-2.5 h-2.5 rounded-full bg-[#2678C5]" aria-hidden="true" />
-        <span class="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1D1D1F]">
+        <span class="w-2.5 h-2.5 rounded-full bg-[#0284C7]" aria-hidden="true" />
+        <span class="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#0F172A]">
           i-Motion · 3D Control &amp; Robotics Studio
         </span>
       </div>
 
       <div
-        class="inline-flex rounded-xl border border-black/[0.07] bg-[#F5F5F7] p-0.5 text-xs font-semibold gap-0.5"
+        class="inline-flex rounded-xl border border-[#E2E8F0] bg-[#F4F7FB] p-0.5 text-xs font-semibold gap-0.5"
         role="tablist"
         aria-label="i-Motion 3D prototype scenes"
       >
@@ -830,8 +836,8 @@ onUnmounted(() => {
           class="min-h-[32px] px-3.5 rounded-lg transition-all"
           :class="
             activeTab === 'rig'
-              ? 'bg-white text-[#1D1D1F] shadow-xs'
-              : 'text-[#6E6E73] hover:text-[#1D1D1F]'
+              ? 'bg-white text-[#0F172A] shadow-xs'
+              : 'text-[#475569] hover:text-[#0F172A]'
           "
           @click="activeTab = 'rig'"
         >
@@ -844,8 +850,8 @@ onUnmounted(() => {
           class="min-h-[32px] px-3.5 rounded-lg transition-all"
           :class="
             activeTab === 'conveyor'
-              ? 'bg-white text-[#1D1D1F] shadow-xs'
-              : 'text-[#6E6E73] hover:text-[#1D1D1F]'
+              ? 'bg-white text-[#0F172A] shadow-xs'
+              : 'text-[#475569] hover:text-[#0F172A]'
           "
           @click="activeTab = 'conveyor'"
         >
@@ -854,8 +860,8 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <!-- Neutral #F5F5F7 Studio 3D Viewport (Zero Bright-Blue Background) -->
-    <div class="relative w-full bg-[#F5F5F7] border-b border-black/[0.06]" :class="wide ? 'h-[360px]' : 'h-[310px] sm:h-[345px]'">
+    <!-- Crisp Cool-Ice #F4F7FB Studio 3D Viewport (Zero Bright-Blue Background) -->
+    <div class="relative w-full bg-[#F4F7FB] border-b border-[#E2E8F0]" :class="wide ? 'h-[360px]' : 'h-[310px] sm:h-[345px]'">
       <div
         v-if="webglSupported"
         ref="canvasMountRef"
@@ -873,13 +879,13 @@ onUnmounted(() => {
         <svg viewBox="0 0 480 220" class="w-full max-w-md h-auto" fill="none">
           <rect x="40" y="168" width="400" height="12" rx="4" fill="#D4D4D8" />
           <rect x="200" y="136" width="80" height="32" rx="6" fill="#2678C5" />
-          <line x1="240" y1="136" x2="240" y2="46" stroke="#1D1D1F" stroke-width="6" stroke-linecap="round" />
+          <line x1="240" y1="136" x2="240" y2="46" stroke="#0F172A" stroke-width="6" stroke-linecap="round" />
           <circle cx="240" cy="46" r="14" fill="#2678C5" />
         </svg>
       </div>
 
       <!-- Subtle Studio Mode Badge -->
-      <div class="pointer-events-none absolute top-3 left-3 z-10 inline-flex items-center gap-2 rounded-xl bg-white/90 backdrop-blur-md border border-black/[0.07] px-3 py-1.5 font-mono text-[10.5px] font-semibold text-[#1D1D1F] shadow-xs">
+      <div class="pointer-events-none absolute top-3 left-3 z-10 inline-flex items-center gap-2 rounded-xl bg-white/90 backdrop-blur-md border border-black/[0.07] px-3 py-1.5 font-mono text-[10.5px] font-semibold text-[#0F172A] shadow-xs">
         <span class="w-1.5 h-1.5 rounded-full bg-[#2678C5]" />
         <span>
           {{ activeTab === 'rig' ? 'Raspberry Pi · Python PID Loop' : 'i-Vision + 6-Axis Conveyor Sync' }}
@@ -893,7 +899,7 @@ onUnmounted(() => {
 
     <!-- Bottom Interactive Telemetry & Control Strip -->
     <div v-if="activeTab === 'rig'" class="p-4 sm:p-5 bg-white space-y-4">
-      <div class="rounded-2xl border border-black/[0.06] bg-[#F5F5F7] px-3.5 py-2.5">
+      <div class="rounded-2xl border border-[#E2E8F0] bg-[#F4F7FB] px-3.5 py-2.5">
         <div class="flex items-center justify-between font-mono text-[10px] text-[#6E6E73] mb-1">
           <span class="uppercase tracking-wider font-semibold">Live Pendulum Tilt Telemetry (deg)</span>
           <span class="text-[#2678C5] font-semibold">Setpoint 0.0°</span>
@@ -913,21 +919,21 @@ onUnmounted(() => {
 
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="grid grid-cols-3 gap-2.5 font-mono flex-1 min-w-[230px]">
-          <div class="rounded-xl border border-black/[0.06] bg-[#F5F5F7] px-3 py-2">
+          <div class="rounded-xl border border-[#E2E8F0] bg-[#F4F7FB] px-3 py-2">
             <p class="text-[10px] uppercase text-[#6E6E73]">Tilt Angle</p>
-            <p class="mt-0.5 text-sm font-bold text-[#1D1D1F] tabular-nums">
+            <p class="mt-0.5 text-sm font-bold text-[#0F172A] tabular-nums">
               {{ tiltDegrees >= 0 ? '+' : '' }}{{ tiltDegrees.toFixed(1) }}°
             </p>
           </div>
-          <div class="rounded-xl border border-black/[0.06] bg-[#F5F5F7] px-3 py-2">
+          <div class="rounded-xl border border-[#E2E8F0] bg-[#F4F7FB] px-3 py-2">
             <p class="text-[10px] uppercase text-[#6E6E73]">Controller</p>
             <p class="mt-0.5 text-xs font-bold text-[#2678C5] tabular-nums">RPi · 200 Hz</p>
           </div>
-          <div class="rounded-xl border border-black/[0.06] bg-[#F5F5F7] px-3 py-2">
+          <div class="rounded-xl border border-[#E2E8F0] bg-[#F4F7FB] px-3 py-2">
             <p class="text-[10px] uppercase text-[#6E6E73]">State</p>
             <p
               class="mt-0.5 text-xs font-bold"
-              :class="isRecovering ? 'text-[#2678C5]' : 'text-[#1D1D1F]'"
+              :class="isRecovering ? 'text-[#2678C5]' : 'text-[#0F172A]'"
             >
               {{ isRecovering ? 'Recovering' : 'Stabilized' }}
             </p>
@@ -944,7 +950,7 @@ onUnmounted(() => {
           </button>
           <button
             type="button"
-            class="min-h-[40px] px-4 rounded-xl border border-black/[0.1] bg-white text-[#1D1D1F] text-xs font-semibold hover:border-[#2678C5] hover:text-[#2678C5] transition-colors"
+            class="min-h-[40px] px-4 rounded-xl border border-black/[0.1] bg-white text-[#0F172A] text-xs font-semibold hover:border-[#2678C5] hover:text-[#2678C5] transition-colors"
             @click="resetRig"
           >
             Reset
@@ -955,17 +961,17 @@ onUnmounted(() => {
 
     <div v-else class="p-4 sm:p-5 bg-white">
       <div class="grid grid-cols-3 gap-3 font-mono">
-        <div class="rounded-xl border border-black/[0.06] bg-[#F5F5F7] px-3.5 py-2.5">
+        <div class="rounded-xl border border-[#E2E8F0] bg-[#F4F7FB] px-3.5 py-2.5">
           <p class="text-[10px] uppercase text-[#6E6E73]">Active Phase</p>
           <p class="mt-0.5 text-xs font-bold text-[#2678C5] truncate">{{ activePhaseLabel }}</p>
         </div>
-        <div class="rounded-xl border border-black/[0.06] bg-[#F5F5F7] px-3.5 py-2.5">
+        <div class="rounded-xl border border-[#E2E8F0] bg-[#F4F7FB] px-3.5 py-2.5">
           <p class="text-[10px] uppercase text-[#6E6E73]">Tracking Sync</p>
-          <p class="mt-0.5 text-sm font-bold text-[#1D1D1F] tabular-nums">±0.4 mm</p>
+          <p class="mt-0.5 text-sm font-bold text-[#0F172A] tabular-nums">±0.4 mm</p>
         </div>
-        <div class="rounded-xl border border-black/[0.06] bg-[#F5F5F7] px-3.5 py-2.5">
+        <div class="rounded-xl border border-[#E2E8F0] bg-[#F4F7FB] px-3.5 py-2.5">
           <p class="text-[10px] uppercase text-[#6E6E73]">Picked Units</p>
-          <p class="mt-0.5 text-sm font-bold text-[#1D1D1F] tabular-nums">{{ pickedCount }}</p>
+          <p class="mt-0.5 text-sm font-bold text-[#0F172A] tabular-nums">{{ pickedCount }}</p>
         </div>
       </div>
     </div>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import RevealText, { type RevealLineSpec } from '@/components/RevealText.vue';
 import TechIcon, { type TechIconName } from '@/components/common/TechIcon.vue';
 import { scrollToModule } from '@/composables/useLenisScroll';
 import { useTextChoreography } from '@/composables/useTextChoreography';
@@ -98,14 +99,19 @@ const ARCH_MODULES: ArchModule[] = [
     subtitle: 'Autonomous Robotics',
     icon: 'bot',
     x: 900,
-    accent: '#D97706',
-    accentSoft: '#FFFBEB',
-    accentText: '#B45309',
+    accent: '#0284C7',
+    accentSoft: '#E0F2FE',
+    accentText: '#0369A1',
     peers: ['i-vision'],
     hardwareIds: ['robotics', 'camera'],
     standaloneNote: 'Validates deterministic Python edge control loops on self-balancing inverted pendulum prototypes.',
     integratedNote: 'Combines i-Vision camera tracking with conveyor encoders for automated robotic pick-and-place.',
   },
+];
+
+const archHeadlineLines: RevealLineSpec[] = [
+  { text: 'Standalone Power.', class: 'text-[#64748B]' },
+  { text: 'Integrated Intelligence.', class: 'text-[#0F172A]' },
 ];
 
 const HARDWARE_STATIONS: HardwareStation[] = [
@@ -198,11 +204,11 @@ function handleModuleClick(id: ModuleId): void {
         >
           MODULAR ARCHITECTURE
         </p>
-        <h2 class="font-display text-fluid-h2 font-bold text-[#0F172A]">
-          <span data-choreo="headline-primary" class="inline-block">Standalone Power.</span>
-          {{ ' ' }}
-          <span data-choreo="headline-accent" class="inline-block text-[#2678C5]">Integrated Intelligence.</span>
-        </h2>
+        <RevealText
+          tag="h2"
+          :lines="archHeadlineLines"
+          class="font-display text-fluid-h2 font-bold"
+        />
         <p
           data-choreo="lead"
           class="text-fluid-lead text-[#475569]"
@@ -214,7 +220,7 @@ function handleModuleClick(id: ModuleId): void {
 
       <!-- Clean Light Architectural Segmented Switch -->
       <div
-        class="inline-flex self-start lg:self-auto rounded-xl border border-[#DCE4EE] bg-white p-1 text-xs font-semibold gap-1 shrink-0 shadow-[0_6px_18px_-10px_rgba(15,23,42,0.12)]"
+        class="inline-flex self-start lg:self-auto rounded-xl border border-[#E2E8F0] bg-white p-1 text-xs font-semibold gap-1 shrink-0 shadow-[0_6px_18px_-10px_rgba(15,23,42,0.12)]"
         role="tablist"
         aria-label="Architecture deployment mode"
       >
@@ -249,22 +255,30 @@ function handleModuleClick(id: ModuleId): void {
       </div>
     </div>
 
-    <!-- Clean Bright Architectural Diagram Frame with Subtle Light Engineering Grid (#E2E8F0) -->
-    <div class="relative rounded-2xl border border-[#DCE4EE] bg-[#F8FAFC]/90 p-5 sm:p-7 lg:p-9 overflow-hidden shadow-[0_10px_30px_-16px_rgba(15,23,42,0.08)]">
-      <!-- Subtle Light Engineering Coordinate Grid Backdrop (#E2E8F0) -->
+    <!-- kore.ai-Inspired Crosshair Architectural Grid Frame (#F4F7FB + 1px #E2E8F0 Gridlines + Corner Crosshairs) -->
+    <div class="relative rounded-2xl border border-[#E2E8F0] bg-[#F4F7FB] p-6 sm:p-8 lg:p-10 overflow-hidden shadow-[0_14px_34px_-18px_rgba(15,23,42,0.1)]">
+      <!-- Subtle 1px Architectural Coordinate Gridlines (#E2E8F0) -->
       <div
-        class="pointer-events-none absolute inset-0 opacity-75"
+        class="pointer-events-none absolute inset-0 opacity-85"
         style="
           background-image:
-            linear-gradient(to right, rgba(226, 232, 240, 0.85) 1px, transparent 1px),
-            linear-gradient(to bottom, rgba(226, 232, 240, 0.85) 1px, transparent 1px);
+            linear-gradient(to right, rgba(226, 232, 240, 0.95) 1px, transparent 1px),
+            linear-gradient(to bottom, rgba(226, 232, 240, 0.95) 1px, transparent 1px);
           background-size: 48px 48px;
         "
         aria-hidden="true"
       />
 
+      <!-- Crisp + Corner & Midpoint Engineering Crosshairs -->
+      <span class="pointer-events-none absolute top-2.5 left-3 font-mono text-xs font-semibold text-[#94A3B8] select-none" aria-hidden="true">+</span>
+      <span class="pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 font-mono text-xs font-semibold text-[#CBD5E1] select-none hidden sm:inline" aria-hidden="true">+</span>
+      <span class="pointer-events-none absolute top-2.5 right-3 font-mono text-xs font-semibold text-[#94A3B8] select-none" aria-hidden="true">+</span>
+      <span class="pointer-events-none absolute bottom-2.5 left-3 font-mono text-xs font-semibold text-[#94A3B8] select-none" aria-hidden="true">+</span>
+      <span class="pointer-events-none absolute bottom-2.5 left-1/2 -translate-x-1/2 font-mono text-xs font-semibold text-[#CBD5E1] select-none hidden sm:inline" aria-hidden="true">+</span>
+      <span class="pointer-events-none absolute bottom-2.5 right-3 font-mono text-xs font-semibold text-[#94A3B8] select-none" aria-hidden="true">+</span>
+
       <div class="relative z-10">
-        <!-- LAYER 1: 5 Equal-Width Pure White Module Columns (Exact Centers at x = 100, 300, 500, 700, 900) -->
+        <!-- LAYER 1: 5 Equal-Width Pure White rounded-2xl Module Columns (Exact Centers at x = 100, 300, 500, 700, 900) -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-y-4 sm:gap-4 lg:gap-0">
           <div
             v-for="mod in ARCH_MODULES"
@@ -274,7 +288,7 @@ function handleModuleClick(id: ModuleId): void {
           >
             <button
               type="button"
-              class="group relative w-full rounded-xl bg-white border-x border-b border-t-2 p-4 sm:p-5 text-left transition-all duration-200 focus-visible:outline-none overflow-hidden"
+              class="group relative w-full rounded-2xl bg-white border-x border-b border-t-2 p-4 sm:p-5 text-left transition-all duration-200 focus-visible:outline-none overflow-hidden"
               :class="
                 isModuleFocused(mod.id)
                   ? '-translate-y-0.5'

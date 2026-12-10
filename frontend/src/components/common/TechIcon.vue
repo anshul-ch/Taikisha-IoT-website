@@ -2,12 +2,15 @@
 import { computed, type Component } from 'vue';
 import {
   Activity,
+  ArrowUpRight,
   BellRing,
   Bot,
   Box,
   Building2,
   Camera,
+  Check,
   Cog,
+  Copy,
   Cpu,
   Gauge,
   HardHat,
@@ -19,6 +22,8 @@ import {
   MapPin,
   Maximize2,
   Mic,
+  Minus,
+  Plus,
   Scale,
   ScanEye,
   Server,
@@ -30,6 +35,7 @@ import {
 
 export type TechIconName =
   | 'activity'
+  | 'arrow-up-right'
   | 'gauge'
   | 'shield-check'
   | 'cpu'
@@ -53,7 +59,11 @@ export type TechIconName =
   | 'building'
   | 'map-pin'
   | 'mail'
-  | 'maximize';
+  | 'maximize'
+  | 'copy'
+  | 'check'
+  | 'plus'
+  | 'minus';
 
 interface Props {
   name: TechIconName;
@@ -66,6 +76,7 @@ const props = withDefaults(defineProps<Props>(), {
 
 const ICON_MAP: Record<TechIconName, Component> = {
   activity: Activity,
+  'arrow-up-right': ArrowUpRight,
   gauge: Gauge,
   'shield-check': ShieldCheck,
   cpu: Cpu,
@@ -90,6 +101,10 @@ const ICON_MAP: Record<TechIconName, Component> = {
   'map-pin': MapPin,
   mail: Mail,
   maximize: Maximize2,
+  copy: Copy,
+  check: Check,
+  plus: Plus,
+  minus: Minus,
 };
 
 const resolvedIcon = computed(() => ICON_MAP[props.name] ?? Activity);

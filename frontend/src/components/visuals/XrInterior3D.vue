@@ -37,7 +37,7 @@ const effectiveExpansion = computed<number>(() =>
   isFullscreen.value ? 1 : Math.max(0, Math.min(1, props.expansion)),
 );
 
-// In GPU clip-path mode (desktop sticky track), keep WebGL canvas fixed at 100vw x 100vh and position overlays inside the visible inset window
+// In GPU clip-path circular portal mode, fade HUD overlays smoothly in as portal expands toward full-screen
 const clipTopBarStyle = computed<CSSProperties>(() => {
   const e = effectiveExpansion.value;
   if (isFullscreen.value) {
@@ -45,12 +45,15 @@ const clipTopBarStyle = computed<CSSProperties>(() => {
       top: '20px',
       left: '24px',
       right: '24px',
+      opacity: '1',
     };
   }
+  const hudOpacity = Math.max(0, Math.min(1, (e - 0.34) / 0.36));
   return {
-    top: `calc(${((1 - e) * 14).toFixed(2)}% + ${((1 - e) * 14 + e * 96).toFixed(1)}px)`,
-    left: `calc(${((1 - e) * 46).toFixed(2)}% + ${((1 - e) * 16 + e * 24).toFixed(1)}px)`,
-    right: `calc(${((1 - e) * 4).toFixed(2)}% + ${((1 - e) * 16 + e * 24).toFixed(1)}px)`,
+    top: '28px',
+    left: '28px',
+    right: '28px',
+    opacity: hudOpacity.toFixed(3),
   };
 });
 
@@ -61,12 +64,15 @@ const clipHotspotBarStyle = computed<CSSProperties>(() => {
       bottom: '24px',
       left: '16px',
       right: '16px',
+      opacity: '1',
     };
   }
+  const hudOpacity = Math.max(0, Math.min(1, (e - 0.34) / 0.36));
   return {
-    bottom: `calc(${((1 - e) * 12).toFixed(2)}% + ${((1 - e) * 16 + e * 24).toFixed(1)}px)`,
-    left: `calc(${((1 - e) * 46).toFixed(2)}% + ${((1 - e) * 16 + e * 16).toFixed(1)}px)`,
-    right: `calc(${((1 - e) * 4).toFixed(2)}% + ${((1 - e) * 16 + e * 16).toFixed(1)}px)`,
+    bottom: '28px',
+    left: '24px',
+    right: '24px',
+    opacity: hudOpacity.toFixed(3),
   };
 });
 
@@ -76,11 +82,14 @@ const clipDetailCardStyle = computed<CSSProperties>(() => {
     return {
       left: '24px',
       bottom: '88px',
+      opacity: '1',
     };
   }
+  const hudOpacity = Math.max(0, Math.min(1, (e - 0.34) / 0.36));
   return {
-    left: `calc(${((1 - e) * 46).toFixed(2)}% + ${((1 - e) * 16 + e * 24).toFixed(1)}px)`,
-    bottom: `calc(${((1 - e) * 12).toFixed(2)}% + ${((1 - e) * 72 + e * 84).toFixed(1)}px)`,
+    left: '28px',
+    bottom: '88px',
+    opacity: hudOpacity.toFixed(3),
   };
 });
 
@@ -684,7 +693,7 @@ function initXrScene(): void {
     lastHeight = height;
 
     scene = new THREE.Scene();
-    const bgHex = 0x09090b;
+    const bgHex = 0x0b111e;
     scene.background = new THREE.Color(bgHex);
     scene.fog = new THREE.Fog(bgHex, 18, 42);
 
@@ -854,8 +863,8 @@ onUnmounted(() => {
       ref="wrapperRef"
       :class="
         isFullscreen
-          ? 'fixed inset-0 z-[80] w-screen h-screen bg-[#09090B] overflow-hidden flex flex-col'
-          : 'relative w-full h-full bg-[#09090B] overflow-hidden flex flex-col'
+          ? 'fixed inset-0 z-[80] w-screen h-screen bg-[#0B111E] overflow-hidden flex flex-col'
+          : 'relative w-full h-full bg-[#0B111E] overflow-hidden flex flex-col'
       "
       :style="clipMode && !isFullscreen ? undefined : mobileFrameStyle"
       :role="isFullscreen ? 'dialog' : undefined"
@@ -865,7 +874,7 @@ onUnmounted(() => {
       <!-- Mobile / Non-Clip-Mode Dark Architectural Header Bar -->
       <div
         v-if="!clipMode || isFullscreen"
-        class="shrink-0 px-5 py-3 bg-[#121215] text-[#FAFAFA] border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-2"
+        class="shrink-0 px-5 py-3 bg-[#101827] text-[#F8FAFC] border-b border-white/[0.10] flex flex-wrap items-center justify-between gap-2"
       >
         <div class="flex items-center gap-2.5">
           <span class="w-2.5 h-2.5 rounded-full bg-[#38BDF8] shadow-[0_0_8px_#38BDF8]" aria-hidden="true" />
@@ -927,7 +936,7 @@ onUnmounted(() => {
         <template v-if="webglSupported">
           <div
             ref="canvasMountRef"
-            class="w-full h-full bg-[#09090B] cursor-grab active:cursor-grabbing"
+            class="w-full h-full bg-[#0B111E] cursor-grab active:cursor-grabbing"
             role="img"
             aria-label="Interactive 3D Extended Reality factory floor interior"
           />
@@ -954,8 +963,8 @@ onUnmounted(() => {
             class="absolute z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none"
             :style="clipTopBarStyle"
           >
-            <div class="inline-flex items-center gap-2.5 rounded-2xl bg-[#121215]/90 backdrop-blur-md border border-white/[0.08] px-4 py-2 text-[#FAFAFA] shadow-lg pointer-events-auto">
-              <span class="w-2 h-2 rounded-full bg-[#2678C5] shadow-[0_0_8px_#2678C5]" aria-hidden="true" />
+            <div class="inline-flex items-center gap-2.5 rounded-2xl bg-[#101827]/90 backdrop-blur-md border border-white/[0.10] px-4 py-2 text-[#F8FAFC] shadow-lg pointer-events-auto">
+              <span class="w-2 h-2 rounded-full bg-[#38BDF8] shadow-[0_0_8px_#38BDF8]" aria-hidden="true" />
               <span class="font-mono text-[11px] font-semibold uppercase tracking-[0.14em]">
                 XR · Spatial Factory Hall
               </span>
@@ -965,13 +974,13 @@ onUnmounted(() => {
               <button
                 v-if="activeHotspot"
                 type="button"
-                class="min-h-[34px] px-4 rounded-xl bg-[#121215]/90 backdrop-blur-md border border-white/[0.08] font-mono text-[11px] font-semibold text-[#FAFAFA] hover:border-[#2678C5] shadow-md transition-colors"
+                class="min-h-[34px] px-4 rounded-xl bg-[#101827]/90 backdrop-blur-md border border-white/[0.10] font-mono text-[11px] font-semibold text-[#F8FAFC] hover:border-[#38BDF8] shadow-md transition-colors"
                 @click="resetWalkthrough"
               >
                 Reset View
               </button>
-              <span class="hidden xl:inline-flex items-center gap-1.5 rounded-2xl bg-[#121215]/90 backdrop-blur-md border border-white/[0.08] px-3.5 py-1.5 font-mono text-[10.5px] font-semibold text-[#A1A1AA] shadow-sm">
-                <svg class="w-3.5 h-3.5 text-[#0284C7]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <span class="hidden xl:inline-flex items-center gap-1.5 rounded-2xl bg-[#101827]/90 backdrop-blur-md border border-white/[0.10] px-3.5 py-1.5 font-mono text-[10.5px] font-semibold text-[#94A3B8] shadow-sm">
+                <svg class="w-3.5 h-3.5 text-[#38BDF8]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" />
                   <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" />
                 </svg>
@@ -991,19 +1000,19 @@ onUnmounted(() => {
           >
             <div
               v-if="activeHotspot"
-              class="absolute max-w-sm rounded-2xl bg-[#121215]/94 backdrop-blur-md border border-white/[0.08] border-t-4 border-t-[#2678C5] p-4 shadow-2xl z-20"
+              class="absolute max-w-sm rounded-2xl bg-[#101827]/94 backdrop-blur-md border border-white/[0.10] border-t-4 border-t-[#38BDF8] p-4 shadow-2xl z-20"
               :style="clipMode ? clipDetailCardStyle : { left: '20px', bottom: '80px' }"
             >
               <div class="flex items-center justify-between gap-2 font-mono">
-                <span class="text-[10px] font-bold uppercase tracking-[0.12em] text-[#2678C5]">
+                <span class="text-[10px] font-bold uppercase tracking-[0.12em] text-[#38BDF8]">
                   {{ activeHotspot.tag }}
                 </span>
-                <span class="text-[10px] font-semibold text-[#A1A1AA]">
+                <span class="text-[10px] font-semibold text-[#94A3B8]">
                   {{ activeHotspot.metric }}
                 </span>
               </div>
-              <h4 class="mt-1 font-display text-sm font-bold text-[#FAFAFA] leading-[1.18]">{{ activeHotspot.label }}</h4>
-              <p class="mt-1 text-xs text-[#A1A1AA] leading-[1.6]">
+              <h4 class="mt-1 font-display text-sm font-bold text-[#F8FAFC] leading-[1.18]">{{ activeHotspot.label }}</h4>
+              <p class="mt-1 text-xs text-[#94A3B8] leading-[1.6]">
                 {{ activeHotspot.summary }}
               </p>
             </div>
@@ -1015,7 +1024,7 @@ onUnmounted(() => {
             :style="clipMode ? clipHotspotBarStyle : { bottom: '20px', left: '16px', right: '16px' }"
           >
             <div
-              class="inline-flex flex-wrap items-center justify-center gap-1 rounded-2xl bg-[#121215]/90 backdrop-blur-md border border-white/[0.08] p-1.5 shadow-xl pointer-events-auto"
+              class="inline-flex flex-wrap items-center justify-center gap-1 rounded-2xl bg-[#101827]/90 backdrop-blur-md border border-white/[0.10] p-1.5 shadow-xl pointer-events-auto"
               role="group"
               aria-label="XR Interior Hotspots"
             >
@@ -1027,7 +1036,7 @@ onUnmounted(() => {
                 :class="
                   activeHotspotId === spot.id
                     ? 'bg-[#2678C5] text-white shadow-sm'
-                    : 'text-[#FAFAFA]/80 hover:bg-white/[0.06]'
+                    : 'text-[#F8FAFC]/80 hover:bg-white/[0.08]'
                 "
                 @click="selectHotspot(spot)"
               >

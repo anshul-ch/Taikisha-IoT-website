@@ -27,7 +27,7 @@ const props = withDefaults(defineProps<Props>(), {
   delay: 0,
   start: 'top 85%',
   stagger: 0.08,
-  duration: 0.9,
+  duration: 0.95,
 });
 
 const rootRef = ref<HTMLElement | null>(null);
@@ -46,21 +46,27 @@ onMounted(() => {
   if (!lineEls.length) return;
 
   if (prefersReducedMotionNow()) {
-    gsap.set(lineEls, { yPercent: 0, opacity: 1, clearProps: 'transform' });
+    gsap.set(lineEls, {
+      yPercent: 0,
+      opacity: 1,
+      filter: 'blur(0px)',
+      clearProps: 'transform,filter',
+    });
     return;
   }
 
   ctx = gsap.context(() => {
-    gsap.set(lineEls, { yPercent: 115, opacity: 0 });
+    gsap.set(lineEls, { yPercent: 115, opacity: 0, filter: 'blur(8px)' });
 
     const targetVars: gsap.TweenVars = {
       yPercent: 0,
       opacity: 1,
+      filter: 'blur(0px)',
       duration: props.duration,
       ease: 'power4.out',
       stagger: props.stagger,
       delay: props.delay,
-      clearProps: 'transform',
+      clearProps: 'transform,filter',
     };
 
     if (props.immediate) {

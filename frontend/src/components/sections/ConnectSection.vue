@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed, inject, reactive, ref, watch } from 'vue';
+import { computed, inject, onUnmounted, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
+import RevealText, { type RevealLineSpec } from '@/components/RevealText.vue';
+import ScrambleText from '@/components/common/ScrambleText.vue';
 import TechIcon from '@/components/common/TechIcon.vue';
 import {
   COMPANY_INFO,
@@ -21,6 +23,56 @@ const showToast = inject<(payload: ToastPayload) => void>('showToast');
 const { isSubmitting, staticModeDetected, submitInquiry } = useInquiryApi();
 const sectionRef = ref<HTMLElement | null>(null);
 useTextChoreography(sectionRef);
+
+const contactHeadlineLines: RevealLineSpec[] = [
+  { text: "Let's talk.", class: 'text-[#0F172A]' },
+];
+
+const emailCopied = ref(false);
+let copyTimer: number | null = null;
+
+async function copyContactEmail(): Promise<void> {
+  const email = COMPANY_INFO.contactEmail;
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(email);
+    } else {
+      const textarea = document.createElement('textarea');
+      textarea.value = email;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+    }
+    emailCopied.value = true;
+    showToast?.({
+      title: 'Email Copied',
+      message: `${email} copied to your clipboard.`,
+      tone: 'success',
+    });
+    if (copyTimer !== null) window.clearTimeout(copyTimer);
+    copyTimer = window.setTimeout(() => {
+      emailCopied.value = false;
+      copyTimer = null;
+    }, 2600);
+  } catch {
+    showToast?.({
+      title: 'Direct Email',
+      message: `Reach our team at ${email}`,
+      tone: 'info',
+    });
+  }
+}
+
+onUnmounted(() => {
+  if (copyTimer !== null) {
+    window.clearTimeout(copyTimer);
+    copyTimer = null;
+  }
+});
 
 const form = reactive<InquiryFormPayload>({
   full_name: '',
@@ -153,120 +205,121 @@ function resetForm(): void {
 </script>
 
 <template>
-  <!-- Crisp Light Contact Section with Refined Dark-Slate Bento Accent Cards & FastAPI Inquiry Form -->
+  <!-- Crisp White Contact Section (#FFFFFF): "Let's talk." + Copy Email Pill + #F4F7FB Office Cards + FastAPI Form -->
   <section
     id="contact"
     ref="sectionRef"
     class="scroll-mt-20 py-24 md:py-32 bg-white border-t border-[#E2E8F0]"
   >
     <div class="taikisha-container relative z-10 space-y-12">
-      <!-- Asymmetric Editorial Header Split -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-12 items-end">
-        <div class="lg:col-span-7 space-y-3.5">
-          <p data-choreo="kicker" class="section-kicker">
-            CONTACT US
-          </p>
-          <h2 class="font-display text-fluid-h2 font-bold text-[#0F172A]">
-            <span data-choreo="headline-primary" class="block">Connect with Our</span>
-            <span data-choreo="headline-accent" class="block text-[#2678C5] mt-1">IoT Engineering Team</span>
-          </h2>
-        </div>
-
-        <div class="lg:col-span-5 lg:pb-1">
-          <p data-choreo="lead" class="text-fluid-lead text-[#475569]">
-            Schedule a live platform walkthrough, plant-floor architecture briefing, or pilot scoping
-            session directly with Taikisha India.
-          </p>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 xl:gap-12 items-start">
-        <!-- Left 5 Cols: Mixed-Span Bento Grid of Refined Dark-Slate Accent Office Cards -->
-        <div class="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <!-- Full-Span Obsidian Anchor Card: Direct Engineering Desk -->
-          <a
-            :href="`mailto:${COMPANY_INFO.contactEmail}`"
-            data-choreo="item"
-            class="sm:col-span-2 group relative rounded-2xl bg-gradient-to-br from-[#0F172A] via-[#111C33] to-[#0A0F1C] text-white border border-slate-800 p-6 sm:p-7 overflow-hidden shadow-[0_22px_48px_-22px_rgba(15,23,42,0.5)] hover:border-[#38BDF8]/50 transition-all duration-200"
-          >
-            <div
-              class="pointer-events-none absolute -right-12 -top-12 w-48 h-48 rounded-full opacity-25 blur-3xl"
-              style="background: radial-gradient(circle, #38BDF8 0%, #2678C5 50%, transparent 72%);"
-              aria-hidden="true"
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 xl:gap-14 items-start">
+        <!-- Left 5 Cols: "Let's talk." Editorial Lockup + One-Click Copy Email Pill + #F4F7FB Office Cards -->
+        <div class="lg:col-span-5 space-y-7">
+          <div class="space-y-4">
+            <p data-choreo="kicker" class="section-kicker">
+              CONTACT US
+            </p>
+            <RevealText
+              tag="h2"
+              :lines="contactHeadlineLines"
+              class="font-display text-fluid-hero font-bold"
             />
+            <p data-choreo="lead" class="text-fluid-lead text-[#475569]">
+              Schedule a live platform walkthrough, plant-floor architecture briefing, or on-premise
+              pilot scoping session directly with Taikisha India.
+            </p>
+          </div>
 
-            <div class="relative z-10 space-y-4">
-              <div class="flex items-center justify-between gap-3">
-                <div
-                  class="w-11 h-11 rounded-xl bg-[#2678C5]/25 border border-[#38BDF8]/30 text-[#38BDF8] flex items-center justify-center shrink-0 group-hover:bg-[#2678C5] group-hover:text-white transition-colors"
-                  aria-hidden="true"
-                >
-                  <TechIcon name="mail" size-class="w-5 h-5" />
-                </div>
-                <span class="rounded-full bg-white/[0.08] border border-white/[0.12] px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#7DD3FC]">
-                  Direct Desk
-                </span>
-              </div>
-
-              <div>
-                <p class="font-mono text-[11px] uppercase tracking-[0.14em] text-slate-400">
-                  {{ COMPANY_INFO.legalName }} · {{ COMPANY_INFO.department }}
-                </p>
-                <p class="mt-1.5 font-mono text-base sm:text-lg font-semibold text-white group-hover:text-[#38BDF8] transition-colors break-all">
-                  {{ COMPANY_INFO.contactEmail }}
-                </p>
-                <p class="mt-1.5 text-xs text-slate-400 leading-relaxed">
-                  Executive walkthroughs, technical briefs &amp; on-premise pilot scoping
-                </p>
-              </div>
-            </div>
-          </a>
-
-          <!-- Bento Sub-Card 1: Gurugram HQ (Dark Slate Accent) -->
-          <div
-            data-choreo="item"
-            class="rounded-2xl bg-[#111827] text-white border border-slate-800 p-5 flex flex-col justify-between gap-4 shadow-[0_14px_32px_-20px_rgba(15,23,42,0.45)]"
-          >
+          <!-- One-Click Copy Email Pill + Direct Mailto Action -->
+          <div data-choreo="item" class="rounded-2xl bg-[#F4F7FB] border border-[#E2E8F0] p-5 space-y-4">
             <div class="flex items-center justify-between gap-2">
-              <div
-                class="w-10 h-10 rounded-xl bg-[#2678C5]/20 border border-[#38BDF8]/25 text-[#38BDF8] flex items-center justify-center shrink-0"
-                aria-hidden="true"
-              >
-                <TechIcon name="building" size-class="w-4 h-4" />
-              </div>
-              <span class="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#7DD3FC]">
-                HQ · NCR
+              <span class="font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#475569]">
+                DIRECT ENGINEERING DESK
+              </span>
+              <span class="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#0D9488]">
+                <span class="w-1.5 h-1.5 rounded-full bg-[#0D9488]" aria-hidden="true" />
+                On-Premise Team
               </span>
             </div>
-            <div>
-              <p class="font-display text-base font-bold text-white">Gurugram HQ</p>
-              <p class="mt-1 text-xs text-slate-400 leading-relaxed">
-                Corporate Headquarters &amp; Core IoT Engineering Center, Haryana
-              </p>
+
+            <a
+              :href="`mailto:${COMPANY_INFO.contactEmail}`"
+              class="block font-mono text-base sm:text-lg font-semibold text-[#0F172A] hover:text-[#2678C5] transition-colors break-all"
+            >
+              {{ COMPANY_INFO.contactEmail }}
+            </a>
+
+            <div class="flex flex-wrap items-center gap-2.5 pt-1">
+              <button
+                type="button"
+                class="inline-flex items-center gap-2 min-h-[40px] px-4 rounded-full text-xs font-semibold transition-all duration-200 border"
+                :class="
+                  emailCopied
+                    ? 'bg-[#0D9488] text-white border-[#0D9488]'
+                    : 'bg-white text-[#0F172A] border-[#E2E8F0] hover:border-[#2678C5] hover:text-[#2678C5] shadow-xs'
+                "
+                @click="copyContactEmail"
+              >
+                <TechIcon :name="emailCopied ? 'check' : 'copy'" size-class="w-3.5 h-3.5" />
+                <ScrambleText :text="emailCopied ? 'Email Copied' : 'Copy Email'" />
+              </button>
+
+              <a
+                :href="`mailto:${COMPANY_INFO.contactEmail}`"
+                class="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-full bg-[#EEF3F9] text-[#2678C5] hover:bg-[#2678C5] hover:text-white text-xs font-semibold transition-colors"
+              >
+                <span>Open Mail</span>
+                <TechIcon name="arrow-up-right" size-class="w-3.5 h-3.5" />
+              </a>
             </div>
           </div>
 
-          <!-- Bento Sub-Card 2: Pune Branch (Crisp Architectural Slate) -->
-          <div
-            data-choreo="item"
-            class="rounded-2xl bg-[#F4F7FB] text-[#0F172A] border border-[#DCE4EE] p-5 flex flex-col justify-between gap-4 hover:border-[#0D9488]/45 transition-colors"
-          >
-            <div class="flex items-center justify-between gap-2">
-              <div
-                class="w-10 h-10 rounded-xl bg-[#F0FDFA] border border-[#0D9488]/25 text-[#0D9488] flex items-center justify-center shrink-0"
-                aria-hidden="true"
-              >
-                <TechIcon name="map-pin" size-class="w-4 h-4" />
+          <!-- Refined #F4F7FB Gurugram HQ & Pune Branch Cards -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div
+              data-choreo="item"
+              class="rounded-2xl bg-[#F4F7FB] text-[#0F172A] border border-[#E2E8F0] p-5 flex flex-col justify-between gap-4 hover:border-[#2678C5]/45 transition-colors"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <div
+                  class="w-10 h-10 rounded-xl bg-white border border-[#E2E8F0] text-[#2678C5] flex items-center justify-center shrink-0"
+                  aria-hidden="true"
+                >
+                  <TechIcon name="building" size-class="w-4 h-4" />
+                </div>
+                <span class="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#2678C5]">
+                  HQ · NCR
+                </span>
               </div>
-              <span class="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#0D9488]">
-                West · MH
-              </span>
+              <div>
+                <p class="font-display text-base font-bold text-[#0F172A]">Gurugram HQ</p>
+                <p class="mt-1 text-xs text-[#475569] leading-relaxed">
+                  Corporate Headquarters &amp; Core IoT Engineering Center, Haryana
+                </p>
+              </div>
             </div>
-            <div>
-              <p class="font-display text-base font-bold text-[#0F172A]">Pune Branch</p>
-              <p class="mt-1 text-xs text-[#475569] leading-relaxed">
-                Industrial Automation, Vision QA &amp; Robotics Commissioning Hub
-              </p>
+
+            <div
+              data-choreo="item"
+              class="rounded-2xl bg-[#F4F7FB] text-[#0F172A] border border-[#E2E8F0] p-5 flex flex-col justify-between gap-4 hover:border-[#0D9488]/45 transition-colors"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <div
+                  class="w-10 h-10 rounded-xl bg-white border border-[#E2E8F0] text-[#0D9488] flex items-center justify-center shrink-0"
+                  aria-hidden="true"
+                >
+                  <TechIcon name="map-pin" size-class="w-4 h-4" />
+                </div>
+                <span class="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#0D9488]">
+                  West · MH
+                </span>
+              </div>
+              <div>
+                <p class="font-display text-base font-bold text-[#0F172A]">Pune Branch</p>
+                <p class="mt-1 text-xs text-[#475569] leading-relaxed">
+                  Industrial Automation, Vision QA &amp; Robotics Commissioning Hub
+                </p>
+              </div>
             </div>
           </div>
         </div>
@@ -322,7 +375,7 @@ function resetForm(): void {
             <form v-else novalidate class="space-y-5" @submit.prevent="handleSubmit">
               <div
                 v-if="staticModeDetected"
-                class="rounded-xl border border-[#2678C5]/30 bg-[#EBF4FC] px-4 py-3 text-xs text-[#1D1D1F]"
+                class="rounded-xl border border-[#2678C5]/30 bg-[#EBF4FC] px-4 py-3 text-xs text-[#0F172A]"
               >
                 Static preview mode detected — submitting will prepare a pre-filled email, or email us directly at
                 <a

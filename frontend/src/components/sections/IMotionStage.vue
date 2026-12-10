@@ -5,7 +5,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import MotionVisual from '@/components/visuals/MotionVisual.vue';
 import RevealText, { type RevealLineSpec } from '@/components/RevealText.vue';
-import TechIcon from '@/components/common/TechIcon.vue';
+import TechIcon, { type TechIconName } from '@/components/common/TechIcon.vue';
 import { RESEARCH_MODULES } from '@/data/siteContent';
 import { getStickyTrackScrollY, registerModuleAnchor } from '@/composables/useLenisScroll';
 import { isDesktopViewportNow, prefersReducedMotionNow } from '@/composables/useWebGLSupport';
@@ -15,29 +15,55 @@ gsap.registerPlugin(ScrollTrigger);
 const motionMod = RESEARCH_MODULES[1];
 
 const motionHeadlineLines: RevealLineSpec[] = [
-  { text: 'i-Motion — Autonomous', class: 'text-[#1D1D1F]' },
-  { text: 'Motion & Robotics.', class: 'text-[#2678C5]' },
+  { text: 'i-Motion — Autonomous', class: 'text-[#64748B]' },
+  { text: 'Motion & Robotics.', class: 'text-[#0F172A]' },
 ];
 
-const ROADMAP_STEPS = [
+interface SpecimenPlate {
+  id: 'rig' | 'conveyor';
+  plateCode: string;
+  calloutLine: string;
+  icon: TechIconName;
+  title: string;
+  summary: string;
+  specs: Array<{ label: string; value: string }>;
+}
+
+const SPECIMEN_PLATES: SpecimenPlate[] = [
   {
-    phase: 'STAGE 01 · ACTIVE PROTOTYPE',
-    icon: 'scale' as const,
+    id: 'rig',
+    plateCode: 'PL. 01',
+    calloutLine: 'PL. 01 · INVERTED PENDULUM · PYTHON / RASPBERRY PI',
+    icon: 'scale',
     title: 'Self-Balancing Inverted Pendulum',
-    detail:
-      'Real-time Python PID & state-space control loop running on Raspberry Pi with millisecond IMU and encoder stabilization.',
+    summary:
+      'Deterministic real-time Python PID and state-space stabilization loop validating edge disturbance rejection on Raspberry Pi.',
+    specs: [
+      { label: 'CONTROL LOOP', value: 'Python PID / LQR · 250 Hz Sampling' },
+      { label: 'COMPUTE EDGE', value: 'Raspberry Pi + IMU + Quadrature Encoder' },
+      { label: 'STATUS', value: 'Active Hardware Prototype' },
+    ],
   },
   {
-    phase: 'STAGE 02 · NEXT HORIZON',
-    icon: 'conveyor' as const,
+    id: 'conveyor',
+    plateCode: 'PL. 02',
+    calloutLine: 'PL. 02 · VISION-GUIDED ROBOTICS · CONVEYOR PICK & PLACE',
+    icon: 'conveyor',
     title: 'Vision-Guided Conveyor Robotics',
-    detail:
-      'Camera-calibrated robotic arms fused with i-Vision pose estimation to track, pick, and place parts on moving production conveyors.',
+    summary:
+      'Camera-calibrated robotic arms fused with i-Vision pose estimation to track, grasp, and place components on moving plant conveyors.',
+    specs: [
+      { label: 'GUIDANCE', value: 'i-Vision Live 6-DoF Pose + Line Encoder Sync' },
+      { label: 'PRECISION', value: '±0.4 mm Closed-Loop Conveyor Tracking' },
+      { label: 'STATUS', value: 'Next-Horizon Line Integration' },
+    ],
   },
 ];
 
 const motionTrackRef = ref<HTMLElement | null>(null);
+const motionVisualRef = ref<InstanceType<typeof MotionVisual> | null>(null);
 const scrollProgress = ref(0);
+const expandedPlateId = ref<'rig' | 'conveyor'>('rig');
 
 const useStickyDesktop = ref(
   typeof window !== 'undefined' && isDesktopViewportNow() && !prefersReducedMotionNow(),
@@ -45,6 +71,11 @@ const useStickyDesktop = ref(
 
 let mm: gsap.MatchMedia | null = null;
 const cleanups: Array<() => void> = [];
+
+function selectSpecimenPlate(plateId: 'rig' | 'conveyor'): void {
+  expandedPlateId.value = plateId;
+  motionVisualRef.value?.setTab(plateId);
+}
 
 onMounted(() => {
   const motionUnreg = registerModuleAnchor('i-motion', () => {
@@ -68,7 +99,7 @@ onMounted(() => {
     useStickyDesktop.value = true;
     const proxy = { progress: 0 };
 
-    // Pure CSS position:sticky + scrubbed GSAP (pin: false, snap: false) across 220vh so fast scrolling never skips i-Motion
+    // Pure CSS position:sticky + scrubbed GSAP (pin: false, snap: false) across 220vh so fast trackpad scrolling never skips i-Motion
     const tl = gsap.timeline({
       scrollTrigger: {
         trigger: trackEl,
@@ -106,11 +137,11 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <!-- Dedicated Apple White (#FFFFFF) 220vh Sticky Studio Split Stage Below XR -->
+  <!-- Dedicated Crisp White (#FFFFFF) 220vh Sticky Specimen Stage Directly Below XR -->
   <div
     id="i-motion"
     ref="motionTrackRef"
-    class="scroll-mt-20 relative bg-white text-[#1D1D1F] border-t border-black/[0.07]"
+    class="scroll-mt-20 relative bg-white text-[#0F172A] border-t border-[#E2E8F0]"
     :class="useStickyDesktop ? 'lg:h-[220vh]' : ''"
   >
     <div
@@ -122,36 +153,31 @@ onUnmounted(() => {
       "
     >
       <div class="taikisha-container relative z-10 w-full">
-        <!-- Asymmetric 12-Col Studio Split: Left 7 Cols Neutral #F5F5F7 3D Studio + Right 5 Cols Kinetic Specs & Roadmap -->
+        <!-- Asymmetric 12-Col Specimen Split: Left 7 Cols #F4F7FB 3D Studio + Right 5 Cols Plate Callouts & Expandable + Rows -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 xl:gap-14 items-center">
-          <!-- Left 7 Cols: Harmonized Neutral #F5F5F7 3D Studio Scene -->
+          <!-- Left 7 Cols: Clean Light #F4F7FB 3D Studio Viewport with Subtle Architectural Crosshairs -->
           <div class="lg:col-span-7 order-2 lg:order-1">
-            <div class="rounded-[28px] border border-black/[0.07] bg-[#F5F5F7] shadow-[0_20px_50px_-28px_rgba(0,0,0,0.14)] overflow-hidden">
-              <MotionVisual :scroll-progress="scrollProgress" />
+            <div class="relative rounded-[24px] border border-[#E2E8F0] bg-[#F4F7FB] shadow-[0_22px_52px_-28px_rgba(15,23,42,0.16)] overflow-hidden">
+              <MotionVisual ref="motionVisualRef" :scroll-progress="scrollProgress" />
             </div>
           </div>
 
-          <!-- Right 5 Cols: Kinetic Specs & Embedded Control -> Conveyor Robotics Roadmap -->
+          <!-- Right 5 Cols: Engineering Plate Callout Lines & Expandable + Technical Detail Rows -->
           <div class="lg:col-span-5 order-1 lg:order-2 space-y-5">
             <div class="flex items-center gap-3">
               <span
-                class="w-11 h-11 rounded-2xl bg-[#F5F5F7] border border-black/[0.07] text-[#2678C5] flex items-center justify-center shrink-0"
+                class="w-11 h-11 rounded-2xl bg-[#E0F2FE] border border-[#0284C7]/25 text-[#0284C7] flex items-center justify-center shrink-0"
                 aria-hidden="true"
               >
                 <TechIcon name="bot" size-class="w-5 h-5" />
               </span>
               <div class="min-w-0">
-                <div class="flex flex-wrap items-center gap-2">
-                  <span class="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#2678C5]">
-                    02 / 02 · Our Research
-                  </span>
-                  <span class="inline-flex items-center gap-1.5 rounded-full bg-[#F5F5F7] border border-black/[0.07] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#1D1D1F]">
-                    <span class="w-1.5 h-1.5 rounded-full bg-[#2678C5] animate-pulse" aria-hidden="true" />
-                    Active Prototype
-                  </span>
-                </div>
-                <span class="block text-xs text-[#6E6E73] font-medium mt-0.5">
-                  Autonomous Motion &amp; Robotics
+                <span class="block font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#0284C7]">
+                  02 / 02 · Autonomous Motion &amp; Robotics
+                </span>
+                <span class="inline-flex items-center gap-1.5 text-xs text-[#475569] font-medium">
+                  <span class="w-1.5 h-1.5 rounded-full bg-[#0284C7]" aria-hidden="true" />
+                  <span>Active Prototype</span>
                 </span>
               </div>
             </div>
@@ -162,45 +188,79 @@ onUnmounted(() => {
               class="font-display text-fluid-h3 font-bold"
             />
 
-            <p class="text-base leading-[1.62] text-[#6E6E73]">
+            <p class="text-sm sm:text-[15.5px] leading-[1.64] text-[#475569]">
               {{ motionMod.summary }}
             </p>
 
-            <!-- Kinetic 2-Stage Engineering Roadmap Cards -->
-            <div class="space-y-3 pt-1">
+            <!-- temrysh.com-Style Engineering Plate Callout Lines & Expandable + Detail Rows -->
+            <div class="border-y border-[#E2E8F0] divide-y divide-[#E2E8F0]">
               <article
-                v-for="(stage, idx) in ROADMAP_STEPS"
-                :key="stage.phase"
-                class="rounded-2xl p-4 sm:p-5 border transition-colors"
-                :class="
-                  idx === 0
-                    ? 'bg-[#F5F5F7] border-black/[0.07]'
-                    : 'bg-white border-black/[0.07]'
-                "
+                v-for="plate in SPECIMEN_PLATES"
+                :key="plate.id"
+                class="transition-colors duration-200"
+                :class="expandedPlateId === plate.id ? 'bg-[#F4F7FB]/80' : 'bg-white hover:bg-[#F4F7FB]/40'"
               >
-                <div class="flex items-start gap-3.5">
+                <button
+                  type="button"
+                  class="w-full py-3.5 px-3 text-left flex items-center justify-between gap-3"
+                  :aria-expanded="expandedPlateId === plate.id"
+                  @click="selectSpecimenPlate(plate.id)"
+                >
+                  <div class="min-w-0 space-y-1">
+                    <!-- Engineering Plate Callout Leader Line -->
+                    <div class="flex items-center gap-2">
+                      <span
+                        class="w-5 h-px shrink-0"
+                        :class="expandedPlateId === plate.id ? 'bg-[#0284C7]' : 'bg-[#CBD5E1]'"
+                        aria-hidden="true"
+                      />
+                      <span
+                        class="font-mono text-[10px] font-semibold uppercase tracking-[0.13em] truncate"
+                        :class="expandedPlateId === plate.id ? 'text-[#0284C7]' : 'text-[#64748B]'"
+                      >
+                        {{ plate.calloutLine }}
+                      </span>
+                    </div>
+                    <h4 class="font-display text-[15px] font-bold text-[#0F172A] pl-7">
+                      {{ plate.title }}
+                    </h4>
+                  </div>
+
                   <span
-                    class="mt-0.5 w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border"
+                    class="w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 transition-colors"
                     :class="
-                      idx === 0
-                        ? 'bg-white border-black/[0.07] text-[#2678C5]'
-                        : 'bg-[#F5F5F7] border-black/[0.07] text-[#1D1D1F]'
+                      expandedPlateId === plate.id
+                        ? 'bg-[#0284C7] border-[#0284C7] text-white'
+                        : 'bg-white border-[#E2E8F0] text-[#475569]'
                     "
                     aria-hidden="true"
                   >
-                    <TechIcon :name="stage.icon" size-class="w-4 h-4" />
+                    <TechIcon :name="expandedPlateId === plate.id ? 'minus' : 'plus'" size-class="w-3.5 h-3.5" />
                   </span>
-                  <div class="min-w-0 space-y-1">
-                    <p class="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#2678C5]">
-                      {{ stage.phase }}
-                    </p>
-                    <h4 class="font-display text-base font-bold text-[#1D1D1F]">
-                      {{ stage.title }}
-                    </h4>
-                    <p class="text-xs sm:text-[13.5px] leading-[1.58] text-[#6E6E73]">
-                      {{ stage.detail }}
-                    </p>
-                  </div>
+                </button>
+
+                <!-- Expandable Technical Detail Drawer -->
+                <div
+                  v-if="expandedPlateId === plate.id"
+                  class="px-3 pb-4 pt-1 pl-10 space-y-3"
+                >
+                  <p class="text-xs sm:text-[13px] leading-[1.58] text-[#475569]">
+                    {{ plate.summary }}
+                  </p>
+                  <dl class="rounded-xl bg-white border border-[#E2E8F0] divide-y divide-[#E2E8F0] px-3">
+                    <div
+                      v-for="spec in plate.specs"
+                      :key="spec.label"
+                      class="py-1.5 flex items-baseline justify-between gap-3 text-[11px]"
+                    >
+                      <dt class="font-mono font-semibold uppercase tracking-[0.12em] text-[#64748B] shrink-0">
+                        {{ spec.label }}
+                      </dt>
+                      <dd class="font-medium text-[#0F172A] text-right">
+                        {{ spec.value }}
+                      </dd>
+                    </div>
+                  </dl>
                 </div>
               </article>
             </div>
@@ -208,17 +268,16 @@ onUnmounted(() => {
             <div class="pt-1 flex items-center justify-between gap-4">
               <RouterLink
                 :to="motionMod.routePath"
-                class="group inline-flex items-center gap-2 font-display text-sm font-semibold text-[#2678C5] hover:text-[#1D62A3] transition-colors"
+                class="group inline-flex items-center gap-2 font-display text-sm font-semibold text-[#0284C7] hover:text-[#2678C5] transition-colors"
               >
                 <span>{{ motionMod.exploreLabel }}</span>
                 <span class="inline-block transition-transform duration-200 group-hover:translate-x-1.5" aria-hidden="true">→</span>
               </RouterLink>
 
-              <!-- Subtle Sticky Track Scroll Depth Indicator -->
-              <div v-if="useStickyDesktop" class="flex items-center gap-2 font-mono text-[10px] text-[#6E6E73]">
-                <div class="w-16 h-[2px] rounded-full bg-black/[0.08] overflow-hidden" aria-hidden="true">
+              <div v-if="useStickyDesktop" class="flex items-center gap-2 font-mono text-[10px] text-[#64748B]">
+                <div class="w-16 h-[2px] rounded-full bg-[#E2E8F0] overflow-hidden" aria-hidden="true">
                   <div
-                    class="h-full bg-[#2678C5] rounded-full"
+                    class="h-full bg-[#0284C7] rounded-full"
                     :style="{ width: `${Math.max(12, scrollProgress * 100)}%` }"
                   />
                 </div>

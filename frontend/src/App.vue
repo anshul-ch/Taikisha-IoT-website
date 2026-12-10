@@ -3,6 +3,7 @@ import { onMounted, onUnmounted, provide, ref } from 'vue';
 import { RouterView } from 'vue-router';
 import AppHeader from '@/components/layout/AppHeader.vue';
 import AppFooter from '@/components/layout/AppFooter.vue';
+import ScrollRuler from '@/components/layout/ScrollRuler.vue';
 import SubtleBackgroundCanvas from '@/components/ambient/SubtleBackgroundCanvas.vue';
 import ErrorBoundary from '@/components/common/ErrorBoundary.vue';
 import ToastNotice, { type ToastPayload } from '@/components/common/ToastNotice.vue';
@@ -50,13 +51,16 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="relative min-h-screen flex flex-col bg-white text-[#1D1D1F]">
+  <div class="relative min-h-screen flex flex-col bg-white text-[#0F172A]">
     <a href="#main-content" class="skip-to-content">Skip to main content</a>
 
     <!-- Subtle Ambient Cursor-Reactive IoT Micro-Field Behind Light Sections -->
     <SubtleBackgroundCanvas />
 
     <AppHeader />
+
+    <!-- Right-Edge Vertical Scroll Ruler (xl+) -->
+    <ScrollRuler />
 
     <main id="main-content" class="relative flex-1" tabindex="-1">
       <ErrorBoundary>

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { nextTick, onMounted, onUnmounted, ref } from 'vue';
+import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import BrandLogo from '@/components/common/BrandLogo.vue';
+import ScrambleText from '@/components/common/ScrambleText.vue';
 import TechIcon from '@/components/common/TechIcon.vue';
 import {
   PRODUCTS_NAV_ITEMS,
@@ -16,6 +17,7 @@ const { isXrFullScreenActive } = useLenisScroll();
 
 const openMenu = ref<'products' | 'research' | null>(null);
 const isScrolled = ref(false);
+const isDarkHeader = ref(true);
 const activeSection = ref<'overview' | 'products' | 'research' | 'architecture' | 'contact' | null>(null);
 const mobileDrawerOpen = ref(false);
 const mobileProductsExpanded = ref(true);
@@ -126,8 +128,24 @@ function computeActiveSection(): void {
 
   if (route.path !== '/') {
     activeSection.value = null;
+    isDarkHeader.value = false;
     return;
   }
+
+  // Adaptive polarity: inspect which section sits directly beneath the navbar midpoint (y = 40px)
+  const navProbeY = 44;
+  const darkIds = ['hero', 'approach', 'research-head', 'xr'];
+  let overDark = false;
+  for (const id of darkIds) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    const rect = el.getBoundingClientRect();
+    if (rect.top <= navProbeY && rect.bottom > navProbeY) {
+      overDark = true;
+      break;
+    }
+  }
+  isDarkHeader.value = overDark;
 
   const vh = window.innerHeight || 900;
   const docHeight = document.documentElement.scrollHeight;
@@ -167,6 +185,15 @@ function handleScroll(): void {
   computeActiveSection();
 }
 
+watch(
+  () => route.path,
+  () => {
+    void nextTick(() => {
+      computeActiveSection();
+    });
+  },
+);
+
 onMounted(() => {
   computeActiveSection();
   window.addEventListener('scroll', handleScroll, { passive: true });
@@ -187,25 +214,30 @@ onUnmounted(() => {
 <template>
   <header
     ref="headerRef"
-    class="sticky top-0 z-50 w-full h-20 transition-all duration-300"
+    class="z-50 w-full h-20 transition-all duration-300"
     :class="[
-      isScrolled
-        ? 'bg-white/80 backdrop-blur-xl shadow-[0_8px_24px_-16px_rgba(0,0,0,0.1)] border-b border-black/[0.07]'
-        : 'bg-white/95 backdrop-blur-md border-b border-black/[0.07]',
+      route.path === '/' ? 'fixed top-0 inset-x-0' : 'sticky top-0',
+      isDarkHeader
+        ? isScrolled
+          ? 'bg-[#0B111E]/86 backdrop-blur-xl border-b border-white/[0.10] shadow-[0_12px_30px_-16px_rgba(2,6,23,0.75)]'
+          : 'bg-[#0B111E]/55 backdrop-blur-lg border-b border-white/[0.08]'
+        : isScrolled
+          ? 'bg-white/85 backdrop-blur-xl shadow-[0_8px_24px_-16px_rgba(15,23,42,0.12)] border-b border-[#E2E8F0]'
+          : 'bg-white/95 backdrop-blur-md border-b border-[#E2E8F0]',
       isXrFullScreenActive && !openMenu && !mobileDrawerOpen
         ? 'opacity-0 -translate-y-full pointer-events-none'
         : 'opacity-100 translate-y-0',
     ]"
   >
     <div class="w-full px-6 md:px-12 lg:px-16 h-full flex items-center justify-between gap-4">
-      <!-- Extreme Left: Official Taikisha Logo (taikisha-blue-black.png) -->
+      <!-- Extreme Left: Adaptive Official Taikisha Logo (blue-white over dark / blue-black over light) -->
       <a
         href="#/"
         class="inline-flex items-center min-h-[44px] py-1 focus-visible:rounded-lg shrink-0"
         aria-label="Taikisha India IoT Home"
         @click.prevent="handleLogoClick"
       >
-        <BrandLogo variant="light" />
+        <BrandLogo :variant="isDarkHeader ? 'dark' : 'light'" />
       </a>
 
       <!-- Extreme Right: Unified Navigation Group -->
@@ -215,8 +247,10 @@ onUnmounted(() => {
       >
         <button
           type="button"
-          class="nav-link-animated"
-          :class="{ 'is-active font-semibold': activeSection === 'overview' }"
+          :class="[
+            isDarkHeader ? 'nav-link-dark' : 'nav-link-animated',
+            { 'is-active font-semibold': activeSection === 'overview' },
+          ]"
           @click="navigateToSection('overview')"
         >
           Overview
@@ -233,8 +267,10 @@ onUnmounted(() => {
           <button
             ref="productsBtnRef"
             type="button"
-            class="nav-link-animated"
-            :class="{ 'is-active font-semibold': openMenu === 'products' || activeSection === 'products' }"
+            :class="[
+              isDarkHeader ? 'nav-link-dark' : 'nav-link-animated',
+              { 'is-active font-semibold': openMenu === 'products' || activeSection === 'products' },
+            ]"
             :aria-expanded="openMenu === 'products'"
             aria-haspopup="true"
             aria-controls="nav-products-menu"
@@ -256,7 +292,7 @@ onUnmounted(() => {
 
           <!-- Invisible Zero-Gap Hover Bridge (pt-2) + Solid White Rounded-2xl Dropdown -->
           <div
-            class="nav-dropdown-panel absolute right-0 top-full pt-2 z-50 min-w-[310px]"
+            class="nav-dropdown-panel absolute right-0 top-full pt-2 z-50 min-w-[318px]"
             :class="openMenu === 'products' ? 'is-open' : 'is-closed'"
             :aria-hidden="openMenu !== 'products'"
             @mouseenter="cancelCloseTimer"
@@ -265,8 +301,8 @@ onUnmounted(() => {
             <div
               id="nav-products-menu"
               role="menu"
-              class="w-full rounded-2xl bg-white border border-black/[0.07] p-2 space-y-1"
-              style="box-shadow: 0 20px 44px -14px rgba(0, 0, 0, 0.12), 0 4px 12px -2px rgba(0, 0, 0, 0.04);"
+              class="w-full rounded-2xl bg-white border border-[#E2E8F0] p-2 space-y-1"
+              style="box-shadow: 0 22px 48px -14px rgba(15, 23, 42, 0.22), 0 4px 12px -2px rgba(15, 23, 42, 0.06);"
             >
               <button
                 v-for="item in PRODUCTS_NAV_ITEMS"
@@ -274,20 +310,25 @@ onUnmounted(() => {
                 type="button"
                 role="menuitem"
                 :tabindex="openMenu === 'products' ? 0 : -1"
-                class="w-full min-h-[58px] px-3 py-2.5 rounded-xl text-left flex items-center gap-3.5 hover:bg-[#F5F5F7] transition-colors duration-150 group"
+                class="w-full min-h-[58px] px-3 py-2.5 rounded-xl text-left flex items-center gap-3.5 hover:bg-[#F4F7FB] transition-colors duration-150 group"
                 @click="navigateToModule(item.id)"
               >
                 <span
-                  class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-105 bg-[#F5F5F7] border border-black/[0.07] text-[#2678C5]"
+                  class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-105 border"
+                  :style="{
+                    backgroundColor: `${item.accent}12`,
+                    borderColor: `${item.accent}2E`,
+                    color: item.accent,
+                  }"
                   aria-hidden="true"
                 >
                   <TechIcon :name="item.icon" size-class="w-[18px] h-[18px]" />
                 </span>
                 <span class="min-w-0 flex-1">
-                  <span class="block font-display text-[14px] font-bold text-[#1D1D1F] leading-[1.25] group-hover:text-[#2678C5] transition-colors">
+                  <span class="block font-display text-[14px] font-bold text-[#0F172A] leading-[1.25] group-hover:text-[#2678C5] transition-colors">
                     {{ item.label }}
                   </span>
-                  <span class="block text-xs text-[#6E6E73] leading-[1.4] mt-0.5 truncate">
+                  <span class="block text-xs text-[#475569] leading-[1.4] mt-0.5 truncate">
                     {{ item.subtitle }}
                   </span>
                 </span>
@@ -313,8 +354,10 @@ onUnmounted(() => {
           <button
             ref="researchBtnRef"
             type="button"
-            class="nav-link-animated"
-            :class="{ 'is-active font-semibold': openMenu === 'research' || activeSection === 'research' }"
+            :class="[
+              isDarkHeader ? 'nav-link-dark' : 'nav-link-animated',
+              { 'is-active font-semibold': openMenu === 'research' || activeSection === 'research' },
+            ]"
             :aria-expanded="openMenu === 'research'"
             aria-haspopup="true"
             aria-controls="nav-research-menu"
@@ -335,7 +378,7 @@ onUnmounted(() => {
           </button>
 
           <div
-            class="nav-dropdown-panel absolute right-0 top-full pt-2 z-50 min-w-[310px]"
+            class="nav-dropdown-panel absolute right-0 top-full pt-2 z-50 min-w-[318px]"
             :class="openMenu === 'research' ? 'is-open' : 'is-closed'"
             :aria-hidden="openMenu !== 'research'"
             @mouseenter="cancelCloseTimer"
@@ -344,8 +387,8 @@ onUnmounted(() => {
             <div
               id="nav-research-menu"
               role="menu"
-              class="w-full rounded-2xl bg-white border border-black/[0.07] p-2 space-y-1"
-              style="box-shadow: 0 20px 44px -14px rgba(0, 0, 0, 0.12), 0 4px 12px -2px rgba(0, 0, 0, 0.04);"
+              class="w-full rounded-2xl bg-white border border-[#E2E8F0] p-2 space-y-1"
+              style="box-shadow: 0 22px 48px -14px rgba(15, 23, 42, 0.22), 0 4px 12px -2px rgba(15, 23, 42, 0.06);"
             >
               <button
                 v-for="item in RESEARCH_NAV_ITEMS"
@@ -353,20 +396,25 @@ onUnmounted(() => {
                 type="button"
                 role="menuitem"
                 :tabindex="openMenu === 'research' ? 0 : -1"
-                class="w-full min-h-[58px] px-3 py-2.5 rounded-xl text-left flex items-center gap-3.5 hover:bg-[#F5F5F7] transition-colors duration-150 group"
+                class="w-full min-h-[58px] px-3 py-2.5 rounded-xl text-left flex items-center gap-3.5 hover:bg-[#F4F7FB] transition-colors duration-150 group"
                 @click="navigateToModule(item.id)"
               >
                 <span
-                  class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-105 bg-[#F5F5F7] border border-black/[0.07] text-[#2678C5]"
+                  class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-105 border"
+                  :style="{
+                    backgroundColor: '#0284C714',
+                    borderColor: '#0284C730',
+                    color: '#0284C7',
+                  }"
                   aria-hidden="true"
                 >
                   <TechIcon :name="item.icon" size-class="w-[18px] h-[18px]" />
                 </span>
                 <span class="min-w-0 flex-1">
-                  <span class="block font-display text-[14px] font-bold text-[#1D1D1F] leading-[1.25] group-hover:text-[#2678C5] transition-colors">
+                  <span class="block font-display text-[14px] font-bold text-[#0F172A] leading-[1.25] group-hover:text-[#2678C5] transition-colors">
                     {{ item.label }}
                   </span>
-                  <span class="block text-xs text-[#6E6E73] leading-[1.4] mt-0.5 truncate">
+                  <span class="block text-xs text-[#475569] leading-[1.4] mt-0.5 truncate">
                     {{ item.subtitle }}
                   </span>
                 </span>
@@ -383,26 +431,28 @@ onUnmounted(() => {
 
         <button
           type="button"
-          class="nav-link-animated"
-          :class="{ 'is-active font-semibold': activeSection === 'architecture' }"
+          :class="[
+            isDarkHeader ? 'nav-link-dark' : 'nav-link-animated',
+            { 'is-active font-semibold': activeSection === 'architecture' },
+          ]"
           @click="navigateToSection('architecture')"
         >
           Architecture
         </button>
 
-        <!-- Primary Right CTA: Contact Us -->
+        <!-- Primary Right CTA: Contact Us with Glyph-Scramble Hover -->
         <button
           type="button"
           class="group ml-2 inline-flex items-center justify-center gap-2 min-h-[42px] px-5 rounded-xl text-white text-sm font-semibold shadow-sm hover:-translate-y-0.5 hover:shadow-md transition-all duration-200"
           :class="
             activeSection === 'contact'
-              ? 'bg-[#1D62A3] ring-2 ring-[#2678C5]/35'
+              ? 'bg-[#1D62A3] ring-2 ring-[#38BDF8]/40'
               : 'bg-[#2678C5] hover:bg-[#1D62A3]'
           "
           :aria-current="activeSection === 'contact' ? 'location' : undefined"
           @click="navigateToSection('contact')"
         >
-          <span>Contact Us</span>
+          <ScrambleText text="Contact Us" />
           <span class="inline-block transition-transform duration-200 group-hover:translate-x-[3px]" aria-hidden="true">→</span>
         </button>
       </nav>
@@ -411,7 +461,12 @@ onUnmounted(() => {
       <div class="flex lg:hidden items-center gap-3 ml-auto">
         <button
           type="button"
-          class="inline-flex items-center justify-center min-h-[42px] min-w-[42px] rounded-xl border border-[#E2E8F0] bg-white text-[#0F172A] hover:bg-[#F4F7FB] transition-colors"
+          class="inline-flex items-center justify-center min-h-[42px] min-w-[42px] rounded-xl border transition-colors"
+          :class="
+            isDarkHeader
+              ? 'border-white/15 bg-white/10 text-[#F8FAFC] hover:bg-white/15'
+              : 'border-[#E2E8F0] bg-white text-[#0F172A] hover:bg-[#F4F7FB]'
+          "
           :aria-expanded="mobileDrawerOpen"
           aria-controls="mobile-nav-drawer"
           aria-label="Toggle navigation menu"

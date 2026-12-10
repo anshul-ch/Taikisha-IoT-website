@@ -5,6 +5,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import XrInterior3D from '@/components/visuals/XrInterior3D.vue';
 import RevealText, { type RevealLineSpec } from '@/components/RevealText.vue';
+import ScrambleText from '@/components/common/ScrambleText.vue';
 import TechIcon from '@/components/common/TechIcon.vue';
 import { RESEARCH_MODULES } from '@/data/siteContent';
 import {
@@ -20,8 +21,8 @@ gsap.registerPlugin(ScrollTrigger);
 const xrMod = RESEARCH_MODULES[0];
 
 const xrHeadlineLines: RevealLineSpec[] = [
-  { text: 'XR — Spatial', class: 'text-[#FAFAFA]' },
-  { text: 'Plant Walkthrough.', class: 'text-[#2678C5]' },
+  { text: 'XR — Spatial', class: 'text-[#F8FAFC]' },
+  { text: 'Plant Walkthrough.', class: 'text-[#38BDF8]' },
 ];
 
 const xrTrackRef = ref<HTMLElement | null>(null);
@@ -37,28 +38,26 @@ let mm: gsap.MatchMedia | null = null;
 const cleanups: Array<() => void> = [];
 
 /**
- * Pure GPU-Composited XR Clip-Path + Scale Style (ZERO WebGL Resize, ZERO Outer Border, ZERO White Flash):
- *   Docked (e = 0)  : clip-path: inset(14% 4% 12% 46% round 32px), scale(0.992)
- *   Expanded (e = 1): clip-path: inset(0px) round 0px,             scale(1)
+ * Pure GPU-Composited XR Circular Portal -> Fullscreen Clip-Path Expansion
+ * (ZERO WebGL Resize, ZERO Outer Border, ZERO White Flash):
+ *   Docked (e = 0)  : clip-path: circle(21vmax at 71% 50%), scale(0.986)
+ *   Expanded (e = 1): clip-path: none (true edge-to-edge 100vw x 100vh), scale(1)
  */
 const xrClipLayerStyle = computed<CSSProperties>(() => {
   if (!useStickyDesktop.value) return {};
   const e = xrExpansion.value;
-  if (e >= 0.999) {
+  if (e >= 0.992) {
     return {
-      clipPath: 'inset(0px round 0px)',
+      clipPath: 'none',
       transform: 'none',
     };
   }
-  const topPct = (1 - e) * 14;
-  const rightPct = (1 - e) * 4;
-  const bottomPct = (1 - e) * 12;
-  const leftPct = (1 - e) * 46;
-  const roundPx = (1 - e) * 32;
-  const scale = 0.992 + e * 0.008;
+  const radiusVmax = 21 + e * 68;
+  const centerX = 71 - e * 21;
+  const scale = 0.986 + e * 0.014;
 
   return {
-    clipPath: `inset(${topPct.toFixed(2)}% ${rightPct.toFixed(2)}% ${bottomPct.toFixed(2)}% ${leftPct.toFixed(2)}% round ${roundPx.toFixed(1)}px)`,
+    clipPath: `circle(${radiusVmax.toFixed(2)}vmax at ${centerX.toFixed(2)}% 50%)`,
     transform: `scale(${scale.toFixed(4)})`,
   };
 });
@@ -66,9 +65,9 @@ const xrClipLayerStyle = computed<CSSProperties>(() => {
 const xrNarrativeStyle = computed<CSSProperties>(() => {
   if (!useStickyDesktop.value) return {};
   const e = xrExpansion.value;
-  const opacity = 1 - Math.min(1, e * 1.75);
+  const opacity = 1 - Math.min(1, e * 1.85);
   const transform =
-    e <= 0.005 ? 'translateY(-50%)' : `translateX(${(-e * 30).toFixed(1)}px) translateY(-50%)`;
+    e <= 0.005 ? 'translateY(-50%)' : `translateX(${(-e * 32).toFixed(1)}px) translateY(-50%)`;
   return {
     opacity: opacity.toFixed(3),
     transform,
@@ -78,7 +77,7 @@ const xrNarrativeStyle = computed<CSSProperties>(() => {
 
 function jumpToXrExpanded(): void {
   if (useStickyDesktop.value && xrTrackRef.value) {
-    const targetY = getStickyTrackScrollY(xrTrackRef.value, 0.45);
+    const targetY = getStickyTrackScrollY(xrTrackRef.value, 0.48);
     scrollToTarget(targetY, { offset: 0, duration: 1.0 });
   } else {
     xrVisualRef.value?.openFullscreen();
@@ -88,7 +87,7 @@ function jumpToXrExpanded(): void {
 onMounted(() => {
   const xrUnreg = registerModuleAnchor('xr', () => {
     if (useStickyDesktop.value && xrTrackRef.value && isDesktopViewportNow()) {
-      return getStickyTrackScrollY(xrTrackRef.value, 0.45);
+      return getStickyTrackScrollY(xrTrackRef.value, 0.48);
     }
     return document.getElementById('xr');
   });
@@ -122,7 +121,7 @@ onMounted(() => {
       onUpdate: () => {
         xrExpansion.value = proxy.expansion;
         xrCameraProgress.value = proxy.camera;
-        setXrFullScreenActive(proxy.expansion >= 0.72);
+        setXrFullScreenActive(proxy.expansion >= 0.68);
       },
     });
 
@@ -154,18 +153,18 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <!-- XR (Extended Reality) — True Carbon #09090B 300vh Sticky GPU Clip-Path Track -->
+  <!-- XR (Extended Reality) — Executive Graphite #0B111E 300vh Sticky Circular Portal Track -->
   <div
     id="xr"
     ref="xrTrackRef"
-    class="scroll-mt-20 relative bg-[#09090B]"
+    class="scroll-mt-20 relative bg-[#0B111E]"
     :class="useStickyDesktop ? 'lg:h-[300vh]' : 'py-10 md:py-14'"
   >
     <div
       class="relative w-full"
       :class="useStickyDesktop ? 'lg:sticky lg:top-0 lg:h-screen lg:overflow-hidden z-20' : 'z-10'"
     >
-      <!-- Left Editorial Copy (Fades Smoothly Out as XR Expands Fullscreen) -->
+      <!-- Left Editorial Copy (Fades Smoothly Out as Circular Portal Expands Fullscreen) -->
       <div
         class="taikisha-container relative"
         :class="useStickyDesktop ? 'h-full pt-20 pointer-events-none z-20' : 'pb-8'"
@@ -174,23 +173,23 @@ onUnmounted(() => {
           class="space-y-5"
           :class="
             useStickyDesktop
-              ? 'absolute left-12 xl:left-16 top-[calc(50%+24px)] w-[37%] max-w-[520px]'
+              ? 'absolute left-12 xl:left-16 top-[calc(50%+20px)] w-[38%] max-w-[520px]'
               : 'max-w-2xl'
           "
           :style="xrNarrativeStyle"
         >
           <div class="flex items-center gap-3">
             <span
-              class="w-11 h-11 rounded-2xl bg-[#121215] border border-white/[0.08] text-[#2678C5] flex items-center justify-center shrink-0"
+              class="w-11 h-11 rounded-2xl bg-[#101827] border border-white/[0.10] text-[#0284C7] flex items-center justify-center shrink-0"
               aria-hidden="true"
             >
               <TechIcon name="box-3d" size-class="w-5 h-5" />
             </span>
             <div class="min-w-0">
-              <span class="block font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#2678C5]">
+              <span class="block font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#38BDF8]">
                 01 / 02 · Extended Reality
               </span>
-              <span class="block text-xs text-[#A1A1AA] font-medium">
+              <span class="block text-xs text-[#94A3B8] font-medium">
                 Spatial Digital Twin &amp; Guided VR
               </span>
             </div>
@@ -202,7 +201,7 @@ onUnmounted(() => {
             class="font-display text-fluid-h3 font-bold"
           />
 
-          <p class="text-base xl:text-[17px] leading-[1.65] text-[#A1A1AA]">
+          <p class="text-base xl:text-[17px] leading-[1.65] text-[#94A3B8]">
             {{ xrMod.summary }}
           </p>
 
@@ -210,10 +209,10 @@ onUnmounted(() => {
             <li
               v-for="item in xrMod.highlightItems"
               :key="item.text"
-              class="flex items-start gap-3 text-sm sm:text-[15px] leading-[1.6] text-[#FAFAFA]/85"
+              class="flex items-start gap-3 text-sm sm:text-[15px] leading-[1.6] text-[#F8FAFC]/88"
             >
               <span
-                class="mt-0.5 w-8 h-8 rounded-xl bg-[#121215] text-[#2678C5] border border-white/[0.08] flex items-center justify-center shrink-0"
+                class="mt-0.5 w-8 h-8 rounded-xl bg-[#101827] text-[#38BDF8] border border-white/[0.10] flex items-center justify-center shrink-0"
                 aria-hidden="true"
               >
                 <TechIcon :name="item.icon" size-class="w-4 h-4" />
@@ -225,16 +224,16 @@ onUnmounted(() => {
           <div class="pt-2 flex flex-wrap items-center gap-4">
             <button
               type="button"
-              class="inline-flex items-center gap-2 min-h-[42px] px-4 rounded-xl bg-[#2678C5] text-white text-sm font-semibold shadow-sm hover:bg-[#1D62A3] transition-colors"
+              class="inline-flex items-center gap-2 min-h-[44px] px-4.5 rounded-xl bg-[#2678C5] text-white text-sm font-semibold shadow-sm hover:bg-[#1D62A3] transition-colors"
               @click="jumpToXrExpanded"
             >
               <TechIcon name="maximize" size-class="w-4 h-4" />
-              <span>Expand Fullscreen</span>
+              <ScrambleText text="Enter Walkthrough" />
             </button>
 
             <RouterLink
               :to="xrMod.routePath"
-              class="group inline-flex items-center gap-2 font-display text-sm font-semibold text-[#FAFAFA] hover:text-[#2678C5] transition-colors"
+              class="group inline-flex items-center gap-2 font-display text-sm font-semibold text-[#F8FAFC] hover:text-[#38BDF8] transition-colors"
             >
               <span>{{ xrMod.exploreLabel }}</span>
               <span class="inline-block transition-transform duration-200 group-hover:translate-x-1.5" aria-hidden="true">→</span>
@@ -243,7 +242,7 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <!-- ONE Persistent Borderless 100vw x 100vh XrInterior3D Canvas Scrubbed Purely Via GPU clip-path + scale -->
+      <!-- ONE Persistent Borderless 100vw x 100vh XrInterior3D Canvas Scrubbed Purely Via GPU Circular Portal clip-path -->
       <div
         :class="useStickyDesktop ? 'absolute inset-0 w-full h-full z-10' : 'taikisha-container'"
         :style="xrClipLayerStyle"
