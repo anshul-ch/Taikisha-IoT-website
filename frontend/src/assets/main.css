@@ -64,7 +64,8 @@
 
   @media (min-width: 1024px) {
     .taikisha-container {
-      padding-inline: 4rem;
+      padding-left: 4rem;
+      padding-right: 4.5rem;
     }
   }
 

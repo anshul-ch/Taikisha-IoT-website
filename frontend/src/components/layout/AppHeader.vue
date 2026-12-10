@@ -17,7 +17,6 @@ const openMenu = ref<'products' | 'research' | null>(null);
 const isScrolled = ref(false);
 // Always initialize immediately to dark Hero polarity when landing on `/` at scrollY === 0 (zero white flash)
 const isDarkHeader = ref(route.path === '/');
-const activeSection = ref<'products' | 'research' | 'architecture' | 'contact' | null>(null);
 const mobileDrawerOpen = ref(false);
 const mobileProductsExpanded = ref(true);
 const mobileResearchExpanded = ref(true);
@@ -122,12 +121,11 @@ function handleKeyDown(event: KeyboardEvent): void {
   }
 }
 
-function computeActiveSection(): void {
+function computeHeaderPolarity(): void {
   const scrollY = typeof window !== 'undefined' ? window.scrollY : 0;
   isScrolled.value = scrollY > 18;
 
   if (route.path !== '/') {
-    activeSection.value = null;
     isDarkHeader.value = false;
     return;
   }
@@ -135,7 +133,6 @@ function computeActiveSection(): void {
   // Immediate dark Hero polarity guarantee at scrollY === 0 so Navbar never flashes white on initial load
   if (scrollY <= 24) {
     isDarkHeader.value = true;
-    activeSection.value = null;
     return;
   }
 
@@ -153,59 +150,27 @@ function computeActiveSection(): void {
     }
   }
   isDarkHeader.value = overDark;
-
-  const vh = window.innerHeight || 900;
-  const docHeight = document.documentElement.scrollHeight;
-
-  const contactEl = document.getElementById('contact');
-  if (contactEl) {
-    const contactRect = contactEl.getBoundingClientRect();
-    const nearPageBottom = window.scrollY + vh >= docHeight - 120;
-    if (nearPageBottom || contactRect.top <= vh * 0.5) {
-      activeSection.value = 'contact';
-      return;
-    }
-  }
-
-  const probeLine = Math.min(200, Math.round(vh * 0.25));
-  const orderedIds: Array<'architecture' | 'research' | 'products'> = [
-    'architecture',
-    'research',
-    'products',
-  ];
-
-  let matched: 'products' | 'research' | 'architecture' | 'contact' | null = null;
-  for (const id of orderedIds) {
-    const el = document.getElementById(id);
-    if (!el) continue;
-    const rect = el.getBoundingClientRect();
-    if (rect.top <= probeLine && rect.bottom > 80) {
-      matched = id;
-      break;
-    }
-  }
-  activeSection.value = matched;
 }
 
 function handleScroll(): void {
-  computeActiveSection();
+  computeHeaderPolarity();
 }
 
 watch(
   () => route.path,
   () => {
     void nextTick(() => {
-      computeActiveSection();
+      computeHeaderPolarity();
     });
   },
 );
 
 onMounted(() => {
-  computeActiveSection();
+  computeHeaderPolarity();
   void nextTick(() => {
-    computeActiveSection();
+    computeHeaderPolarity();
     window.requestAnimationFrame(() => {
-      computeActiveSection();
+      computeHeaderPolarity();
     });
   });
   window.addEventListener('scroll', handleScroll, { passive: true });
@@ -257,6 +222,14 @@ onUnmounted(() => {
         aria-label="Primary Navigation"
         class="hidden lg:flex ml-auto items-center gap-3 xl:gap-5 text-[15px] font-medium"
       >
+        <button
+          type="button"
+          :class="isDarkHeader ? 'nav-link-dark' : 'nav-link-animated'"
+          @click="handleLogoClick"
+        >
+          Overview
+        </button>
+
         <!-- Products Dropdown (i-TIPS, i-Vision, i-Assist ONLY — Zero Flicker) -->
         <div
           class="relative"
@@ -268,10 +241,7 @@ onUnmounted(() => {
           <button
             ref="productsBtnRef"
             type="button"
-            :class="[
-              isDarkHeader ? 'nav-link-dark' : 'nav-link-animated',
-              { 'is-active font-semibold': openMenu === 'products' || activeSection === 'products' },
-            ]"
+            :class="isDarkHeader ? 'nav-link-dark' : 'nav-link-animated'"
             :aria-expanded="openMenu === 'products'"
             aria-haspopup="true"
             aria-controls="nav-products-menu"
@@ -355,10 +325,7 @@ onUnmounted(() => {
           <button
             ref="researchBtnRef"
             type="button"
-            :class="[
-              isDarkHeader ? 'nav-link-dark' : 'nav-link-animated',
-              { 'is-active font-semibold': openMenu === 'research' || activeSection === 'research' },
-            ]"
+            :class="isDarkHeader ? 'nav-link-dark' : 'nav-link-animated'"
             :aria-expanded="openMenu === 'research'"
             aria-haspopup="true"
             aria-controls="nav-research-menu"
@@ -432,10 +399,7 @@ onUnmounted(() => {
 
         <button
           type="button"
-          :class="[
-            isDarkHeader ? 'nav-link-dark' : 'nav-link-animated',
-            { 'is-active font-semibold': activeSection === 'architecture' },
-          ]"
+          :class="isDarkHeader ? 'nav-link-dark' : 'nav-link-animated'"
           @click="navigateToSection('architecture')"
         >
           Architecture
@@ -444,13 +408,7 @@ onUnmounted(() => {
         <!-- Primary Right CTA: Contact Us with Glyph-Scramble Hover -->
         <button
           type="button"
-          class="group ml-2 inline-flex items-center justify-center gap-2 min-h-[42px] px-5 rounded-xl text-white text-sm font-semibold shadow-sm hover:-translate-y-0.5 hover:shadow-md transition-all duration-200"
-          :class="
-            activeSection === 'contact'
-              ? 'bg-[#1D62A3] ring-2 ring-[#38BDF8]/40'
-              : 'bg-[#2678C5] hover:bg-[#1D62A3]'
-          "
-          :aria-current="activeSection === 'contact' ? 'location' : undefined"
+          class="group ml-2 inline-flex items-center justify-center gap-2 min-h-[42px] px-5 rounded-xl bg-[#2678C5] hover:bg-[#1D62A3] text-white text-sm font-semibold shadow-sm hover:-translate-y-0.5 hover:shadow-md transition-all duration-200"
           @click="navigateToSection('contact')"
         >
           <ScrambleText text="Contact Us" />

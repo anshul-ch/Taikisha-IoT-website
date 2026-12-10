@@ -877,27 +877,24 @@ onUnmounted(() => {
         class="shrink-0 px-5 py-3 bg-[#101827] text-[#F8FAFC] border-b border-white/[0.10] flex flex-wrap items-center justify-between gap-2"
       >
         <div class="flex items-center gap-2.5">
-          <span class="w-2.5 h-2.5 rounded-full bg-[#38BDF8] shadow-[0_0_8px_#38BDF8]" aria-hidden="true" />
-          <span class="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-white">
+          <span class="w-2.5 h-2.5 rounded-full bg-[#38BDF8]" aria-hidden="true" />
+          <span class="font-mono text-sm font-semibold uppercase tracking-[0.12em] text-white">
             XR · Spatial Factory Hall
           </span>
         </div>
 
         <div class="flex items-center gap-2">
-          <span class="hidden sm:inline font-mono text-[10.5px] font-medium text-slate-400 mr-1">
-            {{ modelSource === 'glb' ? 'Custom .glb Loaded' : isFullscreen ? '360° Orbit · Scroll to Zoom · Esc to Exit' : '360° Drag Look-Around' }}
-          </span>
           <button
             v-if="activeHotspot"
             type="button"
-            class="min-h-[30px] px-3 rounded-xl bg-white/10 border border-white/15 text-[#7DD3FC] font-mono text-[10.5px] font-semibold hover:bg-white/20 transition-colors"
+            class="min-h-[34px] px-3.5 rounded-xl bg-white/10 border border-white/20 text-[#E2E8F0] font-mono text-[13px] font-semibold hover:bg-white/20 transition-colors"
             @click="resetWalkthrough"
           >
             Reset View
           </button>
           <button
             type="button"
-            class="min-h-[30px] px-3.5 rounded-xl bg-[#2678C5] text-white font-mono text-[10.5px] font-semibold inline-flex items-center gap-1.5 hover:bg-[#38BDF8] hover:text-[#0A0F1C] transition-colors shadow-xs"
+            class="min-h-[34px] px-4 rounded-xl bg-[#2678C5] text-white font-mono text-[13px] font-semibold inline-flex items-center gap-1.5 hover:bg-[#38BDF8] hover:text-[#0A0F1C] transition-colors shadow-xs"
             :aria-label="isFullscreen ? 'Exit Fullscreen' : 'Expand Fullscreen'"
             @click="toggleFullscreen"
           >
@@ -970,22 +967,14 @@ onUnmounted(() => {
               </span>
             </div>
 
-            <div class="flex items-center gap-2 pointer-events-auto">
+            <div v-if="activeHotspot" class="flex items-center gap-2 pointer-events-auto">
               <button
-                v-if="activeHotspot"
                 type="button"
                 class="min-h-[38px] px-4 rounded-xl bg-[#101827] border border-white/20 font-mono text-sm font-semibold text-white hover:border-[#38BDF8] shadow-md transition-colors"
                 @click="resetWalkthrough"
               >
                 Reset View
               </button>
-              <span class="hidden xl:inline-flex items-center gap-2 rounded-2xl bg-[#101827] border border-white/20 px-4 py-2 font-mono text-[13px] font-semibold text-[#E2E8F0] shadow-sm">
-                <svg class="w-4 h-4 text-[#38BDF8]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" />
-                  <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" />
-                </svg>
-                <span>{{ effectiveExpansion > 0.7 ? '360° Full-Screen Twin' : '360° Drag Look-Around' }}</span>
-              </span>
             </div>
           </div>
 

@@ -53,6 +53,7 @@ const xrVisualRef = ref<InstanceType<typeof XrInterior3D> | null>(null);
 const useStickyDesktop = ref(
   typeof window !== 'undefined' && isDesktopViewportNow() && !prefersReducedMotionNow(),
 );
+const xrScrollProgress = ref(0);
 const xrExpansion = ref(0);
 const xrCameraProgress = ref(0.08);
 
@@ -82,22 +83,33 @@ const xrClipLayerStyle = computed<CSSProperties>(() => {
   };
 });
 
+/**
+ * Keep XR heading & description crisp at full opacity: 1 during entry (progress 0.00 -> 0.40),
+ * fade smoothly out ONLY as the 3D factory walkthrough expands full-screen (0.40 -> 0.58),
+ * and smoothly fade back in when scrolling back up.
+ */
 const xrNarrativeStyle = computed<CSSProperties>(() => {
   if (!useStickyDesktop.value) return {};
-  const e = xrExpansion.value;
-  const opacity = 1 - Math.min(1, e * 1.85);
-  const transform =
-    e <= 0.005 ? 'translateY(-50%)' : `translateX(${(-e * 32).toFixed(1)}px) translateY(-50%)`;
+  const p = xrScrollProgress.value;
+  if (p <= 0.4) {
+    return {
+      opacity: '1',
+      transform: 'translateY(-50%)',
+      pointerEvents: 'auto',
+    };
+  }
+  const fade = Math.min(1, Math.max(0, (p - 0.4) / 0.18));
+  const opacity = 1 - fade;
   return {
     opacity: opacity.toFixed(3),
-    transform,
+    transform: `translateX(${(-fade * 28).toFixed(1)}px) translateY(-50%)`,
     pointerEvents: opacity > 0.35 ? 'auto' : 'none',
   };
 });
 
 function jumpToXrExpanded(): void {
   if (useStickyDesktop.value && xrTrackRef.value) {
-    const targetY = getStickyTrackScrollY(xrTrackRef.value, 0.48);
+    const targetY = getStickyTrackScrollY(xrTrackRef.value, 0.62);
     scrollToTarget(targetY, { offset: 0, duration: 1.0 });
   } else {
     xrVisualRef.value?.openFullscreen();
@@ -107,7 +119,7 @@ function jumpToXrExpanded(): void {
 onMounted(() => {
   const xrUnreg = registerModuleAnchor('xr', () => {
     if (useStickyDesktop.value && xrTrackRef.value && isDesktopViewportNow()) {
-      return getStickyTrackScrollY(xrTrackRef.value, 0.48);
+      return getStickyTrackScrollY(xrTrackRef.value, 0.14);
     }
     return document.getElementById('xr');
   });
@@ -127,6 +139,10 @@ onMounted(() => {
     const proxy = { expansion: 0, camera: 0.08 };
 
     // Pure CSS position:sticky + scrubbed GSAP (pin: false, snap: false)
+    // 0.00 -> 0.40: Narrative crisp at opacity 1, docked circular portal previews hall
+    // 0.40 -> 0.58: Portal smoothly expands full-screen as narrative fades out
+    // 0.58 -> 0.86: Full-screen walkthrough glides through factory hall
+    // 0.86 -> 1.00: Smooth contract before handing off to i-Motion
     const tl = gsap.timeline({
       scrollTrigger: {
         trigger: trackEl,
@@ -135,6 +151,9 @@ onMounted(() => {
         scrub: 0.65,
         pin: false,
         invalidateOnRefresh: true,
+        onUpdate: (self) => {
+          xrScrollProgress.value = self.progress;
+        },
         onLeave: () => setXrFullScreenActive(false),
         onLeaveBack: () => setXrFullScreenActive(false),
       },
@@ -145,9 +164,10 @@ onMounted(() => {
       },
     });
 
-    tl.to(proxy, { expansion: 1, camera: 0.48, duration: 0.24, ease: 'power2.inOut' }, 0);
-    tl.to(proxy, { camera: 0.88, duration: 0.52, ease: 'none' }, 0.24);
-    tl.to(proxy, { expansion: 0, camera: 0.16, duration: 0.24, ease: 'power2.inOut' }, 0.76);
+    tl.to(proxy, { camera: 0.2, duration: 0.4, ease: 'none' }, 0);
+    tl.to(proxy, { expansion: 1, camera: 0.48, duration: 0.18, ease: 'power2.inOut' }, 0.4);
+    tl.to(proxy, { camera: 0.9, duration: 0.28, ease: 'none' }, 0.58);
+    tl.to(proxy, { expansion: 0, camera: 0.18, duration: 0.14, ease: 'power2.inOut' }, 0.86);
 
     void nextTick(() => {
       ScrollTrigger.refresh();
@@ -158,6 +178,7 @@ onMounted(() => {
       tl.scrollTrigger?.kill();
       tl.kill();
       useStickyDesktop.value = false;
+      xrScrollProgress.value = 0;
       xrExpansion.value = 0;
       setXrFullScreenActive(false);
     };
@@ -205,6 +226,7 @@ onUnmounted(() => {
 
             <RevealText
               tag="h3"
+              sticky
               :lines="xrHeadlineLines"
               class="font-display text-fluid-h2 font-bold"
             />

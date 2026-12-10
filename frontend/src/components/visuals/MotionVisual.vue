@@ -891,10 +891,6 @@ defineExpose({ setTab });
           {{ activeTab === 'rig' ? 'Raspberry Pi · Python PID Loop' : 'i-Vision + 6-Axis Conveyor Sync' }}
         </span>
       </div>
-
-      <div class="pointer-events-none hidden sm:inline-flex absolute top-3.5 right-3.5 z-10 items-center gap-1.5 rounded-xl bg-white border border-slate-200 px-3.5 py-2 font-mono text-[13px] font-semibold text-[#334155]">
-        360° Drag Orbit
-      </div>
     </div>
 
     <!-- Bottom Interactive Telemetry & Control Strip -->

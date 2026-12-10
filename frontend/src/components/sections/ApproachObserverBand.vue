@@ -185,26 +185,5 @@ onUnmounted(() => {
         </p>
       </div>
     </div>
-
-    <!-- Bottom-Left Observer Monospace HUD (>= 13px-14px High Contrast White & Ice) -->
-    <div
-      class="taikisha-container relative z-10 mt-16 lg:mt-20 flex flex-wrap items-end justify-between gap-4 pointer-events-none select-none"
-      aria-hidden="true"
-    >
-      <div class="space-y-1 font-mono text-[13px] sm:text-sm uppercase tracking-[0.14em]">
-        <div class="flex items-center gap-2 text-[#FFFFFF] font-bold">
-          <span class="w-2 h-2 rounded-full bg-[#38BDF8]" />
-          <span>OBSERVER</span>
-        </div>
-        <p class="text-[#E2E8F0]">LIGHT FOLLOWS THE CURSOR</p>
-        <p class="text-[#38BDF8] font-semibold">IN-HOUSE · AIR-GAPPED</p>
-      </div>
-
-      <div class="hidden sm:flex items-center gap-3 font-mono text-[13px] sm:text-sm uppercase tracking-[0.14em] text-[#E2E8F0] tabular-nums">
-        <span>X {{ Math.round(lightX).toString().padStart(3, '0') }}</span>
-        <span class="text-white/40">/</span>
-        <span>Y {{ Math.round(lightY).toString().padStart(3, '0') }}</span>
-      </div>
-    </div>
   </section>
 </template>

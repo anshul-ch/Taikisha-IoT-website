@@ -30,7 +30,6 @@ const { isXrFullScreenActive } = useLenisScroll();
 
 const activeId = ref<string>('approach');
 const isDarkSurface = ref<boolean>(true);
-const scrollPercent = ref<number>(0);
 
 const isVisible = computed(() => route.path === '/' && !isXrFullScreenActive.value);
 
@@ -38,8 +37,6 @@ function updateRulerState(): void {
   if (typeof window === 'undefined' || route.path !== '/') return;
 
   const vh = window.innerHeight || 900;
-  const docHeight = Math.max(1, document.documentElement.scrollHeight - vh);
-  scrollPercent.value = Math.max(0, Math.min(1, window.scrollY / docHeight));
 
   // Determine whether viewport vertical center sits on a dark showcase surface
   const midY = vh * 0.5;
@@ -105,39 +102,28 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <!-- temrysh.com-inspired Minimalist Right-Edge Vertical Scroll Ruler -->
+  <!-- Compact Right-Edge Vertical Scroll Ruler Tucked Cleanly to right-3 (Never Overlaps Content) -->
   <nav
     v-if="isVisible"
     aria-label="Page section ruler"
-    class="hidden xl:flex fixed right-4 2xl:right-6 top-1/2 -translate-y-1/2 z-[85] flex-col items-end gap-1 select-none transition-opacity duration-300"
+    class="hidden xl:flex fixed right-3 top-1/2 -translate-y-1/2 z-[85] flex-col items-end gap-1 select-none transition-opacity duration-300 pointer-events-none"
   >
-    <!-- Live Scroll Depth Readout (>= 13px High Contrast) -->
-    <div
-      class="mb-2 pr-1 font-mono text-[13px] font-semibold tracking-[0.12em] tabular-nums transition-colors duration-200"
-      :class="isDarkSurface ? 'text-[#E2E8F0]' : 'text-[#334155]'"
-    >
-      {{ String(Math.round(scrollPercent * 100)).padStart(3, '0') }}%
-    </div>
-
-    <div class="relative flex flex-col items-end gap-0.5">
+    <div class="relative flex flex-col items-end gap-0.5 pointer-events-auto">
       <template v-for="(stop, idx) in RULER_STOPS" :key="stop.id">
         <button
           type="button"
-          class="group flex items-center gap-2.5 py-1.5 pl-3 pr-1 rounded-md focus-visible:outline-none"
+          class="group relative flex items-center justify-end py-1.5 pl-2 pr-0.5 rounded-md focus-visible:outline-none"
           :aria-current="activeId === stop.id ? 'location' : undefined"
+          :aria-label="`Jump to ${stop.label}`"
           @click="jumpToStop(stop)"
         >
-          <!-- Label: always clear for active stop, reveals on hover for others -->
+          <!-- Compact Floating Label Revealed Only on Hover (Never Collides With Section Cards/Buttons) -->
           <span
-            class="font-mono text-[13px] uppercase tracking-[0.12em] transition-all duration-200"
+            class="pointer-events-none absolute right-8 rounded-lg px-2.5 py-1 font-mono text-[13px] font-semibold uppercase tracking-[0.1em] whitespace-nowrap shadow-sm border opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-150"
             :class="
-              activeId === stop.id
-                ? isDarkSurface
-                  ? 'text-[#38BDF8] font-bold opacity-100 translate-x-0'
-                  : 'text-[#2678C5] font-bold opacity-100 translate-x-0'
-                : isDarkSurface
-                  ? 'text-[#F1F5F9] opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0'
-                  : 'text-[#0F172A] opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0'
+              isDarkSurface
+                ? 'bg-[#0F172A] border-white/20 text-white'
+                : 'bg-white border-slate-200 text-[#0F172A]'
             "
           >
             {{ stop.label }}
@@ -145,15 +131,15 @@ onUnmounted(() => {
 
           <!-- Precision Major Tick -->
           <span
-            class="block h-[2px] rounded-full transition-all duration-200"
+            class="block h-[2.5px] rounded-full transition-all duration-200"
             :class="
               activeId === stop.id
                 ? isDarkSurface
-                  ? 'w-7 bg-[#38BDF8] shadow-[0_0_8px_rgba(56,189,248,0.65)]'
-                  : 'w-7 bg-[#2678C5]'
+                  ? 'w-5 bg-[#38BDF8] shadow-[0_0_8px_rgba(56,189,248,0.65)]'
+                  : 'w-5 bg-[#2678C5]'
                 : isDarkSurface
-                  ? 'w-3 bg-white/25 group-hover:w-5 group-hover:bg-white/70'
-                  : 'w-3 bg-[#0F172A]/20 group-hover:w-5 group-hover:bg-[#2678C5]/70'
+                  ? 'w-2.5 bg-white/30 group-hover:w-4 group-hover:bg-white/80'
+                  : 'w-2.5 bg-[#0F172A]/25 group-hover:w-4 group-hover:bg-[#2678C5]/80'
             "
             aria-hidden="true"
           />

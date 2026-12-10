@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, type CSSProperties } from 'vue';
 import { RouterLink } from 'vue-router';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -53,6 +53,15 @@ const scrollProgress = ref(0);
 const useStickyDesktop = ref(
   typeof window !== 'undefined' && isDesktopViewportNow() && !prefersReducedMotionNow(),
 );
+
+/**
+ * Keep i-Motion heading, description, and prototype controls crisp at full opacity: 1
+ * throughout the sticky track so there is never an empty white void before Modular Architecture.
+ */
+const motionStageOpacityStyle = computed<CSSProperties>(() => {
+  if (!useStickyDesktop.value) return {};
+  return { opacity: '1' };
+});
 
 let mm: gsap.MatchMedia | null = null;
 const cleanups: Array<() => void> = [];
@@ -117,12 +126,12 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <!-- Dedicated Crisp White (#FFFFFF) 220vh Unobstructed Sticky Visual-First Stage Below XR -->
+  <!-- Dedicated Crisp White (#FFFFFF) Tightened 148vh Unobstructed Sticky Stage (Zero Blank Exit Void) -->
   <div
     id="i-motion"
     ref="motionTrackRef"
     class="scroll-mt-20 relative z-[45] bg-white border-t border-slate-200 text-[#0F172A]"
-    :class="useStickyDesktop ? 'lg:h-[220vh]' : ''"
+    :class="useStickyDesktop ? 'lg:h-[148vh]' : ''"
   >
     <div
       class="relative z-10 w-full bg-white"
@@ -132,7 +141,7 @@ onUnmounted(() => {
           : 'py-20 md:py-24'
       "
     >
-      <div class="taikisha-container relative z-10 w-full">
+      <div class="taikisha-container relative z-10 w-full" :style="motionStageOpacityStyle">
         <!-- Visual-First 8 / 4 Split: Expansive 3D Studio Viewport (8 cols) + Minimal Editorial Copy (4 cols) -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 xl:gap-12 items-center">
           <!-- Left 8 Cols: Clean Light #F4F7FB 3D Studio Viewport -->
@@ -150,6 +159,7 @@ onUnmounted(() => {
 
             <RevealText
               tag="h3"
+              sticky
               :lines="motionHeadlineLines"
               class="font-display text-fluid-h2 font-bold"
             />
@@ -170,8 +180,8 @@ onUnmounted(() => {
               </span>
             </div>
 
-            <!-- Primary Explore More CTA + Scroll Depth Indicator -->
-            <div class="pt-2 flex items-center justify-between gap-4">
+            <!-- Primary Explore More CTA -->
+            <div class="pt-2">
               <RouterLink
                 :to="motionMod.routePath"
                 class="group inline-flex items-center justify-center gap-2.5 min-h-[48px] px-6 rounded-xl bg-[#0284C7] text-white text-base font-semibold shadow-sm hover:bg-[#0369A1] hover:-translate-y-0.5 transition-all duration-200"
@@ -179,16 +189,6 @@ onUnmounted(() => {
                 <ScrambleText text="Explore More" />
                 <span class="inline-block transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true">→</span>
               </RouterLink>
-
-              <div v-if="useStickyDesktop" class="flex items-center gap-2.5 font-mono text-sm font-semibold text-[#334155]">
-                <div class="w-14 h-[3px] rounded-full bg-slate-200 overflow-hidden" aria-hidden="true">
-                  <div
-                    class="h-full bg-[#0284C7] rounded-full"
-                    :style="{ width: `${Math.max(12, scrollProgress * 100)}%` }"
-                  />
-                </div>
-                <span class="tabular-nums">{{ Math.round(scrollProgress * 100) }}%</span>
-              </div>
             </div>
           </div>
         </div>

@@ -27,22 +27,8 @@ onMounted(() => {
     <ProductsStage />
     <ResearchStage />
     <!-- <DeliverySection /> -->
-    <!-- Crisp Cool-Ice Light Surface (#F4F7FB) — Clean Lower-Page Flow (Zero Curtain Overlap) -->
-    <section
-      id="architecture"
-      data-lower-section="architecture"
-      class="scroll-mt-20 relative z-[20] bg-[#F4F7FB] py-20 md:py-28 text-[#0F172A]"
-      aria-label="Taikisha India Modular Architecture"
-    >
-      <div
-        data-hairline-draw
-        class="absolute top-0 inset-x-0 h-px bg-[#E2E8F0] origin-left"
-        aria-hidden="true"
-      />
-      <div class="taikisha-container relative z-10">
-        <ModularArchitecture />
-      </div>
-    </section>
+    <!-- Unobstructed 190vh Sticky Light Architectural Stage (~92vw x 82vh Expansion + CSS preserve-3d Layers) -->
+    <ModularArchitecture />
     <ConnectSection />
   </div>
 </template>

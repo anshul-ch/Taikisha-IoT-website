@@ -15,6 +15,8 @@ interface Props {
   lines: Array<string | RevealLineSpec>;
   tag?: 'h1' | 'h2' | 'h3' | 'p' | 'div';
   immediate?: boolean;
+  /** Keep text at opacity 1 across long CSS position:sticky tracks instead of reversing mid-track */
+  sticky?: boolean;
   delay?: number;
   start?: string;
   stagger?: number;
@@ -24,6 +26,7 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), {
   tag: 'h2',
   immediate: false,
+  sticky: false,
   delay: 0,
   start: 'top 85%',
   stagger: 0.08,
@@ -79,8 +82,8 @@ onMounted(() => {
       scrollTrigger: {
         trigger: el,
         start: props.start,
-        end: 'bottom 8%',
-        toggleActions: 'play reverse play reverse',
+        end: props.sticky ? 'bottom top' : 'bottom 8%',
+        toggleActions: props.sticky ? 'play none none reverse' : 'play reverse play reverse',
         invalidateOnRefresh: true,
       },
     });

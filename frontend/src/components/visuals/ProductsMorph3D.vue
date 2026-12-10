@@ -1146,7 +1146,7 @@ onUnmounted(() => {
     <div class="absolute bottom-4 inset-x-7 z-10 flex items-center justify-between gap-3 pointer-events-none font-mono text-[13px] uppercase tracking-[0.08em] text-[#334155]">
       <span class="truncate font-medium">{{ activeHud.detailLine }}</span>
       <span class="shrink-0 tabular-nums font-bold text-[#0F172A]">
-        DRAG TO ORBIT · {{ activeHud.index }} / 03
+        {{ activeHud.index }} / 03
       </span>
     </div>
   </div>

@@ -13,7 +13,6 @@ const heroRef = ref<HTMLElement | null>(null);
 const eyebrowRef = ref<HTMLElement | null>(null);
 const hudRef = ref<HTMLElement | null>(null);
 const actionsRef = ref<HTMLElement | null>(null);
-const scrollTelemetry = ref(0);
 let ctx: gsap.Context | null = null;
 
 const heroHeadlineLines = computed<RevealLineSpec[]>(() => [
@@ -33,16 +32,7 @@ function goToContact(): void {
   scrollToTarget('#contact', { offset: -80, duration: 1.05 });
 }
 
-function handleHeroScroll(): void {
-  if (!heroRef.value) return;
-  const h = Math.max(1, heroRef.value.offsetHeight);
-  scrollTelemetry.value = Math.max(0, Math.min(100, Math.round((window.scrollY / h) * 100)));
-}
-
 onMounted(() => {
-  handleHeroScroll();
-  window.addEventListener('scroll', handleHeroScroll, { passive: true });
-
   if (!heroRef.value || prefersReducedMotionNow()) return;
 
   ctx = gsap.context(() => {
@@ -80,7 +70,6 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
-  window.removeEventListener('scroll', handleHeroScroll);
   ctx?.revert();
   ctx = null;
 });
@@ -114,16 +103,6 @@ onUnmounted(() => {
           <span>SYSTEMS: <strong class="text-[#FFFFFF] font-bold">05</strong></span>
           <span class="text-white/40" aria-hidden="true">/</span>
           <span>MODE: <strong class="text-[#38BDF8] font-bold">ON-PREMISE</strong></span>
-        </div>
-        <div class="flex items-center gap-2.5 text-[13px] text-[#E2E8F0] pr-1 tabular-nums">
-          <span>SCROLL</span>
-          <span class="w-14 h-[3px] rounded-full bg-white/20 overflow-hidden inline-block" aria-hidden="true">
-            <span
-              class="block h-full bg-[#38BDF8] transition-all duration-150"
-              :style="{ width: `${Math.max(10, scrollTelemetry)}%` }"
-            />
-          </span>
-          <span class="font-semibold text-[#FFFFFF]">{{ String(scrollTelemetry).padStart(3, '0') }}%</span>
         </div>
       </aside>
 
@@ -176,10 +155,6 @@ onUnmounted(() => {
                 <ScrambleText text="Contact Us" />
               </button>
             </div>
-
-            <p class="hidden sm:block pt-2 font-mono text-[13px] font-medium uppercase tracking-[0.12em] text-[#E2E8F0]">
-              MOVE TO RIPPLE · CLICK FOR SONAR PULSE · DRAG TO ORBIT · HOVER 5 PILLARS
-            </p>
           </div>
         </div>
       </div>
