@@ -328,7 +328,7 @@ function initThree(): void {
 
     scene = new THREE.Scene();
     scene.background = null;
-    scene.fog = new THREE.FogExp2(0x0a0f1c, 0.016);
+    scene.fog = new THREE.FogExp2(0x09090b, 0.017);
 
     camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
     camera.position.set(-0.8, 4.3, 14.5);
@@ -466,14 +466,14 @@ onUnmounted(() => {
       <path d="M0 660 Q380 545 740 615 T1440 555" stroke="#7DD3FC" stroke-width="1" />
     </svg>
 
-    <!-- Balanced Left Obsidian Readability Scrim Letting 3D Data Mesh Glow Prominently -->
+    <!-- Balanced Left Pure Carbon (#09090B) Readability Scrim Letting 3D Data Mesh Glow Prominently -->
     <div
       class="absolute inset-0 z-[2]"
-      style="background: linear-gradient(90deg, rgba(10, 15, 28, 0.86) 0%, rgba(10, 15, 28, 0.45) 45%, rgba(10, 15, 28, 0) 82%);"
+      style="background: linear-gradient(90deg, rgba(9, 9, 11, 0.9) 0%, rgba(9, 9, 11, 0.48) 44%, rgba(9, 9, 11, 0) 82%);"
     />
     <div
       class="absolute inset-x-0 bottom-0 h-24 z-[2]"
-      style="background: linear-gradient(0deg, rgba(10, 15, 28, 0.92) 0%, rgba(10, 15, 28, 0) 100%);"
+      style="background: linear-gradient(0deg, rgba(9, 9, 11, 0.96) 0%, rgba(9, 9, 11, 0) 100%);"
     />
   </div>
 </template>

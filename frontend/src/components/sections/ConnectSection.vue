@@ -322,10 +322,13 @@ function resetForm(): void {
             <form v-else novalidate class="space-y-5" @submit.prevent="handleSubmit">
               <div
                 v-if="staticModeDetected"
-                class="rounded-xl border border-[#2678C5]/30 bg-[#EBF4FC] px-4 py-3 text-xs text-[#0F172A]"
+                class="rounded-xl border border-[#2678C5]/30 bg-[#EBF4FC] px-4 py-3 text-xs text-[#1D1D1F]"
               >
-                Static preview mode detected — submitting will prepare a pre-filled email directly to
-                <strong>{{ COMPANY_INFO.contactEmail }}</strong>.
+                Static preview mode detected — submitting will prepare a pre-filled email, or email us directly at
+                <a
+                  :href="`mailto:${COMPANY_INFO.contactEmail}`"
+                  class="font-semibold text-[#2678C5] underline underline-offset-2"
+                >{{ COMPANY_INFO.contactEmail }}</a>.
               </div>
 
               <!-- Invisible Anti-Bot Honeypot (website field) -->

@@ -50,7 +50,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="relative min-h-screen flex flex-col bg-[#F4F7FB] text-[#0F172A]">
+  <div class="relative min-h-screen flex flex-col bg-white text-[#1D1D1F]">
     <a href="#main-content" class="skip-to-content">Skip to main content</a>
 
     <!-- Subtle Ambient Cursor-Reactive IoT Micro-Field Behind Light Sections -->

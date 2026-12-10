@@ -2,6 +2,7 @@
 import { onMounted } from 'vue';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import HeroSection from '@/components/sections/HeroSection.vue';
+import ManifestoBand from '@/components/sections/ManifestoBand.vue';
 import OverviewSection from '@/components/sections/OverviewSection.vue';
 import ProductsStage from '@/components/sections/ProductsStage.vue';
 import ResearchStage from '@/components/sections/ResearchStage.vue';
@@ -21,6 +22,7 @@ onMounted(() => {
     <div class="relative z-20">
       <HeroSection />
     </div>
+    <ManifestoBand />
     <OverviewSection />
     <ProductsStage />
     <ResearchStage />

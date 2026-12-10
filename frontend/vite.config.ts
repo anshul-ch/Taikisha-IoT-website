@@ -1,14 +1,33 @@
+import { copyFileSync, existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import vue from '@vitejs/plugin-vue';
+
+function copyIndexTo404Plugin(): Plugin {
+  let outDir = 'dist';
+  return {
+    name: 'copy-index-to-404',
+    configResolved(config) {
+      outDir = config.build.outDir;
+    },
+    closeBundle() {
+      const indexHtml = resolve(process.cwd(), outDir, 'index.html');
+      const fallback404 = resolve(process.cwd(), outDir, '404.html');
+      if (existsSync(indexHtml)) {
+        copyFileSync(indexHtml, fallback404);
+      }
+    },
+  };
+}
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
-  const basePath = env.VITE_BASE_PATH || '/';
+  const basePath = process.env.VITE_BASE_PATH || env.VITE_BASE_PATH || '/';
 
   return {
     base: basePath,
-    plugins: [vue()],
+    plugins: [vue(), copyIndexTo404Plugin()],
     resolve: {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),

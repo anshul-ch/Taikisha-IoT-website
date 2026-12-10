@@ -1,12 +1,9 @@
-name: Deploy GitHub Pages Preview
+name: Deploy to GitHub Pages
 
 on:
   workflow_dispatch:
   push:
     branches: ["main"]
-    paths:
-      - "frontend/**"
-      - ".github/workflows/deploy-pages.yml"
 
 permissions:
   contents: read
@@ -19,7 +16,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build Static Preview for GitHub Pages
+    name: Build Frontend for GitHub Pages
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -35,17 +32,18 @@ jobs:
           cache: "npm"
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Install dependencies
+      - name: Install dependencies & populate local Draco decoders
         run: npm ci
 
-      - name: Type-check and build for /Taikisha-IoT-website/
+      - name: Type-check & build for /Taikisha-IoT-website/
         env:
           VITE_BASE_PATH: /Taikisha-IoT-website/
-          VITE_ROUTER_MODE: hash
+          VITE_ROUTER_MODE: history
           VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL || '' }}
         run: |
           npm run type-check
           npm run build
+          cp dist/index.html dist/404.html
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
