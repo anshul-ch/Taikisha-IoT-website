@@ -1,0 +1,22 @@
+# Keep Docker build context lean and avoid copying host OS binaries into Linux containers
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+
+**/node_modules
+frontend/dist
+frontend/.vite
+frontend/public/draco/*.js
+frontend/public/draco/*.wasm
+
+**/.venv
+**/venv
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/.ruff_cache
+logs
+backend/logs
+*.log
