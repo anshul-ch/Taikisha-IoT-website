@@ -152,11 +152,11 @@ onUnmounted(() => {
           : 'py-20 md:py-24'
       "
     >
-      <div class="taikisha-container relative z-10 w-full">
+      <div data-section-reveal class="taikisha-container relative z-10 w-full">
         <!-- Asymmetric 12-Col Specimen Split: Left 7 Cols #F4F7FB 3D Studio + Right 5 Cols Plate Callouts & Expandable + Rows -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 xl:gap-14 items-center">
-          <!-- Left 7 Cols: Clean Light #F4F7FB 3D Studio Viewport with Subtle Architectural Crosshairs -->
-          <div class="lg:col-span-7 order-2 lg:order-1">
+          <!-- Left 7 Cols: Clean Light #F4F7FB 3D Studio Viewport with Clip-Path Wipe Reveal -->
+          <div data-panel-wipe class="lg:col-span-7 order-2 lg:order-1">
             <div class="relative rounded-[24px] border border-[#E2E8F0] bg-[#F4F7FB] shadow-[0_22px_52px_-28px_rgba(15,23,42,0.16)] overflow-hidden">
               <MotionVisual ref="motionVisualRef" :scroll-progress="scrollProgress" />
             </div>

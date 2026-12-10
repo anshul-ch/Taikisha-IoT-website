@@ -17,7 +17,7 @@ const researchHeadlineLines: RevealLineSpec[] = [
     aria-label="Taikisha India Research Initiatives"
   >
     <!-- Asymmetric 12-Col Editorial Research Header on Executive Graphite #0B111E -->
-    <div id="research-head" class="taikisha-container relative z-10 pt-24 md:pt-28 pb-6">
+    <div id="research-head" data-section-reveal class="taikisha-container relative z-10 pt-24 md:pt-28 pb-6">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-12 items-end border-b border-white/[0.10] pb-8">
         <div class="lg:col-span-7 space-y-3.5">
           <p class="section-kicker-dark">

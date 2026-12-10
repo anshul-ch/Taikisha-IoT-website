@@ -245,7 +245,7 @@ onUnmounted(() => {
             : ''
         "
       >
-        <div class="taikisha-container w-full relative z-10">
+        <div data-section-reveal class="taikisha-container w-full relative z-10">
           <!-- Asymmetric 12-Col Split: Left 6 Cols Numbered Hairline Rows & Specs + Right 6 Cols Live Morphing 3D -->
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 xl:gap-12 items-center">
             <!-- LEFT 6 COLS -->
@@ -394,8 +394,8 @@ onUnmounted(() => {
               </div>
             </div>
 
-            <!-- RIGHT 6 COLS: Live Morphing 3D Three.js Object + Monospace HUD -->
-            <div class="lg:col-span-6">
+            <!-- RIGHT 6 COLS: Live Product-Specific 3D Three.js Models + Monospace HUD -->
+            <div data-panel-wipe class="lg:col-span-6">
               <ProductsMorph3D
                 :active-product="activeProductId"
                 :scrub-progress="scrubProgress"

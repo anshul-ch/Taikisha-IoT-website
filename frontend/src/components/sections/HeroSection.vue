@@ -92,8 +92,10 @@ onUnmounted(() => {
     ref="heroRef"
     class="relative min-h-[100svh] flex items-center bg-[#0B111E] text-[#F8FAFC] overflow-hidden pt-20"
   >
-    <!-- Full-Bleed Edge-to-Edge Interactive 3D Point-Cloud & Wireframe Ring/Mesh (No Boxed Canvas, No Planet/Moons, No Bottom Bar) -->
-    <HeroNetwork3D />
+    <!-- Full-Bleed Edge-to-Edge Interactive 3D Smart Plant IoT Core & Data Mesh -->
+    <div data-parallax-bg="26" class="absolute inset-0 w-full h-full pointer-events-none">
+      <HeroNetwork3D />
+    </div>
 
     <!-- Live Top-Right Monospace HUD Telemetry (Updates Smoothly on Scroll) -->
     <aside
@@ -122,8 +124,8 @@ onUnmounted(() => {
       </div>
     </aside>
 
-    <!-- Editorial Kinetic Lockup (Blur-to-Focus Masked Line-Rise) -->
-    <div class="relative z-10 taikisha-container py-20 lg:py-28">
+    <!-- Editorial Kinetic Lockup (Blur-to-Focus Masked Line-Rise + Subtle Foreground Parallax) -->
+    <div data-parallax-fg="18" class="relative z-10 taikisha-container py-20 lg:py-28">
       <div class="grid grid-cols-1 lg:grid-cols-12 items-center">
         <div class="lg:col-span-9 space-y-6">
           <div

@@ -18,7 +18,7 @@ const { isXrFullScreenActive } = useLenisScroll();
 const openMenu = ref<'products' | 'research' | null>(null);
 const isScrolled = ref(false);
 const isDarkHeader = ref(true);
-const activeSection = ref<'overview' | 'products' | 'research' | 'architecture' | 'contact' | null>(null);
+const activeSection = ref<'products' | 'research' | 'architecture' | 'contact' | null>(null);
 const mobileDrawerOpen = ref(false);
 const mobileProductsExpanded = ref(true);
 const mobileResearchExpanded = ref(true);
@@ -161,14 +161,13 @@ function computeActiveSection(): void {
   }
 
   const probeLine = Math.min(200, Math.round(vh * 0.25));
-  const orderedIds: Array<'architecture' | 'research' | 'products' | 'overview'> = [
+  const orderedIds: Array<'architecture' | 'research' | 'products'> = [
     'architecture',
     'research',
     'products',
-    'overview',
   ];
 
-  let matched: 'overview' | 'products' | 'research' | 'architecture' | 'contact' | null = null;
+  let matched: 'products' | 'research' | 'architecture' | 'contact' | null = null;
   for (const id of orderedIds) {
     const el = document.getElementById(id);
     if (!el) continue;
@@ -245,17 +244,6 @@ onUnmounted(() => {
         aria-label="Primary Navigation"
         class="hidden lg:flex ml-auto items-center gap-2.5 xl:gap-4 text-sm font-medium"
       >
-        <button
-          type="button"
-          :class="[
-            isDarkHeader ? 'nav-link-dark' : 'nav-link-animated',
-            { 'is-active font-semibold': activeSection === 'overview' },
-          ]"
-          @click="navigateToSection('overview')"
-        >
-          Overview
-        </button>
-
         <!-- Products Dropdown (i-TIPS, i-Vision, i-Assist ONLY — Zero Flicker) -->
         <div
           class="relative"
@@ -518,14 +506,6 @@ onUnmounted(() => {
             aria-modal="true"
             aria-label="Mobile Navigation"
           >
-            <button
-              type="button"
-              class="min-h-[46px] px-3 rounded-xl text-left text-base font-semibold text-[#0F172A] hover:bg-[#F4F7FB]"
-              @click="navigateToSection('overview')"
-            >
-              Overview
-            </button>
-
             <div class="rounded-2xl border border-[#E2E8F0] bg-[#F4F7FB] p-2">
               <button
                 type="button"

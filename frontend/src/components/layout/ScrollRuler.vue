@@ -17,19 +17,18 @@ interface RulerStop {
 }
 
 const RULER_STOPS: RulerStop[] = [
-  { id: 'overview', label: 'Overview', code: '01', dark: false },
-  { id: 'approach', label: 'Approach', code: '02', dark: true },
-  { id: 'products', label: 'Products', code: '03', dark: false },
-  { id: 'xr', label: 'XR', code: '04', dark: true, moduleId: 'xr' },
-  { id: 'i-motion', label: 'i-Motion', code: '05', dark: false, moduleId: 'i-motion' },
-  { id: 'architecture', label: 'Architecture', code: '06', dark: false },
-  { id: 'contact', label: 'Contact', code: '07', dark: false },
+  { id: 'approach', label: 'Approach', code: '01', dark: true },
+  { id: 'products', label: 'Products', code: '02', dark: false },
+  { id: 'xr', label: 'XR', code: '03', dark: true, moduleId: 'xr' },
+  { id: 'i-motion', label: 'i-Motion', code: '04', dark: false, moduleId: 'i-motion' },
+  { id: 'architecture', label: 'Architecture', code: '05', dark: false },
+  { id: 'contact', label: 'Contact', code: '06', dark: false },
 ];
 
 const route = useRoute();
 const { isXrFullScreenActive } = useLenisScroll();
 
-const activeId = ref<string>('overview');
+const activeId = ref<string>('approach');
 const isDarkSurface = ref<boolean>(true);
 const scrollPercent = ref<number>(0);
 
@@ -73,7 +72,7 @@ function updateRulerState(): void {
   }
 
   const probeY = Math.round(vh * 0.36);
-  let matched = 'overview';
+  let matched = 'approach';
   for (const stop of RULER_STOPS) {
     const el = document.getElementById(stop.id);
     if (!el) continue;

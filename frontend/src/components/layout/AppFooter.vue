@@ -41,7 +41,7 @@ async function jumpToHomeSection(sectionId: string): Promise<void> {
             robotics engineered by Taikisha India.
           </p>
           <div class="space-y-1 text-xs font-medium text-[#F8FAFC]">
-            <p>Gurugram HQ (NCR) · Pune Branch, India</p>
+            <p>Gurugram HQ (NCR), India</p>
             <p class="text-[#94A3B8]">{{ COMPANY_INFO.department }}</p>
           </div>
         </div>
@@ -78,15 +78,6 @@ async function jumpToHomeSection(sectionId: string): Promise<void> {
                 <span class="font-semibold text-[#F8FAFC] group-hover:text-[#38BDF8] transition-colors">{{ mod.name }}</span>
                 <span class="text-xs text-[#64748B]">({{ mod.shortTitle }})</span>
               </RouterLink>
-            </li>
-            <li>
-              <button
-                type="button"
-                class="font-medium text-[#94A3B8] hover:text-[#F8FAFC] transition-colors text-left"
-                @click="jumpToHomeSection('overview')"
-              >
-                Overview
-              </button>
             </li>
             <li>
               <button

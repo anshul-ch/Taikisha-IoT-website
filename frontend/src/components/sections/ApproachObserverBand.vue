@@ -135,6 +135,7 @@ onUnmounted(() => {
   >
     <!-- Subtle Architectural Grid Illuminated Softly by Cursor Point-Light -->
     <div
+      data-parallax-bg="24"
       class="pointer-events-none absolute inset-0 opacity-[0.14]"
       style="
         background-image:
@@ -162,7 +163,7 @@ onUnmounted(() => {
     />
 
     <!-- Main Scroll-Illuminated Statement -->
-    <div class="taikisha-container relative z-10">
+    <div data-section-reveal class="taikisha-container relative z-10">
       <div class="max-w-5xl mx-auto text-center space-y-8">
         <p class="inline-flex items-center gap-2.5 font-mono text-xs font-semibold uppercase tracking-[0.18em] text-[#38BDF8]">
           <span class="w-6 h-[2px] rounded-full bg-[#2678C5]" aria-hidden="true" />

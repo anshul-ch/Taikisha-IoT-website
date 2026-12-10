@@ -211,10 +211,10 @@ function resetForm(): void {
     ref="sectionRef"
     class="scroll-mt-20 py-24 md:py-32 bg-white border-t border-[#E2E8F0]"
   >
-    <div class="taikisha-container relative z-10 space-y-12">
+    <div data-section-reveal class="taikisha-container relative z-10 space-y-12">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 xl:gap-14 items-start">
-        <!-- Left 5 Cols: "Let's talk." Editorial Lockup + One-Click Copy Email Pill + #F4F7FB Office Cards -->
-        <div class="lg:col-span-5 space-y-7">
+        <!-- Left 5 Cols: "Let's talk." Editorial Lockup + One-Click Copy Email Pill + Gurugram HQ Card -->
+        <div data-parallax-fg="16" class="lg:col-span-5 space-y-7">
           <div class="space-y-4">
             <p data-choreo="kicker" class="section-kicker">
               CONTACT US
@@ -274,58 +274,33 @@ function resetForm(): void {
             </div>
           </div>
 
-          <!-- Refined #F4F7FB Gurugram HQ & Pune Branch Cards -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div
-              data-choreo="item"
-              class="rounded-2xl bg-[#F4F7FB] text-[#0F172A] border border-[#E2E8F0] p-5 flex flex-col justify-between gap-4 hover:border-[#2678C5]/45 transition-colors"
-            >
-              <div class="flex items-center justify-between gap-2">
-                <div
-                  class="w-10 h-10 rounded-xl bg-white border border-[#E2E8F0] text-[#2678C5] flex items-center justify-center shrink-0"
-                  aria-hidden="true"
-                >
-                  <TechIcon name="building" size-class="w-4 h-4" />
-                </div>
-                <span class="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#2678C5]">
-                  HQ · NCR
-                </span>
+          <!-- Refined #F4F7FB Gurugram HQ Card -->
+          <div
+            data-choreo="item"
+            class="rounded-2xl bg-[#F4F7FB] text-[#0F172A] border border-[#E2E8F0] p-5 flex items-start justify-between gap-4 hover:border-[#2678C5]/45 transition-colors"
+          >
+            <div class="flex items-start gap-3.5 min-w-0">
+              <div
+                class="w-10 h-10 rounded-xl bg-white border border-[#E2E8F0] text-[#2678C5] flex items-center justify-center shrink-0 mt-0.5"
+                aria-hidden="true"
+              >
+                <TechIcon name="building" size-class="w-4 h-4" />
               </div>
-              <div>
+              <div class="min-w-0">
                 <p class="font-display text-base font-bold text-[#0F172A]">Gurugram HQ</p>
                 <p class="mt-1 text-xs text-[#475569] leading-relaxed">
-                  Corporate Headquarters &amp; Core IoT Engineering Center, Haryana
+                  Corporate Headquarters &amp; Core IoT Engineering Center, National Capital Region (NCR), India
                 </p>
               </div>
             </div>
-
-            <div
-              data-choreo="item"
-              class="rounded-2xl bg-[#F4F7FB] text-[#0F172A] border border-[#E2E8F0] p-5 flex flex-col justify-between gap-4 hover:border-[#0D9488]/45 transition-colors"
-            >
-              <div class="flex items-center justify-between gap-2">
-                <div
-                  class="w-10 h-10 rounded-xl bg-white border border-[#E2E8F0] text-[#0D9488] flex items-center justify-center shrink-0"
-                  aria-hidden="true"
-                >
-                  <TechIcon name="map-pin" size-class="w-4 h-4" />
-                </div>
-                <span class="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#0D9488]">
-                  West · MH
-                </span>
-              </div>
-              <div>
-                <p class="font-display text-base font-bold text-[#0F172A]">Pune Branch</p>
-                <p class="mt-1 text-xs text-[#475569] leading-relaxed">
-                  Industrial Automation, Vision QA &amp; Robotics Commissioning Hub
-                </p>
-              </div>
-            </div>
+            <span class="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#2678C5] shrink-0">
+              HQ · NCR
+            </span>
           </div>
         </div>
 
         <!-- Right 7 Cols: Soft-Rounded Elevated Contact Form Wired to POST /api/contact -->
-        <div data-choreo="item" class="lg:col-span-7">
+        <div data-choreo="item" data-panel-wipe class="lg:col-span-7">
           <div class="w-full rounded-2xl bg-white border border-[#E2E8F0] shadow-[0_20px_48px_-24px_rgba(15,23,42,0.14)] p-7 sm:p-9">
             <div
               v-if="submittedResult"

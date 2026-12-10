@@ -64,19 +64,13 @@ export const COMPANY_INFO = {
   legalName: 'Taikisha Engineering India Pvt. Ltd.',
   department: 'IoT Department',
   contactEmail: 'contact@taikishaindia.com',
-  location: 'Gurugram HQ · Pune Branch, India',
+  location: 'Gurugram HQ (NCR), India',
   offices: [
     {
       id: 'gurugram',
       label: 'Gurugram HQ',
       region: 'National Capital Region (NCR)',
       role: 'Corporate Headquarters & Core IoT Engineering',
-    },
-    {
-      id: 'pune',
-      label: 'Pune Branch',
-      region: 'Maharashtra, Western India',
-      role: 'Industrial Automation, Vision & Robotics Hub',
     },
   ],
   repositoryUrl: 'https://github.com/anshul-ch/Taikisha-IoT-website',
@@ -87,40 +81,6 @@ export const HERO_CONTENT = {
   headlinePrimary: 'Where Industrial Engineering',
   headlineAccent: 'Meets Intelligence.',
   subheadline: 'In-house IoT platforms & applied R&D by Taikisha India.',
-} as const;
-
-export const OVERVIEW_CONTENT = {
-  eyebrow: 'WHO WE ARE',
-  headlinePrimary: 'In-house engineering from concept to',
-  headlineAccent: 'live plant deployment.',
-  subcopy:
-    'Taikisha India’s IoT Department designs, builds, and commissions industrial software, visual AI, and spatial systems engineered around real plant floors.',
-  pillars: [
-    {
-      index: '01',
-      icon: 'cpu',
-      title: 'End-to-End In-House Development',
-      description:
-        'Full source ownership across SCADA collectors, AI models, and edge interfaces—tailored directly to your production lines without vendor lock-in.',
-      tag: 'SOURCE OWNERSHIP',
-    },
-    {
-      index: '02',
-      icon: 'shield-check',
-      title: 'Proven On-Premise Deployment',
-      description:
-        'Engineered for air-gapped factory LANs so production telemetry, camera feeds, and plant manuals never leave your company infrastructure.',
-      tag: 'AIR-GAPPED LAN',
-    },
-    {
-      index: '03',
-      icon: 'layers',
-      title: 'Modular by Design',
-      description:
-        'Deploy any single platform standalone on day one, then link modules over a unified local bus as plant digitalization expands.',
-      tag: 'STANDALONE OR INTEGRATED',
-    },
-  ] as OverviewPillar[],
 } as const;
 
 export const PRODUCT_MODULES: ModuleSpec[] = [
