@@ -24,7 +24,7 @@ async function jumpToHomeSection(sectionId: string): Promise<void> {
 </script>
 
 <template>
-  <!-- Executive Graphite Dark (#0B111E) 4-Column Footer — Crisp White & #E2E8F0 High-Contrast Typography -->
+  <!-- Executive Graphite Dark (#0B111E) 4-Column Footer — Crisp White & #E2E8F0, Generous Right Padding for Scroll Ruler -->
   <footer
     data-lower-section="footer"
     class="relative z-[20] bg-[#0B111E] text-[#E2E8F0]"
@@ -34,10 +34,10 @@ async function jumpToHomeSection(sectionId: string): Promise<void> {
       class="absolute top-0 inset-x-0 h-px bg-white/15 origin-left"
       aria-hidden="true"
     />
-    <div class="taikisha-container py-16">
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-10 lg:gap-8">
+    <div class="taikisha-container py-16 md:pr-12 lg:pr-16">
+      <div class="grid grid-cols-1 md:grid-cols-[1.5fr_1fr_1fr_1.3fr] gap-10 lg:gap-10">
         <!-- Column 1: Brand & Engineering Center -->
-        <div data-lower-reveal class="lg:col-span-4 space-y-4">
+        <div data-lower-reveal class="space-y-4">
           <RouterLink to="/" class="inline-flex items-center" aria-label="Taikisha India Home">
             <BrandLogo variant="dark" />
           </RouterLink>
@@ -52,7 +52,7 @@ async function jumpToHomeSection(sectionId: string): Promise<void> {
         </div>
 
         <!-- Column 2: Products -->
-        <div data-lower-reveal class="lg:col-span-3">
+        <div data-lower-reveal>
           <h3 class="font-mono text-sm font-bold uppercase tracking-[0.14em] text-[#FFFFFF]">
             Products
           </h3>
@@ -69,8 +69,8 @@ async function jumpToHomeSection(sectionId: string): Promise<void> {
           </ul>
         </div>
 
-        <!-- Column 3: Research & Quick Links -->
-        <div data-lower-reveal class="lg:col-span-3">
+        <!-- Column 3: Research & Platform -->
+        <div data-lower-reveal>
           <h3 class="font-mono text-sm font-bold uppercase tracking-[0.14em] text-[#FFFFFF]">
             Research &amp; Platform
           </h3>
@@ -105,10 +105,10 @@ async function jumpToHomeSection(sectionId: string): Promise<void> {
           </ul>
         </div>
 
-        <!-- Column 4: Connect & Legal -->
-        <div data-lower-reveal class="lg:col-span-2">
+        <!-- Column 4: Connect (Clean, Non-Wrapping Email, No Duplicate Legal Links) -->
+        <div data-lower-reveal>
           <h3 class="font-mono text-sm font-bold uppercase tracking-[0.14em] text-[#FFFFFF]">
-            Connect &amp; Legal
+            Connect
           </h3>
           <ul class="mt-4 space-y-3 text-base">
             <li>
@@ -123,32 +123,19 @@ async function jumpToHomeSection(sectionId: string): Promise<void> {
             <li>
               <a
                 :href="`mailto:${company.contactEmail}`"
-                class="font-semibold text-[#38BDF8] hover:text-[#FFFFFF] hover:underline underline-offset-4 transition-colors break-all"
+                class="font-semibold text-[#38BDF8] hover:text-[#FFFFFF] hover:underline underline-offset-4 transition-colors whitespace-nowrap"
               >
                 {{ company.contactEmail }}
               </a>
             </li>
-            <li>
-              <RouterLink
-                to="/privacy"
-                class="text-[#E2E8F0] hover:text-[#FFFFFF] transition-colors"
-              >
-                Privacy Policy
-              </RouterLink>
-            </li>
-            <li>
-              <RouterLink
-                to="/terms"
-                class="text-[#E2E8F0] hover:text-[#FFFFFF] transition-colors"
-              >
-                Terms of Use
-              </RouterLink>
+            <li class="text-[#E2E8F0]">
+              Gurugram HQ, India
             </li>
           </ul>
         </div>
       </div>
 
-      <!-- Hairline Bottom Bar (Zero Back-to-Top Button) -->
+      <!-- Hairline Bottom Bar (Only Place for Privacy Policy & Terms of Use, Zero Back-to-Top Button) -->
       <div class="mt-12 pt-6 border-t border-white/15 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-sm text-[#E2E8F0]">
         <p>© {{ currentYear }} {{ company.legalName }}</p>
         <div class="flex items-center gap-3">

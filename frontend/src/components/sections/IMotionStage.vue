@@ -20,21 +20,25 @@ const motionMod = computed(
       id: 'i-motion' as const,
       routePath: '/research/i-motion',
       stageSentence:
-        'Deterministic Raspberry Pi motion control evolving into i-Vision guided robotic arms for live factory conveyors.',
-      chips: ['Inverted Pendulum', 'Raspberry Pi', 'Conveyor Robotics'] as [string, string, string],
+        'Vision-guided robotic arms for moving factory conveyors, backed by deterministic Raspberry Pi motion control.',
+      chips: ['Conveyor Robotics', 'i-Vision Pose Sync', 'Inverted Pendulum'] as [
+        string,
+        string,
+        string,
+      ],
     },
 );
 
 const motionSentence = computed(
   () =>
     motionMod.value.stageSentence ||
-    'Deterministic Raspberry Pi motion control evolving into i-Vision guided robotic arms for live factory conveyors.',
+    'Vision-guided robotic arms for moving factory conveyors, backed by deterministic Raspberry Pi motion control.',
 );
 
 const motionChips = computed<string[]>(() =>
   motionMod.value.chips && motionMod.value.chips.length === 3
     ? motionMod.value.chips
-    : ['Inverted Pendulum', 'Raspberry Pi', 'Conveyor Robotics'],
+    : ['Conveyor Robotics', 'i-Vision Pose Sync', 'Inverted Pendulum'],
 );
 
 const motionHeadlineLines: RevealLineSpec[] = [

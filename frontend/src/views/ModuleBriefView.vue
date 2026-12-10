@@ -21,27 +21,27 @@ interface SpecimenPlate {
 
 const MOTION_SPECIMEN_PLATES: SpecimenPlate[] = [
   {
+    id: 'conveyor',
+    calloutLine: 'PL. 01 · VISION-GUIDED ROBOTICS · CONVEYOR PICK & PLACE',
+    title: 'Vision-Guided Robotic Arm & Moving Conveyor',
+    summary:
+      'Camera-calibrated robotic arms fused with i-Vision pose estimation to track, grasp, and place components on moving plant conveyors.',
+    specs: [
+      { label: 'GUIDANCE', value: 'i-Vision Live 6-DoF Pose + Line Encoder Sync' },
+      { label: 'PRECISION', value: '±0.4 mm Closed-Loop Conveyor Tracking' },
+      { label: 'STATUS', value: 'Primary Robotic Line Prototype' },
+    ],
+  },
+  {
     id: 'rig',
-    calloutLine: 'PL. 01 · INVERTED PENDULUM · PYTHON / RASPBERRY PI',
+    calloutLine: 'PL. 02 · INVERTED PENDULUM · PYTHON / RASPBERRY PI',
     title: 'Self-Balancing Inverted Pendulum',
     summary:
       'Deterministic real-time Python PID and state-space stabilization loop validating edge disturbance rejection on Raspberry Pi.',
     specs: [
       { label: 'CONTROL LOOP', value: 'Python PID / LQR · 250 Hz Sampling' },
       { label: 'COMPUTE EDGE', value: 'Raspberry Pi + IMU + Quadrature Encoder' },
-      { label: 'STATUS', value: 'Active Hardware Prototype' },
-    ],
-  },
-  {
-    id: 'conveyor',
-    calloutLine: 'PL. 02 · VISION-GUIDED ROBOTICS · CONVEYOR PICK & PLACE',
-    title: 'Vision-Guided Conveyor Robotics',
-    summary:
-      'Camera-calibrated robotic arms fused with i-Vision pose estimation to track, grasp, and place components on moving plant conveyors.',
-    specs: [
-      { label: 'GUIDANCE', value: 'i-Vision Live 6-DoF Pose + Line Encoder Sync' },
-      { label: 'PRECISION', value: '±0.4 mm Closed-Loop Conveyor Tracking' },
-      { label: 'STATUS', value: 'Next-Horizon Line Integration' },
+      { label: 'STATUS', value: 'Control Loop Validation Rig' },
     ],
   },
 ];
@@ -53,7 +53,7 @@ interface Props {
 const props = defineProps<Props>();
 const router = useRouter();
 const { allModules, moduleMap, contentLoaded, contentError, loadSiteContent } = useSiteContent();
-const expandedPlateId = ref<'rig' | 'conveyor'>('rig');
+const expandedPlateId = ref<'conveyor' | 'rig'>('conveyor');
 
 onMounted(() => {
   void loadSiteContent();

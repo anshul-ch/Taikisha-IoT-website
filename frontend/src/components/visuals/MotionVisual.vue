@@ -19,7 +19,7 @@ const props = withDefaults(defineProps<Props>(), {
   scrollProgress: 0,
 });
 
-const activeTab = ref<'rig' | 'conveyor'>('rig');
+const activeTab = ref<'conveyor' | 'rig'>('conveyor');
 const wrapperRef = ref<HTMLDivElement | null>(null);
 const canvasMountRef = ref<HTMLDivElement | null>(null);
 const webglSupported = ref(true);
@@ -819,35 +819,21 @@ defineExpose({ setTab });
     <div class="px-5 py-3.5 bg-white border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-2.5">
         <span class="w-2.5 h-2.5 rounded-full bg-[#0284C7]" aria-hidden="true" />
-        <span class="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#0F172A]">
-          i-Motion · 3D Control &amp; Robotics Studio
+        <span class="font-mono text-[13px] font-semibold uppercase tracking-[0.12em] text-[#0F172A]">
+          i-Motion · 3D Robotics &amp; Control Studio
         </span>
       </div>
 
       <div
-        class="inline-flex rounded-xl border border-[#E2E8F0] bg-[#F4F7FB] p-0.5 text-xs font-semibold gap-0.5"
+        class="inline-flex rounded-xl border border-[#E2E8F0] bg-[#F4F7FB] p-0.5 text-sm font-semibold gap-0.5"
         role="tablist"
         aria-label="i-Motion 3D prototype scenes"
       >
         <button
           type="button"
           role="tab"
-          :aria-selected="activeTab === 'rig'"
-          class="min-h-[32px] px-3.5 rounded-lg transition-all"
-          :class="
-            activeTab === 'rig'
-              ? 'bg-white text-[#0F172A] shadow-xs'
-              : 'text-[#475569] hover:text-[#0F172A]'
-          "
-          @click="activeTab = 'rig'"
-        >
-          Self-Balancing Rig
-        </button>
-        <button
-          type="button"
-          role="tab"
           :aria-selected="activeTab === 'conveyor'"
-          class="min-h-[32px] px-3.5 rounded-lg transition-all"
+          class="min-h-[36px] px-3.5 rounded-lg transition-all"
           :class="
             activeTab === 'conveyor'
               ? 'bg-white text-[#0F172A] shadow-xs'
@@ -855,7 +841,21 @@ defineExpose({ setTab });
           "
           @click="activeTab = 'conveyor'"
         >
-          Conveyor Robotics
+          01 · Conveyor Robotics
+        </button>
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === 'rig'"
+          class="min-h-[36px] px-3.5 rounded-lg transition-all"
+          :class="
+            activeTab === 'rig'
+              ? 'bg-white text-[#0F172A] shadow-xs'
+              : 'text-[#475569] hover:text-[#0F172A]'
+          "
+          @click="activeTab = 'rig'"
+        >
+          02 · Self-Balancing Rig
         </button>
       </div>
     </div>

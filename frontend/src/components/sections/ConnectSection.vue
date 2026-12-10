@@ -244,21 +244,21 @@ function resetForm(): void {
             </p>
           </div>
 
-          <!-- One-Click Copy Email Pill + Direct Mailto Action -->
+          <!-- One-Click Copy Email Pill + Direct Mailto Action (Clean Geometric Sans-Serif) -->
           <div data-choreo="item" class="rounded-2xl bg-[#F4F7FB] border border-[#E2E8F0] p-6 space-y-4">
             <div class="flex items-center justify-between gap-2">
-              <span class="font-mono text-[13px] font-semibold uppercase tracking-[0.12em] text-[#334155]">
+              <span class="font-sans font-medium text-xs uppercase tracking-wider text-[#475569]">
                 DIRECT ENGINEERING DESK
               </span>
-              <span class="inline-flex items-center gap-1.5 font-mono text-[13px] font-semibold uppercase tracking-wider text-[#0D9488]">
-                <span class="w-2 h-2 rounded-full bg-[#0D9488]" aria-hidden="true" />
+              <span class="inline-flex items-center gap-1.5 font-sans font-medium text-xs uppercase tracking-wider text-[#0D9488]">
+                <span class="w-1.5 h-1.5 rounded-full bg-[#0D9488]" aria-hidden="true" />
                 On-Premise Team
               </span>
             </div>
 
             <a
               :href="`mailto:${company.contactEmail}`"
-              class="block font-mono text-lg sm:text-xl font-semibold text-[#0F172A] hover:text-[#2678C5] transition-colors break-all"
+              class="block font-sans font-semibold text-xl md:text-2xl tracking-tight text-[#0F172A] hover:text-[#2678C5] transition-colors sm:whitespace-nowrap"
             >
               {{ company.contactEmail }}
             </a>
@@ -288,7 +288,7 @@ function resetForm(): void {
             </div>
           </div>
 
-          <!-- Refined #F4F7FB Gurugram HQ Card -->
+          <!-- Refined #F4F7FB Gurugram HQ Card (Clean Geometric Sans-Serif) -->
           <div
             data-choreo="item"
             class="rounded-2xl bg-[#F4F7FB] text-[#0F172A] border border-[#E2E8F0] p-6 flex items-start justify-between gap-4 hover:border-[#2678C5]/45 transition-colors"
@@ -307,7 +307,7 @@ function resetForm(): void {
                 </p>
               </div>
             </div>
-            <span class="font-mono text-[13px] font-semibold uppercase tracking-wider text-[#2678C5] shrink-0">
+            <span class="font-sans font-medium text-xs uppercase tracking-wider text-[#2678C5] shrink-0">
               HQ · NCR
             </span>
           </div>
