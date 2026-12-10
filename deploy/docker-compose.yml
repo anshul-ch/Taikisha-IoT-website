@@ -4,14 +4,17 @@ services:
       context: ..
       dockerfile: deploy/backend.Dockerfile
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     environment:
       APP_ENV: ${APP_ENV:-production}
       APP_LOG_LEVEL: ${APP_LOG_LEVEL:-INFO}
       PORT: ${PORT:-8000}
-      CORS_ORIGINS: ${ALLOWED_ORIGINS:-${CORS_ORIGINS:-https://iot.taikishaindia.com,http://localhost}}
-      TRUSTED_HOSTS: ${TRUSTED_HOSTS:-localhost,127.0.0.1,backend,iot.taikishaindia.com}
+      LOG_FILE_PATH: ${LOG_FILE_PATH:-logs/app.log}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-${CORS_ORIGINS:-https://iot.taikishaindia.com,http://localhost}}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-${TRUSTED_HOSTS:-localhost,127.0.0.1,backend,iot.taikishaindia.com}}
       RATE_LIMIT_MAX_REQUESTS: ${RATE_LIMIT_MAX_REQUESTS:-5}
-      RATE_LIMIT_WINDOW_SECONDS: ${RATE_LIMIT_WINDOW_SECONDS:-3600}
+      RATE_LIMIT_WINDOW_SECONDS: ${RATE_LIMIT_WINDOW_SECONDS:-900}
       MAX_INQUIRY_BODY_BYTES: ${MAX_INQUIRY_BODY_BYTES:-16384}
       SMTP_HOST: ${SMTP_HOST:-smtp.office365.com}
       SMTP_PORT: ${SMTP_PORT:-587}

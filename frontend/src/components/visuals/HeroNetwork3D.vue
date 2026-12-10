@@ -903,7 +903,7 @@ function initThree(): void {
 
     scene = new THREE.Scene();
     scene.background = null;
-    scene.fog = new THREE.FogExp2(0x0b111e, 0.016);
+    scene.fog = null;
 
     // Clean studio lights strictly for the 5 opaque faceted constellation cores
     scene.add(new THREE.AmbientLight(0xcbd5e1, 0.85));
@@ -1059,13 +1059,6 @@ onUnmounted(() => {
     @pointermove="onPointerMove"
     @pointerleave="onPointerLeave"
   >
-    <!-- Subtle Atmospheric Taikisha Blue Radial Depth Behind Sensor Mesh & 5-Pillar Constellation -->
-    <div
-      class="pointer-events-none absolute -right-[6%] top-[6%] w-[58vw] h-[58vw] max-w-[780px] max-h-[780px] rounded-full opacity-40 blur-3xl"
-      style="background: radial-gradient(circle, rgba(38, 120, 197, 0.36) 0%, rgba(56, 189, 248, 0.14) 46%, transparent 72%);"
-      aria-hidden="true"
-    />
-
     <div v-if="webglSupported" ref="canvasMountRef" class="relative z-[1] w-full h-full" />
 
     <!-- Clean SVG Architectural Network Fallback if WebGL unavailable -->
@@ -1093,16 +1086,16 @@ onUnmounted(() => {
     >
       <div
         v-if="hoveredPillarIdx !== null"
-        class="pointer-events-none absolute z-[4] -translate-x-1/2 -translate-y-[150%] rounded-xl bg-[#0B111E]/92 backdrop-blur-md border px-3.5 py-2 shadow-xl"
+        class="pointer-events-none absolute z-[4] -translate-x-1/2 -translate-y-[150%] rounded-xl bg-[#0B111E] border px-3.5 py-2 shadow-xl"
         :style="{
           left: `${hoveredTagPos.x}%`,
           top: `${hoveredTagPos.y}%`,
-          borderColor: `${PILLARS[hoveredPillarIdx].colorHex}80`,
+          borderColor: `${PILLARS[hoveredPillarIdx].colorHex}99`,
         }"
       >
-        <div class="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F8FAFC] whitespace-nowrap">
+        <div class="flex items-center gap-2 font-mono text-sm font-bold uppercase tracking-[0.1em] text-[#FFFFFF] whitespace-nowrap">
           <span
-            class="w-2 h-2 rounded-full shrink-0"
+            class="w-2.5 h-2.5 rounded-full shrink-0"
             :style="{
               backgroundColor: PILLARS[hoveredPillarIdx].colorHex,
               boxShadow: `0 0 10px ${PILLARS[hoveredPillarIdx].colorHex}`,
@@ -1111,7 +1104,7 @@ onUnmounted(() => {
           />
           <span>{{ PILLARS[hoveredPillarIdx].hudTag }}</span>
         </div>
-        <p class="mt-0.5 font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#94A3B8] pl-4 whitespace-nowrap">
+        <p class="mt-0.5 font-mono text-[13px] font-medium uppercase tracking-[0.08em] text-[#E2E8F0] pl-4 whitespace-nowrap">
           {{ PILLARS[hoveredPillarIdx].subtitle }}
         </p>
       </div>

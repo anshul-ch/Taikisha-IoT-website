@@ -348,3 +348,106 @@ def test_live_smtp_dispatch_targets_configured_recipient(
     assert team_kwargs["port"] == 587
     assert team_kwargs["start_tls"] is True
     assert team_kwargs["use_tls"] is False
+
+
+def test_content_api_returns_authoritative_catalog_with_cache_header(client: TestClient) -> None:
+    resp = client.get("/api/content")
+    assert resp.status_code == 200
+    assert resp.headers.get("cache-control") == "public, max-age=300"
+    assert "x-request-id" in resp.headers
+
+    data = resp.json()
+    assert [p["id"] for p in data["products"]] == ["i-tips", "i-vision", "i-assist"]
+    assert [r["id"] for r in data["research"]] == ["xr", "i-motion"]
+    assert len(data["architecture"]["modules"]) == 5
+    assert len(data["architecture"]["hardware"]) == 3
+
+    # Verify Gurugram HQ only and zero Pune references
+    raw_text = json.dumps(data)
+    assert "Gurugram HQ" in raw_text
+    assert "Pune" not in raw_text
+
+
+def test_production_disables_docs_and_blocks_cross_site_contact(log_path: Path) -> None:
+    settings = Settings(
+        app_env="production",
+        log_file_path=str(log_path),
+        cors_origins="https://iot.taikishaindia.com,*",
+        trusted_hosts="testserver,iot.taikishaindia.com",
+        email_dry_run=True,
+    )
+    assert "*" not in settings.cors_origins_list
+
+    app = create_app(custom_settings=settings)
+    with TestClient(app) as prod_client:
+        assert prod_client.get("/api/docs").status_code == 404
+        assert prod_client.get("/api/openapi.json").status_code == 404
+        assert prod_client.get("/redoc").status_code == 404
+
+        # Cross-site / missing origin rejected with 403
+        blocked = prod_client.post(
+            "/api/contact",
+            json=_valid_inquiry(),
+            headers={"Origin": "https://evil-site.example"},
+        )
+        assert blocked.status_code == 403
+
+        # Allowed origin succeeds cleanly
+        allowed = prod_client.post(
+            "/api/contact",
+            json=_valid_inquiry(),
+            headers={"Origin": "https://iot.taikishaindia.com"},
+        )
+        assert allowed.status_code == 200
+
+
+def test_untrusted_public_peer_cannot_spoof_x_forwarded_for() -> None:
+    from app.core.security import extract_client_ip
+
+    spoofed = extract_client_ip(
+        headers=[(b"x-forwarded-for", b"1.2.3.4")],
+        client=("198.51.100.77", 54321),
+    )
+    assert spoofed == "198.51.100.77"
+
+    trusted_proxy = extract_client_ip(
+        headers=[(b"x-forwarded-for", b"203.0.113.55")],
+        client=("172.18.0.2", 54321),
+    )
+    assert trusted_proxy == "203.0.113.55"
+
+
+def test_global_exception_handler_hides_internal_details(log_path: Path) -> None:
+    settings = Settings(
+        app_env="production",
+        log_file_path=str(log_path),
+        trusted_hosts="testserver",
+        email_dry_run=True,
+    )
+    app = create_app(custom_settings=settings)
+
+    @app.get("/api/test-boom")
+    async def boom() -> None:
+        raise RuntimeError("sensitive internal db string password=supersecret")
+
+    with TestClient(app, raise_server_exceptions=False) as err_client:
+        resp = err_client.get("/api/test-boom")
+    assert resp.status_code == 500
+    assert resp.json() == {"detail": "Internal server error"}
+
+    # Verify log redacts secret and includes standard fields
+    lines = [
+        json.loads(line)
+        for line in log_path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    assert lines
+    assert any(
+        entry.get("path") == "/api/test-boom"
+        and entry.get("status_code") == 500
+        and "request_id" in entry
+        and "duration_ms" in entry
+        and "client_ip" in entry
+        for entry in lines
+    )
+    assert "supersecret" not in log_path.read_text(encoding="utf-8")

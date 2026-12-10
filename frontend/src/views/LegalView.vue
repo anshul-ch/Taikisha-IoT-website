@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
-import { COMPANY_INFO } from '@/data/siteContent';
+import { useSiteContent } from '@/composables/useSiteContent';
 
 interface Props {
   documentType: 'privacy' | 'terms';
 }
 
 const props = defineProps<Props>();
+const { company } = useSiteContent();
 const isPrivacy = computed(() => props.documentType === 'privacy');
 </script>
 
@@ -48,14 +49,14 @@ const isPrivacy = computed(() => props.documentType === 'privacy');
             </p>
             <h1 class="mt-2 text-3xl sm:text-4xl font-bold text-[#0F172A]">Privacy Policy</h1>
             <p class="mt-2 font-mono text-xs text-[#64748B]">
-              Effective Date: 2026 · Controller: {{ COMPANY_INFO.legalName }}
+              Effective Date: 2026 · Controller: {{ company.legalName }}
             </p>
           </div>
 
           <section class="space-y-3 text-sm sm:text-base text-[#475569] leading-relaxed">
             <h2 class="text-lg font-bold text-[#0F172A]">1. Scope &amp; Purpose Limitation</h2>
             <p>
-              {{ COMPANY_INFO.legalName }} ({{ COMPANY_INFO.department }}) processes business contact
+              {{ company.legalName }} ({{ company.department }}) processes business contact
               details submitted voluntarily through our Executive Connect form—specifically your full
               name, organization, corporate email address, optional phone number, selected interest
               area, and inquiry scope—solely to respond to your engineering or demonstration request.
@@ -87,8 +88,8 @@ const isPrivacy = computed(() => props.documentType === 'privacy');
               frameworks including the EU GDPR, you have the right to request access, correction,
               withdrawal of consent, or erasure of your business contact details at any time by
               emailing
-              <a :href="`mailto:${COMPANY_INFO.contactEmail}`" class="font-semibold text-[#2678C5] hover:underline">
-                {{ COMPANY_INFO.contactEmail }}
+              <a :href="`mailto:${company.contactEmail}`" class="font-semibold text-[#2678C5] hover:underline">
+                {{ company.contactEmail }}
               </a>
               with your inquiry reference ID.
             </p>
@@ -102,7 +103,7 @@ const isPrivacy = computed(() => props.documentType === 'privacy');
             </p>
             <h1 class="mt-2 text-3xl sm:text-4xl font-bold text-[#0F172A]">Terms of Use</h1>
             <p class="mt-2 font-mono text-xs text-[#64748B]">
-              Effective Date: 2026 · {{ COMPANY_INFO.legalName }}
+              Effective Date: 2026 · {{ company.legalName }}
             </p>
           </div>
 
@@ -122,7 +123,7 @@ const isPrivacy = computed(() => props.documentType === 'privacy');
             <p>
               Taikisha brand marks, platform names (i-TIPS, i-Vision, i-Assist, i-Motion), visual
               layouts, and original engineering materials remain the proprietary intellectual property
-              of {{ COMPANY_INFO.legalName }} and Taikisha Ltd.
+              of {{ company.legalName }} and Taikisha Ltd.
             </p>
           </section>
 

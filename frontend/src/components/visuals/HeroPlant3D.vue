@@ -356,7 +356,7 @@ function initThree(): void {
 
     scene = new THREE.Scene();
     scene.background = null;
-    scene.fog = new THREE.FogExp2(0xf4f7fb, 0.036);
+    scene.fog = null;
 
     camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
     camera.position.set(0.0, 5.2, 13.8);

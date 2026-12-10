@@ -111,10 +111,10 @@ onUnmounted(() => {
     aria-label="Page section ruler"
     class="hidden xl:flex fixed right-4 2xl:right-6 top-1/2 -translate-y-1/2 z-[85] flex-col items-end gap-1 select-none transition-opacity duration-300"
   >
-    <!-- Live Scroll Depth Readout -->
+    <!-- Live Scroll Depth Readout (>= 13px High Contrast) -->
     <div
-      class="mb-2 pr-1 font-mono text-[10px] font-semibold tracking-[0.14em] tabular-nums transition-colors duration-200"
-      :class="isDarkSurface ? 'text-[#94A3B8]' : 'text-[#64748B]'"
+      class="mb-2 pr-1 font-mono text-[13px] font-semibold tracking-[0.12em] tabular-nums transition-colors duration-200"
+      :class="isDarkSurface ? 'text-[#E2E8F0]' : 'text-[#334155]'"
     >
       {{ String(Math.round(scrollPercent * 100)).padStart(3, '0') }}%
     </div>
@@ -129,15 +129,15 @@ onUnmounted(() => {
         >
           <!-- Label: always clear for active stop, reveals on hover for others -->
           <span
-            class="font-mono text-[10px] uppercase tracking-[0.14em] transition-all duration-200"
+            class="font-mono text-[13px] uppercase tracking-[0.12em] transition-all duration-200"
             :class="
               activeId === stop.id
                 ? isDarkSurface
-                  ? 'text-[#38BDF8] font-semibold opacity-100 translate-x-0'
-                  : 'text-[#2678C5] font-semibold opacity-100 translate-x-0'
+                  ? 'text-[#38BDF8] font-bold opacity-100 translate-x-0'
+                  : 'text-[#2678C5] font-bold opacity-100 translate-x-0'
                 : isDarkSurface
-                  ? 'text-[#94A3B8] opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0'
-                  : 'text-[#475569] opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0'
+                  ? 'text-[#F1F5F9] opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0'
+                  : 'text-[#0F172A] opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0'
             "
           >
             {{ stop.label }}

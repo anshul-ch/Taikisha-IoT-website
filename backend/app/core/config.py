@@ -43,7 +43,7 @@ class Settings(BaseSettings):
     app_env: Literal["development", "production"] = "development"
     app_log_level: str = "INFO"
     port: int = Field(default=8000, ge=1, le=65535)
-    log_file_path: str = "logs/backend.log"
+    log_file_path: str = "logs/app.log"
 
     # Security
     cors_origins: str = Field(
@@ -53,9 +53,12 @@ class Settings(BaseSettings):
         ),
         validation_alias=AliasChoices("ALLOWED_ORIGINS", "CORS_ORIGINS"),
     )
-    trusted_hosts: str = "localhost,127.0.0.1,testserver,iot.taikishaindia.com"
+    trusted_hosts: str = Field(
+        default="localhost,127.0.0.1,testserver,backend,iot.taikishaindia.com",
+        validation_alias=AliasChoices("ALLOWED_HOSTS", "TRUSTED_HOSTS"),
+    )
     rate_limit_max_requests: int = Field(default=5, ge=1, le=1000)
-    rate_limit_window_seconds: int = Field(default=3600, ge=1, le=86400)
+    rate_limit_window_seconds: int = Field(default=900, ge=1, le=86400)
     max_inquiry_body_bytes: int = Field(default=16384, ge=1024, le=1048576)
 
     # Async SMTP Email
@@ -83,7 +86,7 @@ class Settings(BaseSettings):
 
     @property
     def cors_origins_list(self) -> list[str]:
-        return _parse_csv_or_json(self.cors_origins)
+        return [origin for origin in _parse_csv_or_json(self.cors_origins) if origin != "*"]
 
     @property
     def trusted_hosts_list(self) -> list[str]:

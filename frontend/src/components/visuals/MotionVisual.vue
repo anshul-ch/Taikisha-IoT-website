@@ -496,10 +496,10 @@ function initThreeScene(): void {
     const height = Math.max(1, mount.clientHeight || 340);
 
     scene = new THREE.Scene();
-    // Crisp MNC Cool-Ice Studio backdrop (#F4F7FB) — zero clashing bright-blue background
+    // Crisp MNC Cool-Ice Studio backdrop (#F4F7FB) — zero foreground fog haze
     const bgColor = 0xf4f7fb;
     scene.background = new THREE.Color(bgColor);
-    scene.fog = new THREE.Fog(bgColor, 14, 28);
+    scene.fog = null;
 
     camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 60);
     camera.position.set(0.3, 2.65, 7.6);
@@ -884,25 +884,25 @@ defineExpose({ setTab });
         </svg>
       </div>
 
-      <!-- Subtle Studio Mode Badge -->
-      <div class="pointer-events-none absolute top-3 left-3 z-10 inline-flex items-center gap-2 rounded-xl bg-white/90 backdrop-blur-md border border-black/[0.07] px-3 py-1.5 font-mono text-[10.5px] font-semibold text-[#0F172A] shadow-xs">
-        <span class="w-1.5 h-1.5 rounded-full bg-[#2678C5]" />
+      <!-- Crisp Studio Mode Badge (>= 13px-14px) -->
+      <div class="pointer-events-none absolute top-3.5 left-3.5 z-10 inline-flex items-center gap-2 rounded-xl bg-white border border-slate-200 px-3.5 py-2 font-mono text-[13px] font-semibold text-[#0F172A] shadow-xs">
+        <span class="w-2 h-2 rounded-full bg-[#2678C5]" />
         <span>
           {{ activeTab === 'rig' ? 'Raspberry Pi · Python PID Loop' : 'i-Vision + 6-Axis Conveyor Sync' }}
         </span>
       </div>
 
-      <div class="pointer-events-none hidden sm:inline-flex absolute top-3 right-3 z-10 items-center gap-1.5 rounded-xl bg-white/90 backdrop-blur-md border border-black/[0.07] px-3 py-1.5 font-mono text-[10px] font-medium text-[#6E6E73]">
+      <div class="pointer-events-none hidden sm:inline-flex absolute top-3.5 right-3.5 z-10 items-center gap-1.5 rounded-xl bg-white border border-slate-200 px-3.5 py-2 font-mono text-[13px] font-semibold text-[#334155]">
         360° Drag Orbit
       </div>
     </div>
 
     <!-- Bottom Interactive Telemetry & Control Strip -->
     <div v-if="activeTab === 'rig'" class="p-4 sm:p-5 bg-white space-y-4">
-      <div class="rounded-2xl border border-[#E2E8F0] bg-[#F4F7FB] px-3.5 py-2.5">
-        <div class="flex items-center justify-between font-mono text-[10px] text-[#6E6E73] mb-1">
-          <span class="uppercase tracking-wider font-semibold">Live Pendulum Tilt Telemetry (deg)</span>
-          <span class="text-[#2678C5] font-semibold">Setpoint 0.0°</span>
+      <div class="rounded-2xl border border-[#E2E8F0] bg-[#F4F7FB] px-4 py-3">
+        <div class="flex items-center justify-between font-mono text-[13px] text-[#334155] mb-1.5">
+          <span class="uppercase tracking-wider font-semibold">Live Pendulum Tilt (deg)</span>
+          <span class="text-[#2678C5] font-bold">Setpoint 0.0°</span>
         </div>
         <svg viewBox="0 0 508 48" class="w-full h-11 overflow-visible" fill="none" aria-hidden="true">
           <line x1="14" y1="24" x2="494" y2="24" stroke="#D4D4D8" stroke-dasharray="4 4" stroke-width="1" />
@@ -918,21 +918,21 @@ defineExpose({ setTab });
       </div>
 
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="grid grid-cols-3 gap-2.5 font-mono flex-1 min-w-[230px]">
-          <div class="rounded-xl border border-[#E2E8F0] bg-[#F4F7FB] px-3 py-2">
-            <p class="text-[10px] uppercase text-[#6E6E73]">Tilt Angle</p>
-            <p class="mt-0.5 text-sm font-bold text-[#0F172A] tabular-nums">
+        <div class="grid grid-cols-3 gap-2.5 font-mono flex-1 min-w-[260px]">
+          <div class="rounded-xl border border-[#E2E8F0] bg-[#F4F7FB] px-3.5 py-2.5">
+            <p class="text-[13px] uppercase text-[#475569]">Tilt Angle</p>
+            <p class="mt-0.5 text-base font-bold text-[#0F172A] tabular-nums">
               {{ tiltDegrees >= 0 ? '+' : '' }}{{ tiltDegrees.toFixed(1) }}°
             </p>
           </div>
-          <div class="rounded-xl border border-[#E2E8F0] bg-[#F4F7FB] px-3 py-2">
-            <p class="text-[10px] uppercase text-[#6E6E73]">Controller</p>
-            <p class="mt-0.5 text-xs font-bold text-[#2678C5] tabular-nums">RPi · 200 Hz</p>
+          <div class="rounded-xl border border-[#E2E8F0] bg-[#F4F7FB] px-3.5 py-2.5">
+            <p class="text-[13px] uppercase text-[#475569]">Controller</p>
+            <p class="mt-0.5 text-sm font-bold text-[#2678C5] tabular-nums">RPi · 200 Hz</p>
           </div>
-          <div class="rounded-xl border border-[#E2E8F0] bg-[#F4F7FB] px-3 py-2">
-            <p class="text-[10px] uppercase text-[#6E6E73]">State</p>
+          <div class="rounded-xl border border-[#E2E8F0] bg-[#F4F7FB] px-3.5 py-2.5">
+            <p class="text-[13px] uppercase text-[#475569]">State</p>
             <p
-              class="mt-0.5 text-xs font-bold"
+              class="mt-0.5 text-sm font-bold"
               :class="isRecovering ? 'text-[#2678C5]' : 'text-[#0F172A]'"
             >
               {{ isRecovering ? 'Recovering' : 'Stabilized' }}
@@ -943,14 +943,14 @@ defineExpose({ setTab });
         <div class="flex items-center gap-2 shrink-0">
           <button
             type="button"
-            class="min-h-[40px] px-4 rounded-xl bg-[#2678C5] text-white text-xs font-semibold hover:bg-[#1D62A3] transition-colors shadow-xs"
+            class="min-h-[42px] px-4 rounded-xl bg-[#2678C5] text-white text-sm font-semibold hover:bg-[#1D62A3] transition-colors shadow-xs"
             @click="applyImpulse"
           >
             Apply Impulse
           </button>
           <button
             type="button"
-            class="min-h-[40px] px-4 rounded-xl border border-black/[0.1] bg-white text-[#0F172A] text-xs font-semibold hover:border-[#2678C5] hover:text-[#2678C5] transition-colors"
+            class="min-h-[42px] px-4 rounded-xl border border-slate-300 bg-white text-[#0F172A] text-sm font-semibold hover:border-[#2678C5] hover:text-[#2678C5] transition-colors"
             @click="resetRig"
           >
             Reset
@@ -962,16 +962,16 @@ defineExpose({ setTab });
     <div v-else class="p-4 sm:p-5 bg-white">
       <div class="grid grid-cols-3 gap-3 font-mono">
         <div class="rounded-xl border border-[#E2E8F0] bg-[#F4F7FB] px-3.5 py-2.5">
-          <p class="text-[10px] uppercase text-[#6E6E73]">Active Phase</p>
-          <p class="mt-0.5 text-xs font-bold text-[#2678C5] truncate">{{ activePhaseLabel }}</p>
+          <p class="text-[13px] uppercase text-[#475569]">Active Phase</p>
+          <p class="mt-0.5 text-sm font-bold text-[#2678C5] truncate">{{ activePhaseLabel }}</p>
         </div>
         <div class="rounded-xl border border-[#E2E8F0] bg-[#F4F7FB] px-3.5 py-2.5">
-          <p class="text-[10px] uppercase text-[#6E6E73]">Tracking Sync</p>
-          <p class="mt-0.5 text-sm font-bold text-[#0F172A] tabular-nums">±0.4 mm</p>
+          <p class="text-[13px] uppercase text-[#475569]">Tracking Sync</p>
+          <p class="mt-0.5 text-base font-bold text-[#0F172A] tabular-nums">±0.4 mm</p>
         </div>
         <div class="rounded-xl border border-[#E2E8F0] bg-[#F4F7FB] px-3.5 py-2.5">
-          <p class="text-[10px] uppercase text-[#6E6E73]">Picked Units</p>
-          <p class="mt-0.5 text-sm font-bold text-[#0F172A] tabular-nums">{{ pickedCount }}</p>
+          <p class="text-[13px] uppercase text-[#475569]">Picked Units</p>
+          <p class="mt-0.5 text-base font-bold text-[#0F172A] tabular-nums">{{ pickedCount }}</p>
         </div>
       </div>
     </div>

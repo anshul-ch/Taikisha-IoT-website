@@ -1,4 +1,4 @@
-"""Request audit middleware assigning X-Request-ID and emitting structured JSON logs."""
+"""Request audit middleware assigning X-Request-ID via contextvars and emitting structured logs."""
 
 from __future__ import annotations
 
@@ -9,14 +9,22 @@ import uuid
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app.core.logging import log_event
 from app.core.security import extract_client_ip
+from app.logging_config import (
+    client_ip_ctx,
+    duration_ms_ctx,
+    log_event,
+    method_ctx,
+    path_ctx,
+    request_id_ctx,
+    status_code_ctx,
+)
 
 _SAFE_REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._-]{8,64}$")
 
 
 class RequestLoggerMiddleware:
-    """Pure ASGI middleware attaching X-Request-ID and logging request latency + client IP."""
+    """Pure ASGI middleware attaching X-Request-ID, populating contextvars, and logging latency."""
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
@@ -46,6 +54,13 @@ class RequestLoggerMiddleware:
         start = time.perf_counter()
         status_code = 500
 
+        req_tok = request_id_ctx.set(request_id)
+        meth_tok = method_ctx.set(method)
+        path_tok = path_ctx.set(path)
+        ip_tok = client_ip_ctx.set(client_ip)
+        status_tok = status_code_ctx.set(None)
+        dur_tok = duration_ms_ctx.set(None)
+
         async def send_wrapper(message: Message) -> None:
             nonlocal status_code
             if message["type"] == "http.response.start":
@@ -61,6 +76,8 @@ class RequestLoggerMiddleware:
             await self.app(scope, receive, send_wrapper)
         finally:
             duration_ms = round((time.perf_counter() - start) * 1000, 2)
+            status_code_ctx.set(status_code)
+            duration_ms_ctx.set(duration_ms)
             log_level = (
                 logging.ERROR
                 if status_code >= 500
@@ -79,3 +96,9 @@ class RequestLoggerMiddleware:
                 status_code=status_code,
                 duration_ms=duration_ms,
             )
+            request_id_ctx.reset(req_tok)
+            method_ctx.reset(meth_tok)
+            path_ctx.reset(path_tok)
+            client_ip_ctx.reset(ip_tok)
+            status_code_ctx.reset(status_tok)
+            duration_ms_ctx.reset(dur_tok)

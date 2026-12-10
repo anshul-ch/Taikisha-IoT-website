@@ -12,9 +12,10 @@ from fastapi.responses import JSONResponse
 
 from app.api.v1 import health, inquiries
 from app.core.config import Settings, get_settings
-from app.core.logging import log_event, setup_logging
 from app.core.security import configure_security_middleware
+from app.logging_config import configure_logging, get_logger, log_event
 from app.middleware.request_logger import RequestLoggerMiddleware
+from app.routers import content
 
 
 def create_app(custom_settings: Settings | None = None) -> FastAPI:
@@ -23,7 +24,11 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
-        setup_logging(settings.app_log_level, settings.resolved_log_file)
+        configure_logging(
+            settings.app_log_level,
+            settings.resolved_log_file,
+            app_env=settings.app_env,
+        )
         log_event(
             logging.INFO,
             "Taikisha India IoT API starting",
@@ -53,9 +58,11 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     configure_security_middleware(application, settings)
     application.add_middleware(RequestLoggerMiddleware)
 
-    # Register API v1 routes
+    # Register API routes
     application.include_router(health.public_router, prefix="/api")
     application.include_router(health.router, prefix="/api/v1")
+    application.include_router(content.router, prefix="/api")
+    application.include_router(content.router, prefix="/api/v1")
     application.include_router(inquiries.router, prefix="/api/v1")
     application.include_router(inquiries.contact_router, prefix="/api")
 
@@ -101,20 +108,18 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         exc: Exception,
     ) -> JSONResponse:
         request_id = getattr(request.state, "request_id", "")
-        log_event(
-            logging.ERROR,
+        get_logger().exception(
             "Unhandled server exception",
-            event_type="unhandled_exception",
-            request_id=request_id,
-            path=request.url.path,
-            error_type=type(exc).__name__,
+            extra={
+                "event_type": "unhandled_exception",
+                "request_id": request_id,
+                "path": request.url.path,
+                "error_type": type(exc).__name__,
+            },
         )
         return JSONResponse(
             status_code=500,
-            content={
-                "detail": "An unexpected internal error occurred. Please try again later.",
-                "request_id": request_id,
-            },
+            content={"detail": "Internal server error"},
         )
 
     return application

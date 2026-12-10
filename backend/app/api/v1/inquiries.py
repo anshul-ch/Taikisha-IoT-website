@@ -9,7 +9,11 @@ from fastapi.responses import JSONResponse
 
 from app.core.config import Settings
 from app.core.logging import log_event, redact_email_domain
-from app.core.security import extract_client_ip, inquiry_rate_limiter
+from app.core.security import (
+    extract_client_ip,
+    inquiry_rate_limiter,
+    is_allowed_origin_or_referer,
+)
 from app.schemas.inquiry import InquiryRequest, InquiryResponse
 from app.services.email_service import (
     EmailDeliveryError,
@@ -32,6 +36,23 @@ async def submit_inquiry(payload: InquiryRequest, request: Request) -> InquiryRe
         extract_client_ip(request.scope.get("headers", []), request.scope.get("client")),
     )
     email_domain = redact_email_domain(str(payload.work_email))
+
+    # In production, verify Origin / Referer against explicit allowed origins to block CSRF form posts
+    if settings.is_production and not is_allowed_origin_or_referer(
+        request.scope.get("headers", []),
+        settings.cors_origins_list,
+    ):
+        log_event(
+            logging.WARNING,
+            "Rejected cross-site contact submission (Origin/Referer mismatch)",
+            event_type="inquiry_origin_rejected",
+            request_id=request_id,
+            client_ip=client_ip,
+        )
+        return JSONResponse(
+            status_code=403,
+            content={"detail": "Cross-site request rejected."},
+        )
 
     allowed, retry_after = inquiry_rate_limiter.check_and_record(client_ip)
     if not allowed:

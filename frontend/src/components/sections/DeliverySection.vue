@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue';
-import ModularArchitecture3D from '@/components/visuals/ModularArchitecture3D.vue';
+import ModularArchitecture from '@/components/sections/ModularArchitecture.vue';
 
 const sectionRef = ref<HTMLElement | null>(null);
 const revealed = ref(false);
@@ -145,7 +145,7 @@ onUnmounted(() => {
 
     <!-- Bottom Half: Interactive 2D/SVG Modular Architecture Flow Diagram -->
     <div id="architecture" class="scroll-mt-24 taikisha-container py-24 md:py-28">
-      <ModularArchitecture3D />
+      <ModularArchitecture />
     </div>
   </section>
 </template>

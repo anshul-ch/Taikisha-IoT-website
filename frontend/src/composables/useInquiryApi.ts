@@ -1,5 +1,6 @@
 import { ref } from 'vue';
-import { COMPANY_INFO, type InterestAreaOption } from '@/data/siteContent';
+import type { InterestAreaOption } from '@/data/siteContent';
+import { useSiteContent } from '@/composables/useSiteContent';
 
 export interface InquiryFormPayload {
   full_name: string;
@@ -35,6 +36,9 @@ function getApiBaseUrl(): string {
 }
 
 export function isLikelyStaticPreview(): boolean {
+  if (import.meta.env.VITE_STATIC_PREVIEW === 'true') {
+    return true;
+  }
   const apiBase = getApiBaseUrl();
   if (apiBase) {
     return false;
@@ -47,6 +51,7 @@ export function isLikelyStaticPreview(): boolean {
 }
 
 export function buildExecutiveMailtoHref(payload: InquiryFormPayload): string {
+  const { company } = useSiteContent();
   const subject = `[Taikisha India IoT] ${payload.interest_area} Inquiry — ${payload.company || 'Executive Connect'}`;
   const lines = [
     'Hello Taikisha India IoT Team,',
@@ -64,7 +69,7 @@ export function buildExecutiveMailtoHref(payload: InquiryFormPayload): string {
     subject,
     body: lines.join('\n'),
   });
-  return `mailto:${COMPANY_INFO.contactEmail}?${params.toString()}`;
+  return `mailto:${company.value.contactEmail}?${params.toString()}`;
 }
 
 export function useInquiryApi() {

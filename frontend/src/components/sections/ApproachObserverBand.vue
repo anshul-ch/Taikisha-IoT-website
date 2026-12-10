@@ -124,51 +124,42 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <!-- Executive Graphite Dark (#0B111E) Approach / Observer Band: Layered Curtain Overlap + Cursor Light + Word Illumination -->
+  <!-- Executive Graphite Dark (#0B111E) Approach / Observer Band — Crisp Solid Surface & Cursor Light -->
   <section
     id="approach"
     ref="sectionRef"
-    data-curtain-section="approach"
-    class="scroll-mt-20 relative z-[20] -mt-6 bg-[#0B111E] text-[#F8FAFC] border-t border-white/[0.12] shadow-[0_-24px_60px_-20px_rgba(2,6,23,0.75)] py-28 sm:py-36 lg:py-44 overflow-hidden"
+    data-showcase-chapter="approach"
+    class="scroll-mt-20 relative z-[20] bg-[#0B111E] border-t border-white/[0.10] py-28 sm:py-36 lg:py-44 text-[#FFFFFF] overflow-clip"
     aria-label="Taikisha India Engineering Approach"
     @pointermove="handlePointerMove"
     @pointerleave="handlePointerLeave"
   >
-    <div data-recede-layer class="relative will-change-transform">
-    <!-- Subtle Architectural Grid Illuminated Softly by Cursor Point-Light -->
+    <!-- Crisp Architectural Coordinate Grid -->
     <div
-      data-parallax-bg="24"
       class="pointer-events-none absolute inset-0 opacity-[0.14]"
       style="
         background-image:
-          linear-gradient(to right, rgba(148, 163, 184, 0.22) 1px, transparent 1px),
-          linear-gradient(to bottom, rgba(148, 163, 184, 0.22) 1px, transparent 1px);
+          linear-gradient(to right, rgba(148, 163, 184, 0.24) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(148, 163, 184, 0.24) 1px, transparent 1px);
         background-size: 64px 64px;
       "
       aria-hidden="true"
     />
 
-    <!-- Controlled Cursor-Following Taikisha Blue / Sky Point-Light (0.08–0.14 Opacity, Never Overpowers Text) -->
+    <!-- Subtle Cursor-Following Taikisha Blue Point-Light (Never Overpowers Typography) -->
     <div
-      class="pointer-events-none absolute inset-0 transition-opacity duration-500"
+      class="pointer-events-none absolute inset-0 transition-opacity duration-300"
       :style="{
-        background: `radial-gradient(640px circle at ${lightX.toFixed(2)}% ${lightY.toFixed(2)}%, rgba(56, 189, 248, ${pointerActive ? 0.14 : 0.10}) 0%, rgba(38, 120, 197, ${pointerActive ? 0.10 : 0.07}) 36%, transparent 72%)`,
+        background: `radial-gradient(520px circle at ${lightX.toFixed(2)}% ${lightY.toFixed(2)}%, rgba(56, 189, 248, ${pointerActive ? 0.11 : 0.06}) 0%, rgba(38, 120, 197, ${pointerActive ? 0.07 : 0.04}) 38%, transparent 72%)`,
       }"
       aria-hidden="true"
     />
 
-    <!-- Subtle Ambient Core Halo -->
-    <div
-      class="pointer-events-none absolute -top-32 left-1/2 -translate-x-1/2 w-[560px] h-[260px] rounded-full blur-3xl opacity-20"
-      style="background: radial-gradient(circle, rgba(38, 120, 197, 0.45) 0%, transparent 72%);"
-      aria-hidden="true"
-    />
-
     <!-- Main Scroll-Illuminated Statement -->
-    <div data-section-reveal class="taikisha-container relative z-10">
+    <div class="taikisha-container relative z-10">
       <div class="max-w-5xl mx-auto text-center space-y-8">
-        <p class="inline-flex items-center gap-2.5 font-mono text-xs font-semibold uppercase tracking-[0.18em] text-[#38BDF8]">
-          <span class="w-6 h-[2px] rounded-full bg-[#2678C5]" aria-hidden="true" />
+        <p class="inline-flex items-center gap-2.5 font-mono text-sm font-semibold uppercase tracking-[0.16em] text-[#38BDF8]">
+          <span class="w-6 h-[2px] rounded-full bg-[#38BDF8]" aria-hidden="true" />
           <span>OUR APPROACH · IN-HOUSE ENGINEERING</span>
         </p>
 
@@ -186,7 +177,7 @@ onUnmounted(() => {
                 ? 'text-[#38BDF8]'
                 : word.tone === 'blue'
                   ? 'text-[#60A5FA]'
-                  : 'text-[#F8FAFC]'
+                  : 'text-[#FFFFFF]'
             "
           >
             {{ word.text }}
@@ -195,26 +186,25 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <!-- Bottom-Left Observer Monospace HUD (doomscalise.com-inspired) -->
+    <!-- Bottom-Left Observer Monospace HUD (>= 13px-14px High Contrast White & Ice) -->
     <div
       class="taikisha-container relative z-10 mt-16 lg:mt-20 flex flex-wrap items-end justify-between gap-4 pointer-events-none select-none"
       aria-hidden="true"
     >
-      <div class="space-y-1 font-mono text-[11px] uppercase tracking-[0.16em]">
-        <div class="flex items-center gap-2 text-[#F8FAFC] font-semibold">
-          <span class="w-1.5 h-1.5 rounded-full bg-[#38BDF8] shadow-[0_0_8px_#38BDF8]" />
+      <div class="space-y-1 font-mono text-[13px] sm:text-sm uppercase tracking-[0.14em]">
+        <div class="flex items-center gap-2 text-[#FFFFFF] font-bold">
+          <span class="w-2 h-2 rounded-full bg-[#38BDF8]" />
           <span>OBSERVER</span>
         </div>
-        <p class="text-[#94A3B8]">LIGHT FOLLOWS THE CURSOR</p>
-        <p class="text-[#38BDF8]/90">IN-HOUSE · AIR-GAPPED</p>
+        <p class="text-[#E2E8F0]">LIGHT FOLLOWS THE CURSOR</p>
+        <p class="text-[#38BDF8] font-semibold">IN-HOUSE · AIR-GAPPED</p>
       </div>
 
-      <div class="hidden sm:flex items-center gap-3 font-mono text-[10.5px] uppercase tracking-[0.14em] text-[#94A3B8] tabular-nums">
+      <div class="hidden sm:flex items-center gap-3 font-mono text-[13px] sm:text-sm uppercase tracking-[0.14em] text-[#E2E8F0] tabular-nums">
         <span>X {{ Math.round(lightX).toString().padStart(3, '0') }}</span>
-        <span class="text-white/20">/</span>
+        <span class="text-white/40">/</span>
         <span>Y {{ Math.round(lightY).toString().padStart(3, '0') }}</span>
       </div>
-    </div>
     </div>
   </section>
 </template>

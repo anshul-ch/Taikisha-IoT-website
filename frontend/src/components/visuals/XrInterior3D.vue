@@ -695,7 +695,7 @@ function initXrScene(): void {
     scene = new THREE.Scene();
     const bgHex = 0x0b111e;
     scene.background = new THREE.Color(bgHex);
-    scene.fog = new THREE.Fog(bgHex, 18, 42);
+    scene.fog = null;
 
     camera = new THREE.PerspectiveCamera(48, width / height, 0.1, 80);
     camera.position.copy(desiredCamPos);
@@ -963,9 +963,9 @@ onUnmounted(() => {
             class="absolute z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none"
             :style="clipTopBarStyle"
           >
-            <div class="inline-flex items-center gap-2.5 rounded-2xl bg-[#101827]/90 backdrop-blur-md border border-white/[0.10] px-4 py-2 text-[#F8FAFC] shadow-lg pointer-events-auto">
-              <span class="w-2 h-2 rounded-full bg-[#38BDF8] shadow-[0_0_8px_#38BDF8]" aria-hidden="true" />
-              <span class="font-mono text-[11px] font-semibold uppercase tracking-[0.14em]">
+            <div class="inline-flex items-center gap-2.5 rounded-2xl bg-[#101827] border border-white/20 px-4 py-2 text-white shadow-lg pointer-events-auto">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#38BDF8]" aria-hidden="true" />
+              <span class="font-mono text-sm font-bold uppercase tracking-[0.12em]">
                 XR · Spatial Factory Hall
               </span>
             </div>
@@ -974,13 +974,13 @@ onUnmounted(() => {
               <button
                 v-if="activeHotspot"
                 type="button"
-                class="min-h-[34px] px-4 rounded-xl bg-[#101827]/90 backdrop-blur-md border border-white/[0.10] font-mono text-[11px] font-semibold text-[#F8FAFC] hover:border-[#38BDF8] shadow-md transition-colors"
+                class="min-h-[38px] px-4 rounded-xl bg-[#101827] border border-white/20 font-mono text-sm font-semibold text-white hover:border-[#38BDF8] shadow-md transition-colors"
                 @click="resetWalkthrough"
               >
                 Reset View
               </button>
-              <span class="hidden xl:inline-flex items-center gap-1.5 rounded-2xl bg-[#101827]/90 backdrop-blur-md border border-white/[0.10] px-3.5 py-1.5 font-mono text-[10.5px] font-semibold text-[#94A3B8] shadow-sm">
-                <svg class="w-3.5 h-3.5 text-[#38BDF8]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <span class="hidden xl:inline-flex items-center gap-2 rounded-2xl bg-[#101827] border border-white/20 px-4 py-2 font-mono text-[13px] font-semibold text-[#E2E8F0] shadow-sm">
+                <svg class="w-4 h-4 text-[#38BDF8]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" />
                   <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" />
                 </svg>
@@ -1000,19 +1000,19 @@ onUnmounted(() => {
           >
             <div
               v-if="activeHotspot"
-              class="absolute max-w-sm rounded-2xl bg-[#101827]/94 backdrop-blur-md border border-white/[0.10] border-t-4 border-t-[#38BDF8] p-4 shadow-2xl z-20"
+              class="absolute max-w-md rounded-2xl bg-[#101827] border border-white/20 border-t-4 border-t-[#38BDF8] p-5 shadow-2xl z-20"
               :style="clipMode ? clipDetailCardStyle : { left: '20px', bottom: '80px' }"
             >
               <div class="flex items-center justify-between gap-2 font-mono">
-                <span class="text-[10px] font-bold uppercase tracking-[0.12em] text-[#38BDF8]">
+                <span class="text-[13px] font-bold uppercase tracking-[0.1em] text-[#38BDF8]">
                   {{ activeHotspot.tag }}
                 </span>
-                <span class="text-[10px] font-semibold text-[#94A3B8]">
+                <span class="text-[13px] font-semibold text-[#E2E8F0]">
                   {{ activeHotspot.metric }}
                 </span>
               </div>
-              <h4 class="mt-1 font-display text-sm font-bold text-[#F8FAFC] leading-[1.18]">{{ activeHotspot.label }}</h4>
-              <p class="mt-1 text-xs text-[#94A3B8] leading-[1.6]">
+              <h4 class="mt-1.5 font-display text-lg font-bold text-white leading-[1.2]">{{ activeHotspot.label }}</h4>
+              <p class="mt-1.5 text-sm sm:text-base text-[#E2E8F0] leading-[1.6]">
                 {{ activeHotspot.summary }}
               </p>
             </div>
@@ -1024,7 +1024,7 @@ onUnmounted(() => {
             :style="clipMode ? clipHotspotBarStyle : { bottom: '20px', left: '16px', right: '16px' }"
           >
             <div
-              class="inline-flex flex-wrap items-center justify-center gap-1 rounded-2xl bg-[#101827]/90 backdrop-blur-md border border-white/[0.10] p-1.5 shadow-xl pointer-events-auto"
+              class="inline-flex flex-wrap items-center justify-center gap-1.5 rounded-2xl bg-[#101827] border border-white/20 p-1.5 shadow-xl pointer-events-auto"
               role="group"
               aria-label="XR Interior Hotspots"
             >
@@ -1032,15 +1032,15 @@ onUnmounted(() => {
                 v-for="(spot, sIdx) in HOTSPOTS"
                 :key="spot.id"
                 type="button"
-                class="min-h-[36px] px-3.5 rounded-xl text-xs font-semibold inline-flex items-center gap-2 transition-colors"
+                class="min-h-[40px] px-4 rounded-xl text-sm font-semibold inline-flex items-center gap-2 transition-colors"
                 :class="
                   activeHotspotId === spot.id
                     ? 'bg-[#2678C5] text-white shadow-sm'
-                    : 'text-[#F8FAFC]/80 hover:bg-white/[0.08]'
+                    : 'text-[#F1F5F9] hover:bg-white/10'
                 "
                 @click="selectHotspot(spot)"
               >
-                <span class="font-mono text-[10px] opacity-80">0{{ sIdx + 1 }}</span>
+                <span class="font-mono text-[13px] opacity-90">0{{ sIdx + 1 }}</span>
                 <span>{{ spot.label }}</span>
               </button>
             </div>

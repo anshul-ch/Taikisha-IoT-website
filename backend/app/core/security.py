@@ -10,6 +10,7 @@ import threading
 import time
 from collections import deque
 from typing import Iterable
+from urllib.parse import urlparse
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -58,29 +59,92 @@ def _normalize_ip(candidate: str | None) -> str | None:
         return None
 
 
+_TRUSTED_PROXY_NETWORKS = (
+    ipaddress.ip_network("127.0.0.0/8"),
+    ipaddress.ip_network("::1/128"),
+    ipaddress.ip_network("10.0.0.0/8"),
+    ipaddress.ip_network("172.16.0.0/12"),
+    ipaddress.ip_network("192.168.0.0/16"),
+    ipaddress.ip_network("fc00::/7"),
+)
+
+
+def _is_trusted_proxy_peer(peer_host: str | None) -> bool:
+    """Trust proxy forwarding headers only when immediate peer is Caddy/Docker/local proxy."""
+    if not peer_host:
+        return False
+    lowered = peer_host.strip().lower()
+    if lowered in {"testclient", "localhost"}:
+        return True
+    normalized = _normalize_ip(lowered)
+    if not normalized:
+        return False
+    try:
+        addr = ipaddress.ip_address(normalized)
+        return any(addr in net for net in _TRUSTED_PROXY_NETWORKS)
+    except ValueError:
+        return False
+
+
 def extract_client_ip(headers: Iterable[tuple[bytes, bytes]], client: tuple[str, int] | None) -> str:
-    """Extract real client IP from proxy headers (X-Forwarded-For / X-Real-IP) safely."""
+    """Extract client IP, honoring X-Forwarded-For / X-Real-IP only behind trusted proxy peers."""
+    peer_host = client[0] if client and client[0] else None
+
+    if _is_trusted_proxy_peer(peer_host):
+        header_map: dict[bytes, bytes] = {}
+        for key, val in headers:
+            header_map[key.lower()] = val
+
+        xff = header_map.get(b"x-forwarded-for")
+        if xff:
+            for part in xff.decode("latin-1", errors="ignore").split(","):
+                ip = _normalize_ip(part)
+                if ip:
+                    return ip
+
+        x_real_ip = header_map.get(b"x-real-ip")
+        if x_real_ip:
+            ip = _normalize_ip(x_real_ip.decode("latin-1", errors="ignore"))
+            if ip:
+                return ip
+
+    if peer_host:
+        return _normalize_ip(peer_host) or peer_host
+
+    return "unknown"
+
+
+def _normalize_origin(raw: str | None) -> str | None:
+    if not raw:
+        return None
+    parsed = urlparse(raw.strip())
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        return None
+    return f"{parsed.scheme.lower()}://{parsed.netloc.lower()}"
+
+
+def is_allowed_origin_or_referer(
+    headers: Iterable[tuple[bytes, bytes]],
+    allowed_origins: list[str],
+) -> bool:
+    """Verify Origin or Referer matches an explicit allowed origin (blocks cross-site posts)."""
+    allowed = {norm for item in allowed_origins if (norm := _normalize_origin(item))}
+    if not allowed:
+        return False
+
     header_map: dict[bytes, bytes] = {}
     for key, val in headers:
         header_map[key.lower()] = val
 
-    xff = header_map.get(b"x-forwarded-for")
-    if xff:
-        for part in xff.decode("latin-1", errors="ignore").split(","):
-            ip = _normalize_ip(part)
-            if ip:
-                return ip
+    origin = _normalize_origin(header_map.get(b"origin", b"").decode("latin-1", errors="ignore"))
+    if origin:
+        return origin in allowed
 
-    x_real_ip = header_map.get(b"x-real-ip")
-    if x_real_ip:
-        ip = _normalize_ip(x_real_ip.decode("latin-1", errors="ignore"))
-        if ip:
-            return ip
+    referer = _normalize_origin(header_map.get(b"referer", b"").decode("latin-1", errors="ignore"))
+    if referer:
+        return referer in allowed
 
-    if client and client[0]:
-        return _normalize_ip(client[0]) or client[0]
-
-    return "unknown"
+    return False
 
 
 class SlidingWindowRateLimiter:
@@ -132,7 +196,7 @@ class SlidingWindowRateLimiter:
             self._buckets.clear()
 
 
-inquiry_rate_limiter = SlidingWindowRateLimiter(max_requests=5, window_seconds=3600)
+inquiry_rate_limiter = SlidingWindowRateLimiter(max_requests=5, window_seconds=900)
 
 
 class _PayloadTooLargeError(Exception):
@@ -213,7 +277,7 @@ def configure_security_middleware(app: FastAPI, settings: Settings) -> None:
         CORSMiddleware,
         allow_origins=settings.cors_origins_list,
         allow_credentials=False,
-        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_methods=["GET", "POST"],
         allow_headers=["Content-Type", "X-Request-ID"],
         expose_headers=["X-Request-ID", "Retry-After"],
     )

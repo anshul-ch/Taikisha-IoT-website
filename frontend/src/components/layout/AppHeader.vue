@@ -4,20 +4,19 @@ import { useRoute, useRouter } from 'vue-router';
 import BrandLogo from '@/components/common/BrandLogo.vue';
 import ScrambleText from '@/components/common/ScrambleText.vue';
 import TechIcon from '@/components/common/TechIcon.vue';
-import {
-  PRODUCTS_NAV_ITEMS,
-  RESEARCH_NAV_ITEMS,
-  type ModuleId,
-} from '@/data/siteContent';
+import type { ModuleId } from '@/data/siteContent';
+import { useSiteContent } from '@/composables/useSiteContent';
 import { scrollToModule, scrollToTarget, useLenisScroll } from '@/composables/useLenisScroll';
 
 const router = useRouter();
 const route = useRoute();
 const { isXrFullScreenActive } = useLenisScroll();
+const { productsNavItems, researchNavItems } = useSiteContent();
 
 const openMenu = ref<'products' | 'research' | null>(null);
 const isScrolled = ref(false);
-const isDarkHeader = ref(true);
+// Always initialize immediately to dark Hero polarity when landing on `/` at scrollY === 0 (zero white flash)
+const isDarkHeader = ref(route.path === '/');
 const activeSection = ref<'products' | 'research' | 'architecture' | 'contact' | null>(null);
 const mobileDrawerOpen = ref(false);
 const mobileProductsExpanded = ref(true);
@@ -124,7 +123,8 @@ function handleKeyDown(event: KeyboardEvent): void {
 }
 
 function computeActiveSection(): void {
-  isScrolled.value = window.scrollY > 18;
+  const scrollY = typeof window !== 'undefined' ? window.scrollY : 0;
+  isScrolled.value = scrollY > 18;
 
   if (route.path !== '/') {
     activeSection.value = null;
@@ -132,7 +132,14 @@ function computeActiveSection(): void {
     return;
   }
 
-  // Adaptive polarity: inspect which section sits directly beneath the navbar midpoint (y = 40px)
+  // Immediate dark Hero polarity guarantee at scrollY === 0 so Navbar never flashes white on initial load
+  if (scrollY <= 24) {
+    isDarkHeader.value = true;
+    activeSection.value = null;
+    return;
+  }
+
+  // Adaptive polarity: inspect which section sits directly beneath the navbar midpoint (y = 44px)
   const navProbeY = 44;
   const darkIds = ['hero', 'approach', 'research-head', 'xr'];
   let overDark = false;
@@ -195,6 +202,12 @@ watch(
 
 onMounted(() => {
   computeActiveSection();
+  void nextTick(() => {
+    computeActiveSection();
+    window.requestAnimationFrame(() => {
+      computeActiveSection();
+    });
+  });
   window.addEventListener('scroll', handleScroll, { passive: true });
   window.addEventListener('resize', handleScroll, { passive: true });
   document.addEventListener('click', handleDocumentClick);
@@ -218,11 +231,11 @@ onUnmounted(() => {
       route.path === '/' ? 'fixed top-0 inset-x-0' : 'sticky top-0',
       isDarkHeader
         ? isScrolled
-          ? 'bg-[#0B111E]/86 backdrop-blur-xl border-b border-white/[0.10] shadow-[0_12px_30px_-16px_rgba(2,6,23,0.75)]'
-          : 'bg-[#0B111E]/55 backdrop-blur-lg border-b border-white/[0.08]'
+          ? 'bg-[#0B111E]/92 backdrop-blur-md border-b border-white/[0.10] shadow-[0_12px_30px_-16px_rgba(2,6,23,0.75)]'
+          : 'bg-[#0B111E]/75 backdrop-blur-sm border-b border-white/[0.08]'
         : isScrolled
-          ? 'bg-white/85 backdrop-blur-xl shadow-[0_8px_24px_-16px_rgba(15,23,42,0.12)] border-b border-[#E2E8F0]'
-          : 'bg-white/95 backdrop-blur-md border-b border-[#E2E8F0]',
+          ? 'bg-white/95 backdrop-blur-md shadow-[0_8px_24px_-16px_rgba(15,23,42,0.12)] border-b border-[#E2E8F0]'
+          : 'bg-white border-b border-[#E2E8F0]',
       isXrFullScreenActive && !openMenu && !mobileDrawerOpen
         ? 'opacity-0 -translate-y-full pointer-events-none'
         : 'opacity-100 translate-y-0',
@@ -242,7 +255,7 @@ onUnmounted(() => {
       <!-- Extreme Right: Unified Navigation Group -->
       <nav
         aria-label="Primary Navigation"
-        class="hidden lg:flex ml-auto items-center gap-2.5 xl:gap-4 text-sm font-medium"
+        class="hidden lg:flex ml-auto items-center gap-3 xl:gap-5 text-[15px] font-medium"
       >
         <!-- Products Dropdown (i-TIPS, i-Vision, i-Assist ONLY — Zero Flicker) -->
         <div
@@ -293,7 +306,7 @@ onUnmounted(() => {
               style="box-shadow: 0 22px 48px -14px rgba(15, 23, 42, 0.22), 0 4px 12px -2px rgba(15, 23, 42, 0.06);"
             >
               <button
-                v-for="item in PRODUCTS_NAV_ITEMS"
+                v-for="item in productsNavItems"
                 :key="item.id"
                 type="button"
                 role="menuitem"
@@ -313,10 +326,10 @@ onUnmounted(() => {
                   <TechIcon :name="item.icon" size-class="w-[18px] h-[18px]" />
                 </span>
                 <span class="min-w-0 flex-1">
-                  <span class="block font-display text-[14px] font-bold text-[#0F172A] leading-[1.25] group-hover:text-[#2678C5] transition-colors">
+                  <span class="block font-display text-[15px] font-bold text-[#0F172A] leading-[1.25] group-hover:text-[#2678C5] transition-colors">
                     {{ item.label }}
                   </span>
-                  <span class="block text-xs text-[#475569] leading-[1.4] mt-0.5 truncate">
+                  <span class="block text-sm text-[#475569] leading-[1.4] mt-0.5 truncate">
                     {{ item.subtitle }}
                   </span>
                 </span>
@@ -379,7 +392,7 @@ onUnmounted(() => {
               style="box-shadow: 0 22px 48px -14px rgba(15, 23, 42, 0.22), 0 4px 12px -2px rgba(15, 23, 42, 0.06);"
             >
               <button
-                v-for="item in RESEARCH_NAV_ITEMS"
+                v-for="item in researchNavItems"
                 :key="item.id"
                 type="button"
                 role="menuitem"
@@ -399,10 +412,10 @@ onUnmounted(() => {
                   <TechIcon :name="item.icon" size-class="w-[18px] h-[18px]" />
                 </span>
                 <span class="min-w-0 flex-1">
-                  <span class="block font-display text-[14px] font-bold text-[#0F172A] leading-[1.25] group-hover:text-[#2678C5] transition-colors">
+                  <span class="block font-display text-[15px] font-bold text-[#0F172A] leading-[1.25] group-hover:text-[#2678C5] transition-colors">
                     {{ item.label }}
                   </span>
-                  <span class="block text-xs text-[#475569] leading-[1.4] mt-0.5 truncate">
+                  <span class="block text-sm text-[#475569] leading-[1.4] mt-0.5 truncate">
                     {{ item.subtitle }}
                   </span>
                 </span>
@@ -527,7 +540,7 @@ onUnmounted(() => {
               </button>
               <div v-if="mobileProductsExpanded" class="mt-1 space-y-1">
                 <button
-                  v-for="item in PRODUCTS_NAV_ITEMS"
+                  v-for="item in productsNavItems"
                   :key="item.id"
                   type="button"
                   class="w-full min-h-[50px] px-2.5 py-2 rounded-xl text-left flex items-center gap-3 hover:bg-white transition-colors"
@@ -545,8 +558,8 @@ onUnmounted(() => {
                     <TechIcon :name="item.icon" size-class="w-4 h-4" />
                   </span>
                   <span class="min-w-0">
-                    <span class="block font-display text-sm font-bold text-[#0F172A]">{{ item.label }}</span>
-                    <span class="block text-xs text-[#64748B] truncate">{{ item.subtitle }}</span>
+                    <span class="block font-display text-base font-bold text-[#0F172A]">{{ item.label }}</span>
+                    <span class="block text-sm text-[#475569] truncate">{{ item.subtitle }}</span>
                   </span>
                 </button>
               </div>
@@ -573,7 +586,7 @@ onUnmounted(() => {
               </button>
               <div v-if="mobileResearchExpanded" class="mt-1 space-y-1">
                 <button
-                  v-for="item in RESEARCH_NAV_ITEMS"
+                  v-for="item in researchNavItems"
                   :key="item.id"
                   type="button"
                   class="w-full min-h-[50px] px-2.5 py-2 rounded-xl text-left flex items-center gap-3 hover:bg-white transition-colors"
@@ -591,8 +604,8 @@ onUnmounted(() => {
                     <TechIcon :name="item.icon" size-class="w-4 h-4" />
                   </span>
                   <span class="min-w-0">
-                    <span class="block font-display text-sm font-bold text-[#0F172A]">{{ item.label }}</span>
-                    <span class="block text-xs text-[#64748B] truncate">{{ item.subtitle }}</span>
+                    <span class="block font-display text-base font-bold text-[#0F172A]">{{ item.label }}</span>
+                    <span class="block text-sm text-[#475569] truncate">{{ item.subtitle }}</span>
                   </span>
                 </button>
               </div>

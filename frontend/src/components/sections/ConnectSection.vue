@@ -4,11 +4,8 @@ import { useRoute } from 'vue-router';
 import RevealText, { type RevealLineSpec } from '@/components/RevealText.vue';
 import ScrambleText from '@/components/common/ScrambleText.vue';
 import TechIcon from '@/components/common/TechIcon.vue';
-import {
-  COMPANY_INFO,
-  INTEREST_AREA_OPTIONS,
-  type InterestAreaOption,
-} from '@/data/siteContent';
+import { useSiteContent } from '@/composables/useSiteContent';
+import type { InterestAreaOption } from '@/types/content';
 import {
   useInquiryApi,
   type InquiryFormPayload,
@@ -19,10 +16,21 @@ import type { ToastPayload } from '@/components/common/ToastNotice.vue';
 
 const route = useRoute();
 const showToast = inject<(payload: ToastPayload) => void>('showToast');
+const { company, interestAreas } = useSiteContent();
 
 const { isSubmitting, staticModeDetected, submitInquiry } = useInquiryApi();
 const sectionRef = ref<HTMLElement | null>(null);
 useTextChoreography(sectionRef);
+
+const primaryOffice = computed(
+  () =>
+    company.value.offices[0] ?? {
+      id: 'gurugram',
+      label: 'Gurugram HQ',
+      region: 'National Capital Region (NCR)',
+      role: 'Corporate Headquarters & Core IoT Engineering Center, National Capital Region (NCR), India',
+    },
+);
 
 const contactHeadlineLines: RevealLineSpec[] = [
   { text: "Let's talk.", class: 'text-[#0F172A]' },
@@ -32,7 +40,7 @@ const emailCopied = ref(false);
 let copyTimer: number | null = null;
 
 async function copyContactEmail(): Promise<void> {
-  const email = COMPANY_INFO.contactEmail;
+  const email = company.value.contactEmail;
   try {
     if (navigator.clipboard && window.isSecureContext) {
       await navigator.clipboard.writeText(email);
@@ -99,9 +107,9 @@ const rateLimitRetrySec = ref<number | null>(null);
 const submittedResult = ref<InquirySuccessResult | null>(null);
 
 watch(
-  () => route.query.interest,
-  (val) => {
-    if (typeof val === 'string' && INTEREST_AREA_OPTIONS.includes(val as InterestAreaOption)) {
+  [() => route.query.interest, interestAreas],
+  ([val, options]) => {
+    if (typeof val === 'string' && options.includes(val as InterestAreaOption)) {
       form.interest_area = val as InterestAreaOption;
     }
   },
@@ -205,18 +213,22 @@ function resetForm(): void {
 </script>
 
 <template>
-  <!-- Crisp White Contact Curtain (#FFFFFF): "Let's talk." + Copy Email Pill + Gurugram HQ Card + FastAPI Form -->
+  <!-- Crisp White Contact Section (#FFFFFF) — Clean Lower-Page Flow with Hairline Draw-In & Staggered Reveals -->
   <section
     id="contact"
     ref="sectionRef"
-    data-curtain-section="contact"
-    class="scroll-mt-20 relative z-[60] -mt-6 py-24 md:py-32 bg-white border-t border-[#E2E8F0] shadow-[0_-24px_60px_-20px_rgba(15,23,42,0.16)]"
+    data-lower-section="contact"
+    class="scroll-mt-20 relative z-[20] bg-white py-24 md:py-32 text-[#0F172A]"
   >
-    <div data-recede-layer class="will-change-transform">
-      <div data-focus-wipe class="taikisha-container relative z-10 space-y-12">
+    <div
+      data-hairline-draw
+      class="absolute top-0 inset-x-0 h-px bg-[#E2E8F0] origin-left"
+      aria-hidden="true"
+    />
+    <div class="taikisha-container relative z-10 space-y-12">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 xl:gap-14 items-start">
         <!-- Left 5 Cols: "Let's talk." Editorial Lockup + One-Click Copy Email Pill + Gurugram HQ Card -->
-        <div data-parallax-fg="16" class="lg:col-span-5 space-y-7">
+        <div class="lg:col-span-5 space-y-7">
           <div class="space-y-4">
             <p data-choreo="kicker" class="section-kicker">
               CONTACT US
@@ -226,35 +238,35 @@ function resetForm(): void {
               :lines="contactHeadlineLines"
               class="font-display text-fluid-hero font-bold"
             />
-            <p data-choreo="lead" class="text-fluid-lead text-[#475569]">
+            <p data-choreo="lead" class="text-fluid-lead text-[#334155]">
               Schedule a live platform walkthrough, plant-floor architecture briefing, or on-premise
               pilot scoping session directly with Taikisha India.
             </p>
           </div>
 
           <!-- One-Click Copy Email Pill + Direct Mailto Action -->
-          <div data-choreo="item" class="rounded-2xl bg-[#F4F7FB] border border-[#E2E8F0] p-5 space-y-4">
+          <div data-choreo="item" class="rounded-2xl bg-[#F4F7FB] border border-[#E2E8F0] p-6 space-y-4">
             <div class="flex items-center justify-between gap-2">
-              <span class="font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#475569]">
+              <span class="font-mono text-[13px] font-semibold uppercase tracking-[0.12em] text-[#334155]">
                 DIRECT ENGINEERING DESK
               </span>
-              <span class="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#0D9488]">
-                <span class="w-1.5 h-1.5 rounded-full bg-[#0D9488]" aria-hidden="true" />
+              <span class="inline-flex items-center gap-1.5 font-mono text-[13px] font-semibold uppercase tracking-wider text-[#0D9488]">
+                <span class="w-2 h-2 rounded-full bg-[#0D9488]" aria-hidden="true" />
                 On-Premise Team
               </span>
             </div>
 
             <a
-              :href="`mailto:${COMPANY_INFO.contactEmail}`"
-              class="block font-mono text-base sm:text-lg font-semibold text-[#0F172A] hover:text-[#2678C5] transition-colors break-all"
+              :href="`mailto:${company.contactEmail}`"
+              class="block font-mono text-lg sm:text-xl font-semibold text-[#0F172A] hover:text-[#2678C5] transition-colors break-all"
             >
-              {{ COMPANY_INFO.contactEmail }}
+              {{ company.contactEmail }}
             </a>
 
-            <div class="flex flex-wrap items-center gap-2.5 pt-1">
+            <div class="flex flex-wrap items-center gap-3 pt-1">
               <button
                 type="button"
-                class="inline-flex items-center gap-2 min-h-[40px] px-4 rounded-full text-xs font-semibold transition-all duration-200 border"
+                class="inline-flex items-center gap-2 min-h-[42px] px-4 rounded-full text-sm font-semibold transition-all duration-200 border"
                 :class="
                   emailCopied
                     ? 'bg-[#0D9488] text-white border-[#0D9488]'
@@ -262,16 +274,16 @@ function resetForm(): void {
                 "
                 @click="copyContactEmail"
               >
-                <TechIcon :name="emailCopied ? 'check' : 'copy'" size-class="w-3.5 h-3.5" />
+                <TechIcon :name="emailCopied ? 'check' : 'copy'" size-class="w-4 h-4" />
                 <ScrambleText :text="emailCopied ? 'Email Copied' : 'Copy Email'" />
               </button>
 
               <a
-                :href="`mailto:${COMPANY_INFO.contactEmail}`"
-                class="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-full bg-[#EEF3F9] text-[#2678C5] hover:bg-[#2678C5] hover:text-white text-xs font-semibold transition-colors"
+                :href="`mailto:${company.contactEmail}`"
+                class="inline-flex items-center gap-1.5 min-h-[42px] px-4 rounded-full bg-[#EEF3F9] text-[#2678C5] hover:bg-[#2678C5] hover:text-white text-sm font-semibold transition-colors"
               >
                 <span>Open Mail</span>
-                <TechIcon name="arrow-up-right" size-class="w-3.5 h-3.5" />
+                <TechIcon name="arrow-up-right" size-class="w-4 h-4" />
               </a>
             </div>
           </div>
@@ -279,30 +291,30 @@ function resetForm(): void {
           <!-- Refined #F4F7FB Gurugram HQ Card -->
           <div
             data-choreo="item"
-            class="rounded-2xl bg-[#F4F7FB] text-[#0F172A] border border-[#E2E8F0] p-5 flex items-start justify-between gap-4 hover:border-[#2678C5]/45 transition-colors"
+            class="rounded-2xl bg-[#F4F7FB] text-[#0F172A] border border-[#E2E8F0] p-6 flex items-start justify-between gap-4 hover:border-[#2678C5]/45 transition-colors"
           >
             <div class="flex items-start gap-3.5 min-w-0">
               <div
-                class="w-10 h-10 rounded-xl bg-white border border-[#E2E8F0] text-[#2678C5] flex items-center justify-center shrink-0 mt-0.5"
+                class="w-11 h-11 rounded-xl bg-white border border-[#E2E8F0] text-[#2678C5] flex items-center justify-center shrink-0 mt-0.5"
                 aria-hidden="true"
               >
-                <TechIcon name="building" size-class="w-4 h-4" />
+                <TechIcon name="building" size-class="w-5 h-5" />
               </div>
               <div class="min-w-0">
-                <p class="font-display text-base font-bold text-[#0F172A]">Gurugram HQ</p>
-                <p class="mt-1 text-xs text-[#475569] leading-relaxed">
-                  Corporate Headquarters &amp; Core IoT Engineering Center, National Capital Region (NCR), India
+                <p class="font-display text-lg font-bold text-[#0F172A]">{{ primaryOffice.label }}</p>
+                <p class="mt-1 text-sm sm:text-base text-[#334155] leading-relaxed">
+                  {{ primaryOffice.role }}
                 </p>
               </div>
             </div>
-            <span class="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#2678C5] shrink-0">
+            <span class="font-mono text-[13px] font-semibold uppercase tracking-wider text-[#2678C5] shrink-0">
               HQ · NCR
             </span>
           </div>
         </div>
 
         <!-- Right 7 Cols: Soft-Rounded Elevated Contact Form Wired to POST /api/contact -->
-        <div data-choreo="item" data-panel-wipe class="lg:col-span-7">
+        <div data-choreo="item" class="lg:col-span-7">
           <div class="w-full rounded-2xl bg-white border border-[#E2E8F0] shadow-[0_20px_48px_-24px_rgba(15,23,42,0.14)] p-7 sm:p-9">
             <div
               v-if="submittedResult"
@@ -310,8 +322,8 @@ function resetForm(): void {
               aria-live="polite"
               class="space-y-6 py-4"
             >
-              <span class="inline-flex items-center gap-2 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 font-mono text-xs font-semibold uppercase tracking-wider text-emerald-700">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              <span class="inline-flex items-center gap-2 rounded-full bg-emerald-50 border border-emerald-200 px-3.5 py-1 font-mono text-[13px] font-semibold uppercase tracking-wider text-emerald-700">
+                <span class="w-2 h-2 rounded-full bg-emerald-500" />
                 Inquiry Received
               </span>
 
@@ -319,22 +331,22 @@ function resetForm(): void {
                 Thank you for contacting Taikisha India.
               </h3>
 
-              <p class="text-sm sm:text-base text-[#475569] leading-relaxed">
+              <p class="text-base sm:text-lg text-[#334155] leading-relaxed">
                 {{ submittedResult.message }}
               </p>
 
               <div class="rounded-2xl border border-[#DCE4EE] bg-[#F4F7FB] p-4 flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <p class="font-mono text-[10.5px] uppercase tracking-wider text-[#64748B]">
+                  <p class="font-mono text-[13px] uppercase tracking-wider text-[#475569]">
                     Reference ID
                   </p>
                   <p class="mt-1 text-lg font-bold text-[#0F172A] font-mono tracking-wide">
                     {{ submittedResult.referenceId }}
                   </p>
                 </div>
-                <div class="text-right font-mono text-xs text-[#64748B]">
+                <div class="text-right font-mono text-sm text-[#475569]">
                   <p>Mode: <strong class="text-[#0F172A] uppercase">{{ submittedResult.emailMode }}</strong></p>
-                  <p v-if="submittedResult.requestId" class="mt-0.5 text-[11px]">
+                  <p v-if="submittedResult.requestId" class="mt-0.5 text-[13px]">
                     Trace: {{ submittedResult.requestId.slice(0, 12) }}
                   </p>
                 </div>
@@ -342,7 +354,7 @@ function resetForm(): void {
 
               <button
                 type="button"
-                class="btn-taikisha-outline text-sm"
+                class="btn-taikisha-outline text-base"
                 @click="resetForm"
               >
                 Send Another Inquiry
@@ -352,13 +364,13 @@ function resetForm(): void {
             <form v-else novalidate class="space-y-5" @submit.prevent="handleSubmit">
               <div
                 v-if="staticModeDetected"
-                class="rounded-xl border border-[#2678C5]/30 bg-[#EBF4FC] px-4 py-3 text-xs text-[#0F172A]"
+                class="rounded-xl border border-[#2678C5]/30 bg-[#EBF4FC] px-4 py-3 text-sm text-[#0F172A]"
               >
                 Static preview mode detected — submitting will prepare a pre-filled email, or email us directly at
                 <a
-                  :href="`mailto:${COMPANY_INFO.contactEmail}`"
+                  :href="`mailto:${company.contactEmail}`"
                   class="font-semibold text-[#2678C5] underline underline-offset-2"
-                >{{ COMPANY_INFO.contactEmail }}</a>.
+                >{{ company.contactEmail }}</a>.
               </div>
 
               <!-- Invisible Anti-Bot Honeypot (website field) -->
@@ -376,7 +388,7 @@ function resetForm(): void {
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
                 <div>
-                  <label for="full_name" class="block text-xs font-semibold text-[#334155]">
+                  <label for="full_name" class="block text-sm font-semibold text-[#0F172A]">
                     Full Name <span class="text-[#2678C5]">*</span>
                   </label>
                   <input
@@ -387,19 +399,19 @@ function resetForm(): void {
                     maxlength="100"
                     autocomplete="name"
                     placeholder="Your name"
-                    class="mt-1.5 w-full min-h-[46px] rounded-xl border bg-white px-3.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] transition-colors"
+                    class="mt-1.5 w-full min-h-[48px] rounded-xl border bg-white px-4 text-base text-[#0F172A] placeholder:text-[#64748B] transition-colors"
                     :class="fieldError('full_name') ? 'border-red-600' : 'border-[#CBD5E1] focus:border-[#2678C5]'"
                     :aria-invalid="Boolean(fieldError('full_name'))"
                     @blur="touched.full_name = true"
                     @input="clearServerError('full_name')"
                   />
-                  <p v-if="fieldError('full_name')" class="mt-1 text-xs text-red-600">
+                  <p v-if="fieldError('full_name')" class="mt-1 text-sm text-red-600">
                     {{ fieldError('full_name') }}
                   </p>
                 </div>
 
                 <div>
-                  <label for="company" class="block text-xs font-semibold text-[#334155]">
+                  <label for="company" class="block text-sm font-semibold text-[#0F172A]">
                     Company <span class="text-[#2678C5]">*</span>
                   </label>
                   <input
@@ -410,13 +422,13 @@ function resetForm(): void {
                     maxlength="120"
                     autocomplete="organization"
                     placeholder="Company name"
-                    class="mt-1.5 w-full min-h-[46px] rounded-xl border bg-white px-3.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] transition-colors"
+                    class="mt-1.5 w-full min-h-[48px] rounded-xl border bg-white px-4 text-base text-[#0F172A] placeholder:text-[#64748B] transition-colors"
                     :class="fieldError('company') ? 'border-red-600' : 'border-[#CBD5E1] focus:border-[#2678C5]'"
                     :aria-invalid="Boolean(fieldError('company'))"
                     @blur="touched.company = true"
                     @input="clearServerError('company')"
                   />
-                  <p v-if="fieldError('company')" class="mt-1 text-xs text-red-600">
+                  <p v-if="fieldError('company')" class="mt-1 text-sm text-red-600">
                     {{ fieldError('company') }}
                   </p>
                 </div>
@@ -424,7 +436,7 @@ function resetForm(): void {
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
                 <div>
-                  <label for="work_email" class="block text-xs font-semibold text-[#334155]">
+                  <label for="work_email" class="block text-sm font-semibold text-[#0F172A]">
                     Work Email <span class="text-[#2678C5]">*</span>
                   </label>
                   <input
@@ -434,20 +446,20 @@ function resetForm(): void {
                     required
                     autocomplete="email"
                     placeholder="name@company.com"
-                    class="mt-1.5 w-full min-h-[46px] rounded-xl border bg-white px-3.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] transition-colors"
+                    class="mt-1.5 w-full min-h-[48px] rounded-xl border bg-white px-4 text-base text-[#0F172A] placeholder:text-[#64748B] transition-colors"
                     :class="fieldError('work_email') ? 'border-red-600' : 'border-[#CBD5E1] focus:border-[#2678C5]'"
                     :aria-invalid="Boolean(fieldError('work_email'))"
                     @blur="touched.work_email = true"
                     @input="clearServerError('work_email')"
                   />
-                  <p v-if="fieldError('work_email')" class="mt-1 text-xs text-red-600">
+                  <p v-if="fieldError('work_email')" class="mt-1 text-sm text-red-600">
                     {{ fieldError('work_email') }}
                   </p>
                 </div>
 
                 <div>
-                  <label for="phone" class="block text-xs font-semibold text-[#334155]">
-                    Phone <span class="text-[#64748B] font-normal">(Optional)</span>
+                  <label for="phone" class="block text-sm font-semibold text-[#0F172A]">
+                    Phone <span class="text-[#475569] font-normal">(Optional)</span>
                   </label>
                   <input
                     id="phone"
@@ -456,28 +468,28 @@ function resetForm(): void {
                     maxlength="25"
                     autocomplete="tel"
                     placeholder="+91 98100 00000"
-                    class="mt-1.5 w-full min-h-[46px] rounded-xl border bg-white px-3.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] transition-colors"
+                    class="mt-1.5 w-full min-h-[48px] rounded-xl border bg-white px-4 text-base text-[#0F172A] placeholder:text-[#64748B] transition-colors"
                     :class="fieldError('phone') ? 'border-red-600' : 'border-[#CBD5E1] focus:border-[#2678C5]'"
                     :aria-invalid="Boolean(fieldError('phone'))"
                     @blur="touched.phone = true"
                     @input="clearServerError('phone')"
                   />
-                  <p v-if="fieldError('phone')" class="mt-1 text-xs text-red-600">
+                  <p v-if="fieldError('phone')" class="mt-1 text-sm text-red-600">
                     {{ fieldError('phone') }}
                   </p>
                 </div>
               </div>
 
               <div>
-                <label for="interest_area" class="block text-xs font-semibold text-[#334155]">
+                <label for="interest_area" class="block text-sm font-semibold text-[#0F172A]">
                   Area of Interest <span class="text-[#2678C5]">*</span>
                 </label>
                 <select
                   id="interest_area"
                   v-model="form.interest_area"
-                  class="mt-1.5 w-full min-h-[46px] rounded-xl border border-[#CBD5E1] bg-white px-3.5 text-sm text-[#0F172A] focus:border-[#2678C5]"
+                  class="mt-1.5 w-full min-h-[48px] rounded-xl border border-[#CBD5E1] bg-white px-4 text-base text-[#0F172A] focus:border-[#2678C5]"
                 >
-                  <option v-for="option in INTEREST_AREA_OPTIONS" :key="option" :value="option">
+                  <option v-for="option in interestAreas" :key="option" :value="option">
                     {{ option }}
                   </option>
                 </select>
@@ -485,10 +497,10 @@ function resetForm(): void {
 
               <div>
                 <div class="flex items-center justify-between">
-                  <label for="message" class="block text-xs font-semibold text-[#334155]">
+                  <label for="message" class="block text-sm font-semibold text-[#0F172A]">
                     Message <span class="text-[#2678C5]">*</span>
                   </label>
-                  <span class="font-mono text-[11px] text-[#64748B] tabular-nums">
+                  <span class="font-mono text-[13px] text-[#475569] tabular-nums">
                     {{ form.message.trim().length }} / 1500
                   </span>
                 </div>
@@ -499,13 +511,13 @@ function resetForm(): void {
                   required
                   maxlength="1500"
                   placeholder="Tell us about your plant environment, product interest, or pilot objectives..."
-                  class="mt-1.5 w-full rounded-xl border bg-white p-3.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] transition-colors resize-y"
+                  class="mt-1.5 w-full rounded-xl border bg-white p-4 text-base text-[#0F172A] placeholder:text-[#64748B] transition-colors resize-y"
                   :class="fieldError('message') ? 'border-red-600' : 'border-[#CBD5E1] focus:border-[#2678C5]'"
                   :aria-invalid="Boolean(fieldError('message'))"
                   @blur="touched.message = true"
                   @input="clearServerError('message')"
                 />
-                <p v-if="fieldError('message')" class="mt-1 text-xs text-red-600">
+                <p v-if="fieldError('message')" class="mt-1 text-sm text-red-600">
                   {{ fieldError('message') }}
                 </p>
               </div>
@@ -517,13 +529,13 @@ function resetForm(): void {
                 class="rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] p-4 text-sm text-[#0F172A] space-y-3"
               >
                 <p class="leading-relaxed">{{ statusBannerError }}</p>
-                <p v-if="rateLimitRetrySec" class="font-mono text-xs text-[#64748B] tabular-nums">
+                <p v-if="rateLimitRetrySec" class="font-mono text-sm text-[#475569] tabular-nums">
                   Please wait approximately {{ Math.ceil(rateLimitRetrySec / 60) }} minute(s) before retrying via the API.
                 </p>
                 <a
                   v-if="fallbackMailtoHref"
                   :href="fallbackMailtoHref"
-                  class="btn-taikisha text-xs"
+                  class="btn-taikisha text-sm"
                 >
                   <span>Open Email Client</span>
                   <span class="btn-arrow" aria-hidden="true">→</span>
@@ -534,7 +546,7 @@ function resetForm(): void {
                 <button
                   type="submit"
                   :disabled="isSubmitting"
-                  class="btn-taikisha text-sm disabled:opacity-60 disabled:cursor-not-allowed"
+                  class="btn-taikisha text-base disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   <span
                     v-if="isSubmitting"
@@ -547,7 +559,6 @@ function resetForm(): void {
             </form>
           </div>
         </div>
-      </div>
       </div>
     </div>
   </section>

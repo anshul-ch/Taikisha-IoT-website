@@ -104,12 +104,10 @@
       transform 220ms ease;
   }
 
-  /* Executive Graphite Dark Glass Surface (#101827) */
+  /* Executive Graphite Dark Solid Surface (#101827) */
   .glass-dark-card {
-    background-color: rgba(16, 24, 39, 0.84);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    background-color: #101827;
+    border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 1rem;
     box-shadow: 0 22px 54px -24px rgba(2, 6, 23, 0.78);
   }
@@ -226,7 +224,7 @@
     align-items: center;
     gap: 0.625rem;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 0.75rem;
+    font-size: 0.875rem;
     font-weight: 600;
     letter-spacing: 0.14em;
     text-transform: uppercase;
@@ -248,7 +246,7 @@
     align-items: center;
     gap: 0.625rem;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 0.75rem;
+    font-size: 0.875rem;
     font-weight: 600;
     letter-spacing: 0.14em;
     text-transform: uppercase;
@@ -307,9 +305,7 @@
     padding-inline: 1.5rem;
     border-radius: 0.75rem;
     border: 1px solid #cbd5e1;
-    background-color: rgba(255, 255, 255, 0.9);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    background-color: #ffffff;
     color: #0f172a;
     font-weight: 600;
     box-shadow: 0 8px 20px -14px rgba(15, 23, 42, 0.14);
@@ -335,11 +331,9 @@
     min-height: 48px;
     padding-inline: 1.5rem;
     border-radius: 0.75rem;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    background-color: rgba(16, 24, 39, 0.72);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    color: #f8fafc;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background-color: #101827;
+    color: #ffffff;
     font-weight: 600;
     transition:
       border-color 200ms ease,
@@ -402,7 +396,7 @@
     min-height: 40px;
     padding-inline: 0.875rem;
     border-radius: 0.625rem;
-    color: #e2e8f0;
+    color: #f1f5f9;
     transition:
       color 200ms ease,
       background-color 200ms ease;

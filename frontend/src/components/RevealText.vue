@@ -49,19 +49,17 @@ onMounted(() => {
     gsap.set(lineEls, {
       yPercent: 0,
       opacity: 1,
-      filter: 'blur(0px)',
       clearProps: 'transform,filter',
     });
     return;
   }
 
   ctx = gsap.context(() => {
-    gsap.set(lineEls, { yPercent: 115, opacity: 0, filter: 'blur(8px)' });
+    gsap.set(lineEls, { yPercent: 115, opacity: 0 });
 
     const targetVars: gsap.TweenVars = {
       yPercent: 0,
       opacity: 1,
-      filter: 'blur(0px)',
       duration: props.duration,
       ease: 'power4.out',
       stagger: props.stagger,
@@ -81,7 +79,9 @@ onMounted(() => {
       scrollTrigger: {
         trigger: el,
         start: props.start,
-        once: true,
+        end: 'bottom 8%',
+        toggleActions: 'play reverse play reverse',
+        invalidateOnRefresh: true,
       },
     });
   }, el);
