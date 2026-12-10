@@ -42,7 +42,7 @@ onUnmounted(() => {
     <div class="px-5 py-3.5 bg-[#0F172A] border-b border-slate-800 flex flex-wrap items-center justify-between gap-2.5">
       <div class="flex items-center gap-2.5">
         <span class="w-2.5 h-2.5 rounded-full bg-[#818CF8] shadow-[0_0_8px_#818CF8]" aria-hidden="true" />
-        <span class="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-white">
+        <span class="font-sans text-xs font-medium uppercase tracking-[0.12em] text-white">
           i-Vision · No-Code Flow &amp; AI Studio
         </span>
       </div>
@@ -77,11 +77,11 @@ onUnmounted(() => {
     <div class="relative p-5 sm:p-6 space-y-4 overflow-hidden bg-white">
       <!-- Clean Light No-Code Vision Workflow Canvas -->
       <div class="relative z-10 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-2 font-mono">
-          <span class="text-[10px] font-semibold uppercase tracking-wider text-[#475569]">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2 font-sans">
+          <span class="text-xs font-medium uppercase tracking-wider text-[#475569]">
             Drag-and-Drop Vision Workflow
           </span>
-          <span class="inline-flex items-center gap-1.5 text-[10px] font-semibold text-[#4F46E5]">
+          <span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#4F46E5]">
             <span class="w-1.5 h-1.5 rounded-full bg-[#4F46E5]" />
             AI Studio · Annotate → Train → Eval
           </span>
@@ -137,7 +137,7 @@ onUnmounted(() => {
 
       <!-- Dark-Accented Live Multi-Camera Detection HUD -->
       <div class="relative z-10 rounded-2xl border border-slate-800 bg-[#0B1120] p-4 sm:p-5 overflow-hidden text-white">
-        <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] mb-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 font-sans text-xs mb-3">
           <div class="flex items-center gap-2 text-white font-semibold">
             <span class="w-2 h-2 rounded-full bg-[#38BDF8] animate-pulse" />
             <span>

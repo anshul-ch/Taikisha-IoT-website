@@ -75,9 +75,9 @@ function handleImageError(): void {
         x="43.5"
         y="34"
         :fill="isDarkSurface ? '#38BDF8' : '#2678C5'"
-        font-family="'JetBrains Mono', monospace"
+        font-family="'Plus Jakarta Sans', system-ui, sans-serif"
         font-size="8.5"
-        font-weight="600"
+        font-weight="500"
         letter-spacing="0.2em"
       >
         INDIA · IOT

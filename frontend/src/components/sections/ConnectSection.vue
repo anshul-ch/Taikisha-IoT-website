@@ -322,7 +322,7 @@ function resetForm(): void {
               aria-live="polite"
               class="space-y-6 py-4"
             >
-              <span class="inline-flex items-center gap-2 rounded-full bg-emerald-50 border border-emerald-200 px-3.5 py-1 font-mono text-[13px] font-semibold uppercase tracking-wider text-emerald-700">
+              <span class="inline-flex items-center gap-2 rounded-full bg-emerald-50 border border-emerald-200 px-3.5 py-1 font-sans text-[13px] font-medium uppercase tracking-wider text-emerald-700">
                 <span class="w-2 h-2 rounded-full bg-emerald-500" />
                 Inquiry Received
               </span>
@@ -337,14 +337,14 @@ function resetForm(): void {
 
               <div class="rounded-2xl border border-[#DCE4EE] bg-[#F4F7FB] p-4 flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <p class="font-mono text-[13px] uppercase tracking-wider text-[#475569]">
+                  <p class="font-sans text-[13px] font-medium uppercase tracking-wider text-[#475569]">
                     Reference ID
                   </p>
-                  <p class="mt-1 text-lg font-bold text-[#0F172A] font-mono tracking-wide">
+                  <p class="mt-1 text-lg font-semibold text-[#0F172A] font-sans tracking-wide tabular-nums">
                     {{ submittedResult.referenceId }}
                   </p>
                 </div>
-                <div class="text-right font-mono text-sm text-[#475569]">
+                <div class="text-right font-sans text-sm font-normal text-[#475569]">
                   <p>Mode: <strong class="text-[#0F172A] uppercase">{{ submittedResult.emailMode }}</strong></p>
                   <p v-if="submittedResult.requestId" class="mt-0.5 text-[13px]">
                     Trace: {{ submittedResult.requestId.slice(0, 12) }}
@@ -500,7 +500,7 @@ function resetForm(): void {
                   <label for="message" class="block text-sm font-semibold text-[#0F172A]">
                     Message <span class="text-[#2678C5]">*</span>
                   </label>
-                  <span class="font-mono text-[13px] text-[#475569] tabular-nums">
+                  <span class="font-sans text-[13px] font-normal text-[#475569] tabular-nums">
                     {{ form.message.trim().length }} / 1500
                   </span>
                 </div>
@@ -529,7 +529,7 @@ function resetForm(): void {
                 class="rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] p-4 text-sm text-[#0F172A] space-y-3"
               >
                 <p class="leading-relaxed">{{ statusBannerError }}</p>
-                <p v-if="rateLimitRetrySec" class="font-mono text-sm text-[#475569] tabular-nums">
+                <p v-if="rateLimitRetrySec" class="font-sans text-sm font-normal text-[#475569] tabular-nums">
                   Please wait approximately {{ Math.ceil(rateLimitRetrySec / 60) }} minute(s) before retrying via the API.
                 </p>
                 <a

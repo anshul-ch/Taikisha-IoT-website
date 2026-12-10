@@ -19,13 +19,13 @@ const isPrivacy = computed(() => props.documentType === 'privacy');
         <div class="mb-8 flex items-center justify-between gap-4 border-b border-[#E2E8F0] pb-5">
           <RouterLink
             to="/"
-            class="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-[#2678C5] hover:underline"
+            class="inline-flex items-center gap-1.5 font-sans text-sm font-medium text-[#2678C5] hover:underline"
           >
             <span aria-hidden="true">←</span>
             <span>Back to Home</span>
           </RouterLink>
 
-          <div class="flex items-center gap-3 font-mono text-xs font-semibold">
+          <div class="flex items-center gap-3 font-sans text-sm font-medium">
             <RouterLink
               to="/privacy"
               :class="isPrivacy ? 'text-[#2678C5]' : 'text-[#64748B] hover:text-[#0F172A]'"
@@ -44,11 +44,11 @@ const isPrivacy = computed(() => props.documentType === 'privacy');
 
         <article v-if="isPrivacy" class="space-y-8">
           <div>
-            <p class="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#2678C5]">
+            <p class="font-sans text-xs font-medium uppercase tracking-[0.14em] text-[#2678C5]">
               Data Governance · DPDP Act (India) &amp; GDPR Aligned
             </p>
             <h1 class="mt-2 text-3xl sm:text-4xl font-bold text-[#0F172A]">Privacy Policy</h1>
-            <p class="mt-2 font-mono text-xs text-[#64748B]">
+            <p class="mt-2 font-sans text-xs font-normal text-[#64748B]">
               Effective Date: 2026 · Controller: {{ company.legalName }}
             </p>
           </div>
@@ -98,11 +98,11 @@ const isPrivacy = computed(() => props.documentType === 'privacy');
 
         <article v-else class="space-y-8">
           <div>
-            <p class="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#2678C5]">
+            <p class="font-sans text-xs font-medium uppercase tracking-[0.14em] text-[#2678C5]">
               Corporate Legal Notice
             </p>
             <h1 class="mt-2 text-3xl sm:text-4xl font-bold text-[#0F172A]">Terms of Use</h1>
-            <p class="mt-2 font-mono text-xs text-[#64748B]">
+            <p class="mt-2 font-sans text-xs font-normal text-[#64748B]">
               Effective Date: 2026 · {{ company.legalName }}
             </p>
           </div>

@@ -65,11 +65,11 @@ onUnmounted(() => {
     <div class="px-5 py-3.5 bg-[#0F172A] border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-2.5">
         <span class="w-2.5 h-2.5 rounded-full bg-[#38BDF8] shadow-[0_0_8px_#38BDF8]" aria-hidden="true" />
-        <span class="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-white">
+        <span class="font-sans text-xs font-medium uppercase tracking-[0.12em] text-white">
           i-TIPS · Industrial SCADA &amp; OEE
         </span>
       </div>
-      <span class="inline-flex items-center gap-1.5 rounded-full bg-[#2678C5]/20 border border-[#38BDF8]/30 px-3 py-1 font-mono text-[10.5px] font-semibold text-[#7DD3FC]">
+      <span class="inline-flex items-center gap-1.5 rounded-full bg-[#2678C5]/20 border border-[#38BDF8]/30 px-3 py-1 font-sans text-xs font-medium text-[#7DD3FC]">
         <span class="w-1.5 h-1.5 rounded-full bg-[#38BDF8] animate-pulse" aria-hidden="true" />
         OPC-UA · On-Premise
       </span>
@@ -95,7 +95,7 @@ onUnmounted(() => {
               class="transition-all duration-700 ease-out"
             />
           </svg>
-          <div class="absolute inset-0 flex flex-col items-center justify-center font-mono">
+          <div class="absolute inset-0 flex flex-col items-center justify-center font-sans">
             <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
               Line OEE
             </span>
@@ -105,7 +105,7 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <div class="mt-4 w-full grid grid-cols-3 gap-2 text-center border-t border-slate-800 pt-3 font-mono">
+        <div class="mt-4 w-full grid grid-cols-3 gap-2 text-center border-t border-slate-800 pt-3 font-sans">
           <div>
             <p class="text-[10px] uppercase text-slate-400">Avail</p>
             <p class="text-xs font-bold text-white tabular-nums">{{ availability }}%</p>
@@ -124,7 +124,7 @@ onUnmounted(() => {
       <!-- Light Throughput Curve + Live Station Health Cards -->
       <div class="relative z-10 md:col-span-7 flex flex-col justify-between gap-4">
         <div class="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
-          <div class="flex items-center justify-between text-[11px] mb-2 font-mono">
+          <div class="flex items-center justify-between text-xs mb-2 font-sans">
             <span class="font-semibold text-[#0F172A]">Shift Runtime &amp; Throughput</span>
             <span class="text-[#2678C5] font-semibold tabular-nums">+4.8% vs Target</span>
           </div>
@@ -169,12 +169,12 @@ onUnmounted(() => {
           >
             <div class="flex items-center justify-between gap-2">
               <span class="text-xs font-semibold text-[#0F172A] truncate">{{ st.name }}</span>
-              <span class="inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-[#2678C5] shrink-0">
+              <span class="inline-flex items-center gap-1 font-sans text-xs font-medium text-[#2678C5] shrink-0">
                 <span class="w-1.5 h-1.5 rounded-full bg-[#0EA5E9]" />
                 {{ st.status }}
               </span>
             </div>
-            <div class="mt-1 flex items-center justify-between font-mono text-[11px] text-[#64748B] tabular-nums">
+            <div class="mt-1 flex items-center justify-between font-sans text-xs text-[#64748B] tabular-nums">
               <span>{{ st.metric }}</span>
               <span>{{ st.temp }}</span>
             </div>

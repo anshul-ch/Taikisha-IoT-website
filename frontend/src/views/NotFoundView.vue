@@ -6,7 +6,7 @@ import { RouterLink } from 'vue-router';
   <section class="py-24 md:py-32">
     <div class="taikisha-container flex flex-col items-center text-center">
       <div class="max-w-lg corporate-card p-8 sm:p-10 border-t-4 border-t-[#2678C5] space-y-5">
-        <p class="font-mono text-xs font-bold uppercase tracking-[0.18em] text-[#2678C5] tabular-nums">
+        <p class="font-sans text-xs font-medium uppercase tracking-[0.18em] text-[#2678C5] tabular-nums">
           Error 404
         </p>
         <h1 class="text-3xl sm:text-4xl font-bold text-[#0F172A]">

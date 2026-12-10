@@ -89,20 +89,20 @@ onUnmounted(() => {
         <HeroNetwork3D />
       </div>
 
-      <!-- Live Top-Right Monospace HUD Telemetry (Updates Smoothly on Scroll, >= 13px-14px High Contrast) -->
+      <!-- Live Top-Right HUD Telemetry (Updates Smoothly on Scroll, >= 13px-14px High Contrast) -->
       <aside
         ref="hudRef"
         aria-label="System telemetry readout"
-        class="hidden md:flex flex-col items-end gap-2 absolute top-8 right-6 md:right-12 lg:right-16 z-20 pointer-events-none select-none font-mono text-[13px] sm:text-sm uppercase tracking-[0.12em]"
+        class="hidden md:flex flex-col items-end gap-2 absolute top-8 right-6 md:right-12 lg:right-16 z-20 pointer-events-none select-none font-sans font-medium text-[13px] sm:text-sm uppercase tracking-[0.12em]"
       >
         <div class="inline-flex items-center gap-2 rounded-lg bg-[#101827] border border-white/20 px-3.5 py-2 text-[#FFFFFF]">
           <span class="w-2 h-2 rounded-full bg-[#38BDF8]" aria-hidden="true" />
-          <span class="font-semibold">TAIKISHA INDIA · IOT DEPT</span>
+          <span class="font-medium">TAIKISHA INDIA · IOT DEPT</span>
         </div>
         <div class="flex items-center gap-3 text-[13px] text-[#E2E8F0] pr-1">
-          <span>SYSTEMS: <strong class="text-[#FFFFFF] font-bold">05</strong></span>
+          <span>SYSTEMS: <strong class="text-[#FFFFFF] font-semibold tabular-nums">05</strong></span>
           <span class="text-white/40" aria-hidden="true">/</span>
-          <span>MODE: <strong class="text-[#38BDF8] font-bold">ON-PREMISE</strong></span>
+          <span>MODE: <strong class="text-[#38BDF8] font-semibold">ON-PREMISE</strong></span>
         </div>
       </aside>
 
@@ -115,7 +115,7 @@ onUnmounted(() => {
               class="inline-flex items-center gap-2.5 rounded-full bg-[#101827] border border-white/20 px-4 py-2"
             >
               <span class="w-2 h-2 rounded-full bg-[#38BDF8]" aria-hidden="true" />
-              <span class="font-mono text-sm font-semibold uppercase tracking-[0.14em] text-[#F1F5F9]">
+              <span class="font-sans text-sm font-medium uppercase tracking-[0.14em] text-[#F1F5F9]">
                 {{ hero.eyebrow }}
               </span>
             </div>

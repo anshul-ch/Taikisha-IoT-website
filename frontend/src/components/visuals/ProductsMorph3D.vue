@@ -412,11 +412,11 @@ function createHexAirGapBadgeTexture(): THREE.CanvasTexture {
 
     // High-contrast On-Premise Badge Text
     ctx.fillStyle = '#F8FAFC';
-    ctx.font = '700 22px "JetBrains Mono", monospace';
+    ctx.font = '600 22px "Plus Jakarta Sans", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('100% LOCAL', cx, cy + 56);
     ctx.fillStyle = '#38BDF8';
-    ctx.font = '700 18px "JetBrains Mono", monospace';
+    ctx.font = '500 18px "Plus Jakarta Sans", system-ui, sans-serif';
     ctx.fillText('ZERO CLOUD', cx, cy + 84);
   }
   const tex = new THREE.CanvasTexture(canvas);
@@ -471,13 +471,13 @@ function createMultilingualChatCardTexture(
     ctx.fill();
 
     ctx.fillStyle = accentHex;
-    ctx.font = '700 32px "JetBrains Mono", monospace';
+    ctx.font = '600 32px "Plus Jakarta Sans", system-ui, sans-serif';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(langTag, 118, 88);
 
     ctx.fillStyle = '#475569';
-    ctx.font = '700 28px "JetBrains Mono", monospace';
+    ctx.font = '500 28px "Plus Jakarta Sans", system-ui, sans-serif';
     ctx.textAlign = 'right';
     ctx.fillText('ON-PREMISE', w - 56, 88);
 
@@ -489,7 +489,7 @@ function createMultilingualChatCardTexture(
 
     // AI response shimmer preview line
     ctx.fillStyle = '#0D9488';
-    ctx.font = '700 32px "JetBrains Mono", monospace';
+    ctx.font = '600 32px "Plus Jakarta Sans", system-ui, sans-serif';
     ctx.fillText(responsePreview, 56, 316);
   }
   const tex = new THREE.CanvasTexture(canvas);
@@ -1100,14 +1100,14 @@ onUnmounted(() => {
     />
 
     <!-- Precision Corner Engineering Crosshairs (+) -->
-    <span class="pointer-events-none absolute top-3.5 left-4 font-mono text-xs text-[#94A3B8]" aria-hidden="true">+</span>
-    <span class="pointer-events-none absolute top-3.5 right-4 font-mono text-xs text-[#94A3B8]" aria-hidden="true">+</span>
-    <span class="pointer-events-none absolute bottom-3.5 left-4 font-mono text-xs text-[#94A3B8]" aria-hidden="true">+</span>
-    <span class="pointer-events-none absolute bottom-3.5 right-4 font-mono text-xs text-[#94A3B8]" aria-hidden="true">+</span>
+    <span class="pointer-events-none absolute top-3.5 left-4 font-sans text-xs font-normal text-[#94A3B8]" aria-hidden="true">+</span>
+    <span class="pointer-events-none absolute top-3.5 right-4 font-sans text-xs font-normal text-[#94A3B8]" aria-hidden="true">+</span>
+    <span class="pointer-events-none absolute bottom-3.5 left-4 font-sans text-xs font-normal text-[#94A3B8]" aria-hidden="true">+</span>
+    <span class="pointer-events-none absolute bottom-3.5 right-4 font-sans text-xs font-normal text-[#94A3B8]" aria-hidden="true">+</span>
 
-    <!-- Top Live Monospace HUD Bar (>= 13px-14px Readable on Exhibition Displays) -->
+    <!-- Top Live HUD Bar (>= 13px-14px Readable on Exhibition Displays) -->
     <div class="absolute top-4 inset-x-7 z-10 flex items-center justify-between gap-3 pointer-events-none">
-      <div class="inline-flex items-center gap-2 rounded-full bg-white border border-slate-200 px-3.5 py-1.5 font-mono text-[13px] sm:text-sm font-semibold uppercase tracking-[0.1em] text-[#0F172A] shadow-xs">
+      <div class="inline-flex items-center gap-2 rounded-full bg-white border border-slate-200 px-3.5 py-1.5 font-sans text-[13px] sm:text-sm font-medium uppercase tracking-[0.08em] text-[#0F172A] shadow-xs">
         <span
           class="w-2 h-2 rounded-full transition-colors duration-300"
           :style="{ backgroundColor: activeHud.accentHex }"
@@ -1117,7 +1117,7 @@ onUnmounted(() => {
       </div>
 
       <span
-        class="hidden sm:inline-flex items-center rounded-full bg-[#F4F7FB] border border-slate-200 px-3 py-1.5 font-mono text-[13px] font-semibold uppercase tracking-[0.08em]"
+        class="hidden sm:inline-flex items-center rounded-full bg-[#F4F7FB] border border-slate-200 px-3 py-1.5 font-sans text-[13px] font-medium uppercase tracking-[0.06em]"
         :style="{ color: activeHud.accentHex }"
       >
         {{ activeHud.hudTag }}
@@ -1143,9 +1143,9 @@ onUnmounted(() => {
     </div>
 
     <!-- Bottom Technical HUD Footer Strip -->
-    <div class="absolute bottom-4 inset-x-7 z-10 flex items-center justify-between gap-3 pointer-events-none font-mono text-[13px] uppercase tracking-[0.08em] text-[#334155]">
+    <div class="absolute bottom-4 inset-x-7 z-10 flex items-center justify-between gap-3 pointer-events-none font-sans text-[13px] font-medium uppercase tracking-[0.06em] text-[#334155]">
       <span class="truncate font-medium">{{ activeHud.detailLine }}</span>
-      <span class="shrink-0 tabular-nums font-bold text-[#0F172A]">
+      <span class="shrink-0 tabular-nums font-semibold text-[#0F172A]">
         {{ activeHud.index }} / 03
       </span>
     </div>

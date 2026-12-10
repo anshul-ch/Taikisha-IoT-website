@@ -153,7 +153,7 @@ onUnmounted(() => {
 
           <!-- Right 4 Cols: Decluttered Eyebrow + Title + 1 Sentence + 3 Keyword Tags + Explore More CTA -->
           <div class="lg:col-span-4 order-1 lg:order-2 space-y-6">
-            <p class="font-mono text-sm font-semibold uppercase tracking-[0.14em] text-[#0284C7]">
+            <p class="font-sans text-sm font-medium uppercase tracking-[0.14em] text-[#0284C7]">
               02 · AUTONOMOUS MOTION &amp; ROBOTICS
             </p>
 
@@ -173,7 +173,7 @@ onUnmounted(() => {
               <span
                 v-for="chip in motionChips"
                 :key="chip"
-                class="inline-flex items-center rounded-full bg-[#F4F7FB] border border-slate-200 px-4 py-1.5 font-mono text-sm font-semibold text-[#0F172A]"
+                class="inline-flex items-center rounded-full bg-[#F4F7FB] border border-slate-200 px-4 py-1.5 font-sans text-sm font-medium text-[#0F172A]"
               >
                 <span class="w-2 h-2 rounded-full bg-[#0284C7] mr-2 shrink-0" aria-hidden="true" />
                 {{ chip }}

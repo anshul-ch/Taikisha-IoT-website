@@ -819,7 +819,7 @@ defineExpose({ setTab });
     <div class="px-5 py-3.5 bg-white border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-2.5">
         <span class="w-2.5 h-2.5 rounded-full bg-[#0284C7]" aria-hidden="true" />
-        <span class="font-mono text-[13px] font-semibold uppercase tracking-[0.12em] text-[#0F172A]">
+        <span class="font-sans text-[13px] font-medium uppercase tracking-[0.1em] text-[#0F172A]">
           i-Motion · 3D Robotics &amp; Control Studio
         </span>
       </div>
@@ -885,7 +885,7 @@ defineExpose({ setTab });
       </div>
 
       <!-- Crisp Studio Mode Badge (>= 13px-14px) -->
-      <div class="pointer-events-none absolute top-3.5 left-3.5 z-10 inline-flex items-center gap-2 rounded-xl bg-white border border-slate-200 px-3.5 py-2 font-mono text-[13px] font-semibold text-[#0F172A] shadow-xs">
+      <div class="pointer-events-none absolute top-3.5 left-3.5 z-10 inline-flex items-center gap-2 rounded-xl bg-white border border-slate-200 px-3.5 py-2 font-sans text-[13px] font-medium text-[#0F172A] shadow-xs">
         <span class="w-2 h-2 rounded-full bg-[#2678C5]" />
         <span>
           {{ activeTab === 'rig' ? 'Raspberry Pi · Python PID Loop' : 'i-Vision + 6-Axis Conveyor Sync' }}
@@ -896,9 +896,9 @@ defineExpose({ setTab });
     <!-- Bottom Interactive Telemetry & Control Strip -->
     <div v-if="activeTab === 'rig'" class="p-4 sm:p-5 bg-white space-y-4">
       <div class="rounded-2xl border border-[#E2E8F0] bg-[#F4F7FB] px-4 py-3">
-        <div class="flex items-center justify-between font-mono text-[13px] text-[#334155] mb-1.5">
-          <span class="uppercase tracking-wider font-semibold">Live Pendulum Tilt (deg)</span>
-          <span class="text-[#2678C5] font-bold">Setpoint 0.0°</span>
+        <div class="flex items-center justify-between font-sans text-[13px] text-[#334155] mb-1.5">
+          <span class="uppercase tracking-wider font-medium">Live Pendulum Tilt (deg)</span>
+          <span class="text-[#2678C5] font-semibold tabular-nums">Setpoint 0.0°</span>
         </div>
         <svg viewBox="0 0 508 48" class="w-full h-11 overflow-visible" fill="none" aria-hidden="true">
           <line x1="14" y1="24" x2="494" y2="24" stroke="#D4D4D8" stroke-dasharray="4 4" stroke-width="1" />
@@ -914,7 +914,7 @@ defineExpose({ setTab });
       </div>
 
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="grid grid-cols-3 gap-2.5 font-mono flex-1 min-w-[260px]">
+        <div class="grid grid-cols-3 gap-2.5 font-sans flex-1 min-w-[260px]">
           <div class="rounded-xl border border-[#E2E8F0] bg-[#F4F7FB] px-3.5 py-2.5">
             <p class="text-[13px] uppercase text-[#475569]">Tilt Angle</p>
             <p class="mt-0.5 text-base font-bold text-[#0F172A] tabular-nums">
@@ -956,7 +956,7 @@ defineExpose({ setTab });
     </div>
 
     <div v-else class="p-4 sm:p-5 bg-white">
-      <div class="grid grid-cols-3 gap-3 font-mono">
+      <div class="grid grid-cols-3 gap-3 font-sans">
         <div class="rounded-xl border border-[#E2E8F0] bg-[#F4F7FB] px-3.5 py-2.5">
           <p class="text-[13px] uppercase text-[#475569]">Active Phase</p>
           <p class="mt-0.5 text-sm font-bold text-[#2678C5] truncate">{{ activePhaseLabel }}</p>

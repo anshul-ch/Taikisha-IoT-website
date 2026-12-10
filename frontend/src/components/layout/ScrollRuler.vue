@@ -119,7 +119,7 @@ onUnmounted(() => {
         >
           <!-- Compact Floating Label Revealed Only on Hover (Never Collides With Section Cards/Buttons) -->
           <span
-            class="pointer-events-none absolute right-8 rounded-lg px-2.5 py-1 font-mono text-[13px] font-semibold uppercase tracking-[0.1em] whitespace-nowrap shadow-sm border opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-150"
+            class="pointer-events-none absolute right-8 rounded-lg px-2.5 py-1 font-sans text-[13px] font-medium uppercase tracking-[0.1em] whitespace-nowrap shadow-sm border opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-150"
             :class="
               isDarkSurface
                 ? 'bg-[#0F172A] border-white/20 text-white'

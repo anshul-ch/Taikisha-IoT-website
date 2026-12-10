@@ -80,7 +80,7 @@ onUnmounted(() => {
         class="max-w-3xl mx-auto text-center space-y-3"
         :class="{ 'is-visible': revealed }"
       >
-        <p class="font-mono text-xs font-medium uppercase tracking-[0.16em] text-[#38BDF8]">
+        <p class="font-sans text-xs font-medium uppercase tracking-[0.16em] text-[#38BDF8]">
           Delivery Lifecycle
         </p>
         <h2
@@ -117,8 +117,8 @@ onUnmounted(() => {
           @mousemove="handleStripPointer"
         >
           <div class="relative z-10">
-            <div class="flex items-center justify-between gap-3 font-mono">
-              <span class="w-9 h-9 rounded-full bg-[#38BDF8]/15 text-[#38BDF8] text-xs font-semibold flex items-center justify-center tabular-nums">
+            <div class="flex items-center justify-between gap-3 font-sans">
+              <span class="w-9 h-9 rounded-full bg-[#38BDF8]/15 text-[#38BDF8] text-xs font-medium flex items-center justify-center tabular-nums">
                 {{ item.step }}
               </span>
               <span class="text-[10.5px] uppercase tracking-[0.14em] text-[#94A3B8]">
@@ -135,7 +135,7 @@ onUnmounted(() => {
             </p>
           </div>
 
-          <div class="relative z-10 mt-6 pt-4 border-t border-slate-800 font-mono text-[11px] flex items-center justify-between gap-2">
+          <div class="relative z-10 mt-6 pt-4 border-t border-slate-800 font-sans text-[11px] flex items-center justify-between gap-2">
             <span class="uppercase tracking-wider text-slate-500">Output</span>
             <span class="font-medium text-[#38BDF8] text-right">{{ item.deliverable }}</span>
           </div>

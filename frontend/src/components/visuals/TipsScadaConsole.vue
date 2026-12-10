@@ -147,17 +147,17 @@ onUnmounted(() => {
       <div class="px-5 py-3.5 bg-[#162238] border-b border-slate-700/80 flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-2.5">
           <span class="w-2.5 h-2.5 rounded-full bg-[#38BDF8] shadow-[0_0_8px_#38BDF8]" aria-hidden="true" />
-          <span class="font-mono text-sm font-bold tracking-[0.1em] text-white">
+          <span class="font-sans text-sm font-medium tracking-[0.08em] text-white">
             i-TIPS · PLANT SCADA
           </span>
         </div>
 
         <div class="flex items-center gap-3">
-          <span class="inline-flex items-center gap-2 rounded-full bg-emerald-500/15 border border-emerald-400/40 px-3 py-1 font-mono text-[13px] font-semibold text-emerald-300">
+          <span class="inline-flex items-center gap-2 rounded-full bg-emerald-500/15 border border-emerald-400/40 px-3 py-1 font-sans text-[13px] font-medium text-emerald-300">
             <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
             <span>OPC-UA CONNECTED</span>
           </span>
-          <span class="hidden sm:inline font-mono text-[13px] font-medium text-[#E2E8F0] tabular-nums">
+          <span class="hidden sm:inline font-sans text-[13px] font-medium text-[#E2E8F0] tabular-nums">
             11 ms
           </span>
         </div>
@@ -168,10 +168,10 @@ onUnmounted(() => {
         <!-- Widget 1 (Left 5 Cols): Animated OEE Radial Ring (94.2%) + A/P/Q Bars -->
         <div class="md:col-span-5 rounded-xl bg-[#162238] border border-slate-700/75 p-5 flex flex-col justify-between gap-5">
           <div class="flex items-center justify-between">
-            <span class="font-mono text-[13px] font-semibold uppercase tracking-[0.12em] text-[#38BDF8]">
+            <span class="font-sans text-[13px] font-medium uppercase tracking-[0.1em] text-[#38BDF8]">
               Plant OEE
             </span>
-            <span class="font-mono text-[13px] font-semibold text-[#E2E8F0]">
+            <span class="font-sans text-[13px] font-medium text-[#E2E8F0]">
               Shift A
             </span>
           </div>
@@ -212,7 +212,7 @@ onUnmounted(() => {
               <span class="font-display text-3xl font-bold text-white tabular-nums tracking-tight">
                 {{ oeePercent.toFixed(1) }}%
               </span>
-              <span class="font-mono text-[13px] font-semibold text-[#E2E8F0]">
+              <span class="font-sans text-[13px] font-medium text-[#E2E8F0]">
                 Efficiency
               </span>
             </div>
@@ -221,9 +221,9 @@ onUnmounted(() => {
           <!-- Availability / Performance / Quality Progress Bars -->
           <div class="space-y-3">
             <div class="space-y-1">
-              <div class="flex items-center justify-between font-mono text-[13px]">
+              <div class="flex items-center justify-between font-sans text-[13px]">
                 <span class="text-[#E2E8F0]">Availability</span>
-                <span class="font-bold text-white tabular-nums">{{ availabilityPct }}%</span>
+                <span class="font-semibold text-white tabular-nums">{{ availabilityPct }}%</span>
               </div>
               <div class="h-2 rounded-full bg-slate-800 overflow-hidden">
                 <div
@@ -234,9 +234,9 @@ onUnmounted(() => {
             </div>
 
             <div class="space-y-1">
-              <div class="flex items-center justify-between font-mono text-[13px]">
+              <div class="flex items-center justify-between font-sans text-[13px]">
                 <span class="text-[#E2E8F0]">Performance</span>
-                <span class="font-bold text-white tabular-nums">{{ performancePct }}%</span>
+                <span class="font-semibold text-white tabular-nums">{{ performancePct }}%</span>
               </div>
               <div class="h-2 rounded-full bg-slate-800 overflow-hidden">
                 <div
@@ -247,9 +247,9 @@ onUnmounted(() => {
             </div>
 
             <div class="space-y-1">
-              <div class="flex items-center justify-between font-mono text-[13px]">
+              <div class="flex items-center justify-between font-sans text-[13px]">
                 <span class="text-[#E2E8F0]">Quality</span>
-                <span class="font-bold text-white tabular-nums">{{ qualityPct }}%</span>
+                <span class="font-semibold text-white tabular-nums">{{ qualityPct }}%</span>
               </div>
               <div class="h-2 rounded-full bg-slate-800 overflow-hidden">
                 <div
@@ -266,13 +266,13 @@ onUnmounted(() => {
           <!-- Widget 2: Live Animated SVG Production Telemetry Waveform -->
           <div class="rounded-xl bg-[#162238] border border-slate-700/75 p-4 sm:p-5 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <span class="font-mono text-[13px] font-semibold uppercase tracking-[0.12em] text-[#38BDF8]">
+              <span class="font-sans text-[13px] font-medium uppercase tracking-[0.1em] text-[#38BDF8]">
                 Production Telemetry
               </span>
-              <div class="flex items-center gap-3 font-mono text-[13px] text-[#E2E8F0] tabular-nums">
-                <span>Cycle <strong class="text-white">{{ cycleSec }}s</strong></span>
+              <div class="flex items-center gap-3 font-sans text-[13px] text-[#E2E8F0] tabular-nums">
+                <span>Cycle <strong class="text-white font-semibold">{{ cycleSec }}s</strong></span>
                 <span class="text-slate-500">·</span>
-                <span>Power <strong class="text-emerald-300">{{ powerKw }} kW</strong></span>
+                <span>Power <strong class="text-emerald-300 font-semibold">{{ powerKw }} kW</strong></span>
               </div>
             </div>
 
@@ -325,10 +325,10 @@ onUnmounted(() => {
           <!-- Widget 3: Plant Floor Zone Status List -->
           <div class="rounded-xl bg-[#162238] border border-slate-700/75 p-4 sm:p-5 space-y-3">
             <div class="flex items-center justify-between">
-              <span class="font-mono text-[13px] font-semibold uppercase tracking-[0.12em] text-[#38BDF8]">
+              <span class="font-sans text-[13px] font-medium uppercase tracking-[0.1em] text-[#38BDF8]">
                 Plant Floor Zones
               </span>
-              <span class="font-mono text-[13px] font-semibold text-emerald-300">
+              <span class="font-sans text-[13px] font-medium text-emerald-300">
                 4 / 4 Online
               </span>
             </div>
@@ -350,7 +350,7 @@ onUnmounted(() => {
                   </span>
                 </div>
                 <span
-                  class="font-mono text-[13px] font-semibold shrink-0"
+                  class="font-sans text-[13px] font-medium tabular-nums shrink-0"
                   :class="zone.tone === 'emerald' ? 'text-emerald-300' : 'text-[#38BDF8]'"
                 >
                   {{ zone.metric }}

@@ -158,7 +158,7 @@ onUnmounted(() => {
     <!-- Main Scroll-Illuminated Statement -->
     <div class="taikisha-container relative z-10">
       <div class="max-w-5xl mx-auto text-center space-y-8">
-        <p class="inline-flex items-center gap-2.5 font-mono text-sm font-semibold uppercase tracking-[0.16em] text-[#38BDF8]">
+        <p class="inline-flex items-center gap-2.5 font-sans text-sm font-medium uppercase tracking-[0.16em] text-[#38BDF8]">
           <span class="w-6 h-[2px] rounded-full bg-[#38BDF8]" aria-hidden="true" />
           <span>OUR APPROACH · IN-HOUSE ENGINEERING</span>
         </p>

@@ -53,7 +53,7 @@ async function jumpToHomeSection(sectionId: string): Promise<void> {
 
         <!-- Column 2: Products -->
         <div data-lower-reveal>
-          <h3 class="font-mono text-sm font-bold uppercase tracking-[0.14em] text-[#FFFFFF]">
+          <h3 class="font-sans text-sm font-medium uppercase tracking-[0.14em] text-[#FFFFFF]">
             Products
           </h3>
           <ul class="mt-4 space-y-3 text-base">
@@ -71,7 +71,7 @@ async function jumpToHomeSection(sectionId: string): Promise<void> {
 
         <!-- Column 3: Research & Platform -->
         <div data-lower-reveal>
-          <h3 class="font-mono text-sm font-bold uppercase tracking-[0.14em] text-[#FFFFFF]">
+          <h3 class="font-sans text-sm font-medium uppercase tracking-[0.14em] text-[#FFFFFF]">
             Research &amp; Platform
           </h3>
           <ul class="mt-4 space-y-3 text-base">
@@ -107,7 +107,7 @@ async function jumpToHomeSection(sectionId: string): Promise<void> {
 
         <!-- Column 4: Connect (Clean, Non-Wrapping Email, No Duplicate Legal Links) -->
         <div data-lower-reveal>
-          <h3 class="font-mono text-sm font-bold uppercase tracking-[0.14em] text-[#FFFFFF]">
+          <h3 class="font-sans text-sm font-medium uppercase tracking-[0.14em] text-[#FFFFFF]">
             Connect
           </h3>
           <ul class="mt-4 space-y-3 text-base">

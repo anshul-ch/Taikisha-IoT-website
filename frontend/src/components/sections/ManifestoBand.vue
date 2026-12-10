@@ -95,7 +95,7 @@ onUnmounted(() => {
   >
     <div class="taikisha-container relative z-10">
       <div class="max-w-5xl mx-auto text-center space-y-8">
-        <p class="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-[#2678C5]">
+        <p class="font-sans text-xs font-medium uppercase tracking-[0.18em] text-[#2678C5]">
           BUILT FOR THE FACTORY FLOOR
         </p>
 

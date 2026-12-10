@@ -115,14 +115,14 @@ onUnmounted(() => {
     <!-- Sleek Obsidian On-Premise AI Header -->
     <div class="px-5 py-3.5 bg-[#0F172A] border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-2.5">
-        <span class="inline-flex items-center gap-1.5 rounded-full bg-[#0D9488]/20 border border-[#2DD4BF]/35 px-3 py-1 font-mono text-[11px] font-semibold text-[#5EEAD4]">
+        <span class="inline-flex items-center gap-1.5 rounded-full bg-[#0D9488]/20 border border-[#2DD4BF]/35 px-3 py-1 font-sans text-xs font-medium text-[#5EEAD4]">
           <svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
             <rect x="3.5" y="7" width="9" height="6.5" rx="1.5" />
             <path d="M5.5 7V5a2.5 2.5 0 015 0v2" />
           </svg>
           100% On-Premise
         </span>
-        <span class="font-mono text-[11px] text-slate-400 font-medium hidden sm:inline">
+        <span class="font-sans text-xs text-slate-300 font-normal hidden sm:inline">
           Air-Gapped Plant LAN
         </span>
       </div>
@@ -153,9 +153,9 @@ onUnmounted(() => {
 
     <div class="relative p-5 sm:p-6 space-y-4 overflow-hidden bg-white">
       <!-- Native Context Integration Badges -->
-      <div class="relative z-10 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
+      <div class="relative z-10 flex flex-wrap items-center justify-between gap-2 font-sans text-xs">
         <div class="flex flex-wrap items-center gap-2">
-          <span class="font-semibold uppercase tracking-wider text-[#64748B]">Context:</span>
+          <span class="font-medium uppercase tracking-wider text-[#64748B]">Context:</span>
           <span class="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-0.5 font-medium text-[#0F172A]">
             <span class="w-1.5 h-1.5 rounded-full bg-[#2678C5]" />
             i-TIPS SCADA
@@ -178,7 +178,7 @@ onUnmounted(() => {
 
         <div class="flex items-start gap-3">
           <div
-            class="w-8 h-8 rounded-xl bg-[#0D9488] text-white flex items-center justify-center font-mono text-xs font-bold shrink-0 mt-0.5"
+            class="w-8 h-8 rounded-xl bg-[#0D9488] text-white flex items-center justify-center font-sans text-xs font-semibold shrink-0 mt-0.5"
             aria-hidden="true"
           >
             AI
@@ -192,7 +192,7 @@ onUnmounted(() => {
                 aria-hidden="true"
               />
             </p>
-            <p class="mt-2.5 pt-2 border-t border-[#F1F5F9] font-mono text-[10.5px] font-medium text-[#0F766E]">
+            <p class="mt-2.5 pt-2 border-t border-[#F1F5F9] font-sans text-xs font-medium text-[#0F766E]">
               Sources: {{ currentConvo.sourceRef }}
             </p>
           </div>
@@ -232,7 +232,7 @@ onUnmounted(() => {
 
         <button
           type="button"
-          class="font-mono text-xs font-semibold text-[#5EEAD4] hover:text-white transition-colors shrink-0"
+          class="font-sans text-xs font-medium text-[#5EEAD4] hover:text-white transition-colors shrink-0"
           @click="startTyping"
         >
           Replay

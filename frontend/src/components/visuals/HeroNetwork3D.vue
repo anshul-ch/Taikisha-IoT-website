@@ -1093,7 +1093,7 @@ onUnmounted(() => {
           borderColor: `${PILLARS[hoveredPillarIdx].colorHex}99`,
         }"
       >
-        <div class="flex items-center gap-2 font-mono text-sm font-bold uppercase tracking-[0.1em] text-[#FFFFFF] whitespace-nowrap">
+        <div class="flex items-center gap-2 font-sans text-sm font-medium uppercase tracking-[0.08em] text-[#FFFFFF] whitespace-nowrap">
           <span
             class="w-2.5 h-2.5 rounded-full shrink-0"
             :style="{
@@ -1104,7 +1104,7 @@ onUnmounted(() => {
           />
           <span>{{ PILLARS[hoveredPillarIdx].hudTag }}</span>
         </div>
-        <p class="mt-0.5 font-mono text-[13px] font-medium uppercase tracking-[0.08em] text-[#E2E8F0] pl-4 whitespace-nowrap">
+        <p class="mt-0.5 font-sans text-[13px] font-normal uppercase tracking-[0.06em] text-[#E2E8F0] pl-4 whitespace-nowrap">
           {{ PILLARS[hoveredPillarIdx].subtitle }}
         </p>
       </div>

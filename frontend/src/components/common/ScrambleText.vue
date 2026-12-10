@@ -91,7 +91,7 @@ defineExpose({ trigger });
     </span>
     <span
       class="col-start-1 row-start-1 whitespace-nowrap"
-      :class="isScrambling ? 'font-mono tracking-[0.02em]' : ''"
+      :class="isScrambling ? 'font-sans font-medium tracking-[0.02em] tabular-nums' : ''"
     >
       {{ displayText }}
     </span>

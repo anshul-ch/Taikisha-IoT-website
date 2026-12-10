@@ -88,7 +88,7 @@ async function requestBriefing(): Promise<void> {
   <div class="pt-28 pb-16 md:pt-32 md:pb-24 bg-white">
     <div v-if="mod" class="taikisha-container space-y-14">
       <div class="flex flex-wrap items-center justify-between gap-4 border-b border-[#E2E8F0] pb-5">
-        <nav aria-label="Breadcrumb" class="flex items-center gap-2 font-mono text-sm font-medium text-[#475569]">
+        <nav aria-label="Breadcrumb" class="flex items-center gap-2 font-sans text-sm font-medium text-[#475569]">
           <RouterLink to="/" class="hover:text-[#2678C5] transition-colors">Home</RouterLink>
           <span aria-hidden="true">/</span>
           <span>{{ mod.category }}</span>
@@ -98,7 +98,7 @@ async function requestBriefing(): Promise<void> {
 
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 font-mono text-sm font-semibold text-[#2678C5] hover:underline"
+          class="inline-flex items-center gap-1.5 font-sans text-sm font-medium text-[#2678C5] hover:underline"
           @click="backToSection"
         >
           <span aria-hidden="true">←</span>
@@ -174,7 +174,7 @@ async function requestBriefing(): Promise<void> {
             >
               <div class="space-y-1">
                 <p
-                  class="font-mono text-sm font-semibold uppercase tracking-[0.1em]"
+                  class="font-sans text-sm font-medium uppercase tracking-[0.1em]"
                   :class="expandedPlateId === plate.id ? 'text-[#0284C7]' : 'text-[#475569]'"
                 >
                   {{ plate.calloutLine }}
@@ -207,7 +207,7 @@ async function requestBriefing(): Promise<void> {
                   :key="spec.label"
                   class="py-3 flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 text-sm"
                 >
-                  <dt class="font-mono font-semibold uppercase tracking-[0.1em] text-[#475569]">
+                  <dt class="font-sans font-medium uppercase tracking-[0.08em] text-[#475569]">
                     {{ spec.label }}
                   </dt>
                   <dd class="font-semibold text-[#0F172A] sm:text-right">
@@ -232,7 +232,7 @@ async function requestBriefing(): Promise<void> {
 
       <div class="corporate-card overflow-hidden">
         <div class="px-6 py-4 border-b border-[#E2E8F0] bg-[#F8FAFC]">
-          <h2 class="font-mono text-sm font-bold uppercase tracking-[0.12em] text-[#0F172A]">
+          <h2 class="font-sans text-sm font-medium uppercase tracking-[0.12em] text-[#0F172A]">
             Industrial Deployment Profile
           </h2>
         </div>
@@ -242,7 +242,7 @@ async function requestBriefing(): Promise<void> {
             :key="row.label"
             class="px-6 py-4 grid grid-cols-1 sm:grid-cols-3 gap-2 text-base"
           >
-            <dt class="font-mono text-sm uppercase tracking-wider font-semibold text-[#475569]">
+            <dt class="font-sans text-sm uppercase tracking-wider font-medium text-[#475569]">
               {{ row.label }}
             </dt>
             <dd class="sm:col-span-2 font-medium text-[#0F172A]">{{ row.value }}</dd>
@@ -251,7 +251,7 @@ async function requestBriefing(): Promise<void> {
       </div>
 
       <div class="pt-4 border-t border-[#E2E8F0]">
-        <p class="font-mono text-sm font-semibold uppercase tracking-[0.12em] text-[#475569]">
+        <p class="font-sans text-sm font-medium uppercase tracking-[0.12em] text-[#475569]">
           Continue Exploring Taikisha India IoT
         </p>
         <div class="mt-4 flex flex-wrap gap-3">
@@ -269,7 +269,7 @@ async function requestBriefing(): Promise<void> {
     </div>
 
     <div v-else class="taikisha-container py-20 text-center space-y-4">
-      <p class="font-mono text-xs uppercase tracking-[0.14em] text-[#2678C5]">
+      <p class="font-sans text-xs font-medium uppercase tracking-[0.14em] text-[#2678C5]">
         {{ contentLoaded ? 'Module Unavailable' : 'Loading Technical Brief' }}
       </p>
       <p class="text-sm text-[#475569]">

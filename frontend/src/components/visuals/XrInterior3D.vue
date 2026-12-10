@@ -878,7 +878,7 @@ onUnmounted(() => {
       >
         <div class="flex items-center gap-2.5">
           <span class="w-2.5 h-2.5 rounded-full bg-[#38BDF8]" aria-hidden="true" />
-          <span class="font-mono text-sm font-semibold uppercase tracking-[0.12em] text-white">
+          <span class="font-sans text-sm font-medium uppercase tracking-[0.1em] text-white">
             XR · Spatial Factory Hall
           </span>
         </div>
@@ -887,14 +887,14 @@ onUnmounted(() => {
           <button
             v-if="activeHotspot"
             type="button"
-            class="min-h-[34px] px-3.5 rounded-xl bg-white/10 border border-white/20 text-[#E2E8F0] font-mono text-[13px] font-semibold hover:bg-white/20 transition-colors"
+            class="min-h-[34px] px-3.5 rounded-xl bg-white/10 border border-white/20 text-[#E2E8F0] font-sans text-[13px] font-medium hover:bg-white/20 transition-colors"
             @click="resetWalkthrough"
           >
             Reset View
           </button>
           <button
             type="button"
-            class="min-h-[34px] px-4 rounded-xl bg-[#2678C5] text-white font-mono text-[13px] font-semibold inline-flex items-center gap-1.5 hover:bg-[#38BDF8] hover:text-[#0A0F1C] transition-colors shadow-xs"
+            class="min-h-[34px] px-4 rounded-xl bg-[#2678C5] text-white font-sans text-[13px] font-medium inline-flex items-center gap-1.5 hover:bg-[#38BDF8] hover:text-[#0A0F1C] transition-colors shadow-xs"
             :aria-label="isFullscreen ? 'Exit Fullscreen' : 'Expand Fullscreen'"
             @click="toggleFullscreen"
           >
@@ -962,7 +962,7 @@ onUnmounted(() => {
           >
             <div class="inline-flex items-center gap-2.5 rounded-2xl bg-[#101827] border border-white/20 px-4 py-2 text-white shadow-lg pointer-events-auto">
               <span class="w-2.5 h-2.5 rounded-full bg-[#38BDF8]" aria-hidden="true" />
-              <span class="font-mono text-sm font-bold uppercase tracking-[0.12em]">
+              <span class="font-sans text-sm font-medium uppercase tracking-[0.1em]">
                 XR · Spatial Factory Hall
               </span>
             </div>
@@ -970,7 +970,7 @@ onUnmounted(() => {
             <div v-if="activeHotspot" class="flex items-center gap-2 pointer-events-auto">
               <button
                 type="button"
-                class="min-h-[38px] px-4 rounded-xl bg-[#101827] border border-white/20 font-mono text-sm font-semibold text-white hover:border-[#38BDF8] shadow-md transition-colors"
+                class="min-h-[38px] px-4 rounded-xl bg-[#101827] border border-white/20 font-sans text-sm font-medium text-white hover:border-[#38BDF8] shadow-md transition-colors"
                 @click="resetWalkthrough"
               >
                 Reset View
@@ -992,11 +992,11 @@ onUnmounted(() => {
               class="absolute max-w-md rounded-2xl bg-[#101827] border border-white/20 border-t-4 border-t-[#38BDF8] p-5 shadow-2xl z-20"
               :style="clipMode ? clipDetailCardStyle : { left: '20px', bottom: '80px' }"
             >
-              <div class="flex items-center justify-between gap-2 font-mono">
-                <span class="text-[13px] font-bold uppercase tracking-[0.1em] text-[#38BDF8]">
+              <div class="flex items-center justify-between gap-2 font-sans">
+                <span class="text-[13px] font-medium uppercase tracking-[0.1em] text-[#38BDF8]">
                   {{ activeHotspot.tag }}
                 </span>
-                <span class="text-[13px] font-semibold text-[#E2E8F0]">
+                <span class="text-[13px] font-medium text-[#E2E8F0]">
                   {{ activeHotspot.metric }}
                 </span>
               </div>
@@ -1029,7 +1029,7 @@ onUnmounted(() => {
                 "
                 @click="selectHotspot(spot)"
               >
-                <span class="font-mono text-[13px] opacity-90">0{{ sIdx + 1 }}</span>
+                <span class="font-sans text-[13px] font-medium tabular-nums opacity-90">0{{ sIdx + 1 }}</span>
                 <span>{{ spot.label }}</span>
               </button>
             </div>

@@ -224,7 +224,7 @@ onUnmounted(() => {
                   v-for="prod in stageProducts"
                   :key="`idx-${prod.id}`"
                   type="button"
-                  class="group inline-flex items-center gap-2 font-mono text-sm font-semibold tracking-[0.08em] transition-colors duration-200 pb-1.5 border-b-2"
+                  class="group inline-flex items-center gap-2 font-sans text-sm font-medium tracking-[0.04em] transition-colors duration-200 pb-1.5 border-b-2"
                   :style="{
                     color: activeProductId === prod.id ? prod.accent : '#475569',
                     borderBottomColor: activeProductId === prod.id ? prod.accent : 'transparent',
@@ -242,7 +242,7 @@ onUnmounted(() => {
                 <Transition name="product-morph" mode="out-in">
                   <div :key="activeSpec.id" class="space-y-6">
                     <p
-                      class="font-mono text-sm font-semibold uppercase tracking-[0.14em]"
+                      class="font-sans text-sm font-medium uppercase tracking-[0.14em]"
                       :style="{ color: activeSpec.accent }"
                     >
                       {{ activeSpec.eyebrow }}
@@ -264,7 +264,7 @@ onUnmounted(() => {
                       <span
                         v-for="chip in activeSpec.chips"
                         :key="chip"
-                        class="inline-flex items-center rounded-full bg-white border border-[#CBD5E1] px-4 py-1.5 font-mono text-sm font-semibold text-[#0F172A] shadow-xs"
+                        class="inline-flex items-center rounded-full bg-white border border-[#CBD5E1] px-4 py-1.5 font-sans text-sm font-medium text-[#0F172A] shadow-xs"
                       >
                         <span
                           class="w-2 h-2 rounded-full mr-2 shrink-0"
@@ -288,7 +288,7 @@ onUnmounted(() => {
 
                       <div
                         v-if="useStickyDesktop"
-                        class="hidden sm:flex items-center gap-2.5 font-mono text-sm font-semibold text-[#334155] tabular-nums"
+                        class="hidden sm:flex items-center gap-2.5 font-sans text-sm font-medium text-[#334155] tabular-nums"
                       >
                         <span class="w-14 h-[3px] rounded-full bg-[#CBD5E1] overflow-hidden inline-block" aria-hidden="true">
                           <span

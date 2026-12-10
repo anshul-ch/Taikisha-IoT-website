@@ -6,9 +6,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import RevealText, { type RevealLineSpec } from '@/components/RevealText.vue';
-import TechIcon, { type TechIconName } from '@/components/common/TechIcon.vue';
 import { useSiteContent } from '@/composables/useSiteContent';
-import { scrollToModule } from '@/composables/useLenisScroll';
 import {
   detectWebGLSupport,
   isDesktopViewportNow,
@@ -22,113 +20,72 @@ interface SculpturePlatformSpec {
   id: ModuleId;
   index: string;
   name: string;
-  subtitle: string;
-  icon: TechIconName;
   accent: string;
   accentHex: number;
   integratedPos: [number, number, number];
   standalonePos: [number, number, number];
   busPortX: number;
-  hardwareIds: Array<'plc' | 'camera' | 'robotics'>;
-  standaloneNote: string;
-  integratedNote: string;
 }
 
 interface HardwareRigSpec {
   id: 'plc' | 'camera' | 'robotics';
   index: string;
   label: string;
-  protocols: string;
   pos: [number, number, number];
   busPortX: number;
 }
 
-// Generous 3-Tier Vertical & Horizontal Separation: Top y = +2.4, Bus y = 0.0, Hardware y = -2.2
+// Generous 3-Tier Vertical & Horizontal Separation: Top y = +2.7, Bus y = 0.0, Hardware y = -2.7
 const DEFAULT_PLATFORMS: SculpturePlatformSpec[] = [
   {
     id: 'i-tips',
     index: '01',
     name: 'i-TIPS',
-    subtitle: 'Industrial SCADA',
-    icon: 'activity',
     accent: '#2678C5',
     accentHex: 0x2678c5,
-    integratedPos: [-5.4, 2.4, -0.3],
-    standalonePos: [-5.8, 2.55, 0.5],
+    integratedPos: [-5.4, 2.7, -0.3],
+    standalonePos: [-5.8, 2.85, 0.5],
     busPortX: -4.8,
-    hardwareIds: ['plc'],
-    standaloneNote:
-      'Operates independently as a dedicated plant SCADA platform for real-time OEE and PLC health.',
-    integratedNote:
-      'Streams live PLC telemetry and alarms across the On-Premise Integration Bus to i-Assist and XR.',
   },
   {
     id: 'i-vision',
     index: '02',
     name: 'i-Vision',
-    subtitle: 'Visual AI Studio',
-    icon: 'scan-eye',
     accent: '#4F46E5',
     accentHex: 0x4f46e5,
-    integratedPos: [-2.7, 2.4, -0.42],
-    standalonePos: [-2.9, 2.55, -0.58],
+    integratedPos: [-2.7, 2.7, -0.42],
+    standalonePos: [-2.9, 2.85, -0.58],
     busPortX: -2.4,
-    hardwareIds: ['camera'],
-    standaloneNote:
-      'Runs local multi-camera inspection, no-code workflows, and AI Studio training on its own GPU node.',
-    integratedNote:
-      'Publishes real-time defect events to i-Assist and streams camera pose guidance to i-Motion over the bus.',
   },
   {
     id: 'i-assist',
     index: '03',
     name: 'i-Assist',
-    subtitle: 'On-Premise AI',
-    icon: 'mic',
     accent: '#0D9488',
     accentHex: 0x0d9488,
-    integratedPos: [0, 2.4, -0.48],
-    standalonePos: [0, 2.58, 0.56],
+    integratedPos: [0, 2.7, -0.48],
+    standalonePos: [0, 2.88, 0.56],
     busPortX: 0,
-    hardwareIds: ['plc', 'camera'],
-    standaloneNote:
-      'Runs air-gapped on plant SOPs and manuals via voice and chat in English, Hindi, and Japanese.',
-    integratedNote:
-      'Correlates live i-TIPS SCADA telemetry and i-Vision QA alerts over the bus for root-cause guidance.',
   },
   {
     id: 'xr',
     index: '04',
     name: 'XR',
-    subtitle: 'Spatial Twin',
-    icon: 'box-3d',
     accent: '#0284C7',
     accentHex: 0x0284c7,
-    integratedPos: [2.7, 2.4, -0.42],
-    standalonePos: [2.9, 2.55, -0.58],
+    integratedPos: [2.7, 2.7, -0.42],
+    standalonePos: [2.9, 2.85, -0.58],
     busPortX: 2.4,
-    hardwareIds: ['robotics', 'plc'],
-    standaloneNote:
-      'Delivers standalone 1:1 CAD plant walkthroughs, LOTO safety training, and commissioning reviews locally.',
-    integratedNote:
-      'Overlays live i-TIPS station states and active fault telemetry onto 3D plant twins over the bus.',
   },
   {
     id: 'i-motion',
     index: '05',
     name: 'i-Motion',
-    subtitle: 'Applied Robotics',
-    icon: 'bot',
     accent: '#38BDF8',
     accentHex: 0x38bdf8,
-    integratedPos: [5.4, 2.4, -0.3],
-    standalonePos: [5.8, 2.55, 0.5],
+    integratedPos: [5.4, 2.7, -0.3],
+    standalonePos: [5.8, 2.85, 0.5],
     busPortX: 4.8,
-    hardwareIds: ['robotics', 'camera'],
-    standaloneNote:
-      'Runs closed-loop conveyor robotics and Raspberry Pi motion control directly on edge hardware.',
-    integratedNote:
-      'Fuses i-Vision pose streams and conveyor encoders across the bus for synchronized robotic pick-and-place.',
   },
 ];
 
@@ -137,24 +94,21 @@ const DEFAULT_HARDWARE: HardwareRigSpec[] = [
     id: 'plc',
     index: 'HW 01',
     label: 'PLCs & Paint Shops',
-    protocols: 'OPC-UA · Modbus TCP',
-    pos: [-4.2, -2.2, 0.55],
+    pos: [-4.4, -2.7, 0.55],
     busPortX: -3.8,
   },
   {
     id: 'camera',
     index: 'HW 02',
     label: 'Cameras & Edge GPUs',
-    protocols: 'RTSP / GigE · Inference',
-    pos: [0, -2.2, 0.65],
+    pos: [0, -2.7, 0.65],
     busPortX: 0,
   },
   {
     id: 'robotics',
     index: 'HW 03',
     label: 'Robotics & CAD Twins',
-    protocols: 'Local REST / gRPC · glTF',
-    pos: [4.2, -2.2, 0.55],
+    pos: [4.4, -2.7, 0.55],
     busPortX: 3.8,
   },
 ];
@@ -169,8 +123,6 @@ const platforms = computed<SculpturePlatformSpec[]>(() =>
       ...base,
       index: apiItem.index || base.index,
       name: apiItem.name || base.name,
-      standaloneNote: apiItem.standaloneNote || base.standaloneNote,
-      integratedNote: apiItem.integratedNote || base.integratedNote,
     };
   }),
 );
@@ -183,15 +135,8 @@ const hardwareRigsList = computed<HardwareRigSpec[]>(() =>
       ...base,
       index: apiItem.index || base.index,
       label: apiItem.label || base.label,
-      protocols: apiItem.protocols || base.protocols,
     };
   }),
-);
-
-const busProtocols = computed<string[]>(() =>
-  architecture.value.protocols.length
-    ? architecture.value.protocols
-    : ['OPC-UA', 'Modbus TCP', 'RTSP / GigE', 'Local REST / gRPC'],
 );
 
 const archHeadlineLines: RevealLineSpec[] = [
@@ -200,19 +145,10 @@ const archHeadlineLines: RevealLineSpec[] = [
 ];
 
 const mode = ref<'standalone' | 'integrated'>('integrated');
-const hoveredId = ref<ModuleId | null>(null);
-const selectedId = ref<ModuleId>('i-tips');
-const isCameraFocused = ref(false);
 const webglSupported = ref(true);
 
-const activePlatform = computed<SculpturePlatformSpec>(() => {
-  const id = hoveredId.value ?? selectedId.value;
-  return platforms.value.find((p) => p.id === id) ?? platforms.value[0];
-});
-
-// ─── Sticky Scrubbed Expansion ONLY on the Canvas Area (Caption Bar NEVER Clipped!) ───
+// ─── Sticky Scrubbed Expansion ONLY on the 3D Viewport ───
 const trackRef = ref<HTMLElement | null>(null);
-const viewportRef = ref<HTMLDivElement | null>(null);
 const canvasMountRef = ref<HTMLDivElement | null>(null);
 
 const useStickyDesktop = ref(
@@ -231,7 +167,7 @@ const canvasFrameClipStyle = computed<CSSProperties>(() => {
   };
 });
 
-// ─── Real-Time Projected HTML Labels Clamped Strictly Within [8%, 92%] ───────
+// ─── Real-Time Projected HTML Labels (Hidden Behind Camera or Outside [6%, 94%]) ───
 interface ProjectedPoint {
   x: number;
   y: number;
@@ -252,11 +188,13 @@ const hardwareLabels = reactive<Record<'plc' | 'camera' | 'robotics', ProjectedP
   robotics: { x: 78, y: 86, visible: true },
 });
 
-const busLabel = reactive<ProjectedPoint>({ x: 50, y: 54, visible: true });
+const busLabel = reactive<ProjectedPoint>({ x: 24, y: 50, visible: true });
 
 // ─── Three.js Studio Scene State ─────────────────────────────────────────────
-const DEFAULT_CAM_POS = new THREE.Vector3(0, 4.4, 14.4);
-const DEFAULT_CAM_TARGET = new THREE.Vector3(0, 0.1, 0.15);
+const MIN_ZOOM_DIST = 5.5;
+const MAX_ZOOM_DIST = 24;
+const DEFAULT_CAM_POS = new THREE.Vector3(0, 4.4, 16.4);
+const DEFAULT_CAM_TARGET = new THREE.Vector3(0, 0.05, 0.1);
 
 let scene: THREE.Scene | null = null;
 let camera: THREE.PerspectiveCamera | null = null;
@@ -278,7 +216,6 @@ interface SculptureRig {
   spec: SculpturePlatformSpec;
   group: THREE.Group;
   sculptureGroup: THREE.Group;
-  hitMesh: THREE.Mesh;
   accentMats: THREE.MeshStandardMaterial[];
   localBaseMesh: THREE.Mesh;
   localBaseMat: THREE.MeshBasicMaterial;
@@ -327,16 +264,14 @@ const sculptureRigs: SculptureRig[] = [];
 const conduits: OpticalConduit[] = [];
 const busPackets: BusPacket[] = [];
 const hardwareMeshRigs: HardwareMeshRig[] = [];
-const pickableMeshes: THREE.Mesh[] = [];
 
 const modeBlend = { value: 1 };
 let modeTween: gsap.core.Tween | null = null;
 let camTweenPos: gsap.core.Tween | null = null;
 let camTweenTarget: gsap.core.Tween | null = null;
-
-const raycaster = new THREE.Raycaster();
-const pointerNdc = new THREE.Vector2(-99, -99);
-let pointerDownPos = { x: 0, y: 0 };
+let activeWheelZoom = false;
+let wheelCaptureHandler: ((e: WheelEvent) => void) | null = null;
+let wheelBubbleHandler: ((e: WheelEvent) => void) | null = null;
 
 /**
  * Build 5 Distinct, Recognizable 3D Miniature Platform Sculptures on Clean #FFFFFF / Matte-Slate Pedestals
@@ -401,7 +336,6 @@ function buildPlatformSculptureRig(spec: SculpturePlatformSpec): SculptureRig {
     spec,
     group,
     sculptureGroup,
-    hitMesh: new THREE.Mesh(),
     accentMats,
     localBaseMesh: new THREE.Mesh(),
     localBaseMat: new THREE.MeshBasicMaterial(),
@@ -668,21 +602,10 @@ function buildPlatformSculptureRig(spec: SculpturePlatformSpec): SculptureRig {
   });
   const localBaseMesh = new THREE.Mesh(new THREE.RingGeometry(0.52, 0.62, 36), localBaseMat);
   localBaseMesh.rotation.x = -Math.PI / 2;
-  localBaseMesh.position.set(spec.standalonePos[0], -2.56, spec.standalonePos[2]);
+  localBaseMesh.position.set(spec.standalonePos[0], -3.08, spec.standalonePos[2]);
   worldRoot!.add(localBaseMesh);
   rig.localBaseMesh = localBaseMesh;
   rig.localBaseMat = localBaseMat;
-
-  // Raycast hit sphere for clean click/hover picking
-  const hitMesh = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.92, 0.92, 1.35, 16),
-    new THREE.MeshBasicMaterial({ visible: false }),
-  );
-  hitMesh.position.y = 0.22;
-  hitMesh.userData.moduleId = spec.id;
-  group.add(hitMesh);
-  pickableMeshes.push(hitMesh);
-  rig.hitMesh = hitMesh;
 
   return rig;
 }
@@ -771,7 +694,7 @@ function buildIntegrationBusManifold(): THREE.Group {
 }
 
 /**
- * Bottom Tier (y = -2.2): 3 Recognizable Plant Hardware Terminal Rigs
+ * Bottom Tier (y = -2.7): 3 Recognizable Plant Hardware Terminal Rigs
  */
 function buildHardwareTerminalRig(spec: HardwareRigSpec): HardwareMeshRig {
   const group = new THREE.Group();
@@ -971,34 +894,33 @@ function buildSceneContent(): void {
   sculptureRigs.length = 0;
   conduits.length = 0;
   hardwareMeshRigs.length = 0;
-  pickableMeshes.length = 0;
 
   // Clean Light Architectural Studio Floor Plane & Fine #E2E8F0 Grid
   const floorPlane = new THREE.Mesh(
-    new THREE.PlaneGeometry(42, 42),
+    new THREE.PlaneGeometry(46, 46),
     new THREE.MeshStandardMaterial({ color: 0xf4f7fb, roughness: 0.92, metalness: 0.02 }),
   );
   floorPlane.rotation.x = -Math.PI / 2;
-  floorPlane.position.y = -2.6;
+  floorPlane.position.y = -3.12;
   floorPlane.receiveShadow = true;
   worldRoot.add(floorPlane);
 
-  const floorGrid = new THREE.GridHelper(28, 56, 0xcbd5e1, 0xe2e8f0);
-  floorGrid.position.y = -2.59;
+  const floorGrid = new THREE.GridHelper(32, 64, 0xcbd5e1, 0xe2e8f0);
+  floorGrid.position.y = -3.11;
   worldRoot.add(floorGrid);
 
   // Middle Tier (y = 0): Optical Integration Bus Manifold
   busGroup = buildIntegrationBusManifold();
   worldRoot.add(busGroup);
 
-  // Top Tier (y = +2.4): 5 Distinct Recognizable 3D Platform Sculptures
+  // Top Tier (y = +2.7): 5 Distinct Recognizable 3D Platform Sculptures
   DEFAULT_PLATFORMS.forEach((spec) => {
     const rig = buildPlatformSculptureRig(spec);
     worldRoot!.add(rig.group);
     sculptureRigs.push(rig);
   });
 
-  // Bottom Tier (y = -2.2): 3 Plant Hardware Rigs
+  // Bottom Tier (y = -2.7): 3 Plant Hardware Rigs
   DEFAULT_HARDWARE.forEach((hw) => {
     const rig = buildHardwareTerminalRig(hw);
     worldRoot!.add(rig.group);
@@ -1032,7 +954,7 @@ function buildSceneContent(): void {
       rig.spec.standalonePos[2],
     );
     const sMid = new THREE.Vector3(rig.spec.standalonePos[0], 0.0, rig.spec.standalonePos[2]);
-    const sBot = new THREE.Vector3(rig.spec.standalonePos[0], -2.54, rig.spec.standalonePos[2]);
+    const sBot = new THREE.Vector3(rig.spec.standalonePos[0], -3.06, rig.spec.standalonePos[2]);
     addOpticalConduit(worldRoot!, [sTop, sMid, sBot], rig.spec.accentHex, {
       speed: 0.42 + (idx % 2) * 0.08,
       phase: idx * 0.19,
@@ -1099,41 +1021,35 @@ function animateModeTransition(targetMode: 'standalone' | 'integrated'): void {
   }
 }
 
-function focusSubsystem(id: ModuleId): void {
-  selectedId.value = id;
-  const rig = sculptureRigs.find((r) => r.spec.id === id);
-  if (!rig || !camera || !controls) return;
-
-  isCameraFocused.value = true;
-  const pos = rig.group.position.clone();
-  const focusCam = new THREE.Vector3(pos.x * 0.7, Math.max(3.1, pos.y + 1.5), pos.z + 7.2);
-  const focusTarget = new THREE.Vector3(pos.x * 0.78, pos.y - 0.55, pos.z);
-
-  const dur = prefersReducedMotionNow() ? 0 : 0.85;
+function cancelCameraTweens(): void {
   camTweenPos?.kill();
   camTweenTarget?.kill();
+}
+
+function zoomCamera(factor: number): void {
+  if (!camera || !controls) return;
+  const offset = camera.position.clone().sub(controls.target);
+  const currentDist = offset.length();
+  const targetDist = Math.max(MIN_ZOOM_DIST, Math.min(MAX_ZOOM_DIST, currentDist * factor));
+  if (Math.abs(targetDist - currentDist) < 0.02) return;
+
+  offset.setLength(targetDist);
+  const nextPos = controls.target.clone().add(offset);
+  const dur = prefersReducedMotionNow() ? 0 : 0.4;
+  camTweenPos?.kill();
   camTweenPos = gsap.to(camera.position, {
-    x: focusCam.x,
-    y: focusCam.y,
-    z: focusCam.z,
+    x: nextPos.x,
+    y: nextPos.y,
+    z: nextPos.z,
     duration: dur,
-    ease: 'power3.out',
-  });
-  camTweenTarget = gsap.to(controls.target, {
-    x: focusTarget.x,
-    y: focusTarget.y,
-    z: focusTarget.z,
-    duration: dur,
-    ease: 'power3.out',
+    ease: 'power2.out',
   });
 }
 
-function resetCameraFocus(): void {
-  isCameraFocused.value = false;
+function resetCameraView(): void {
   if (!camera || !controls) return;
-  const dur = prefersReducedMotionNow() ? 0 : 0.8;
-  camTweenPos?.kill();
-  camTweenTarget?.kill();
+  const dur = prefersReducedMotionNow() ? 0 : 0.75;
+  cancelCameraTweens();
   camTweenPos = gsap.to(camera.position, {
     x: DEFAULT_CAM_POS.x,
     y: DEFAULT_CAM_POS.y,
@@ -1157,45 +1073,20 @@ watch(mode, (next) => {
 const tmpProj = new THREE.Vector3();
 
 /**
- * Project 3D world point to container percentage, clamped strictly within [8%, 92%] horizontally
- * so labels never clip off left/right viewport edges while rotating.
+ * Project 3D world point to viewport percentages.
+ * Hides cleanly whenever behind the camera (z > 1) or outside [6%, 94%] bounds
+ * so labels never bunch on viewport edges while zooming or panning.
  */
 function projectWorld(worldPos: THREE.Vector3, target: ProjectedPoint): void {
   if (!camera) return;
   tmpProj.copy(worldPos).project(camera);
-  target.visible = tmpProj.z >= -1 && tmpProj.z <= 1;
-  target.x = Math.max(8, Math.min(92, (tmpProj.x * 0.5 + 0.5) * 100));
-  target.y = Math.max(8, Math.min(90, (-tmpProj.y * 0.5 + 0.5) * 100));
-}
-
-function onPointerDown(e: PointerEvent): void {
-  pointerDownPos = { x: e.clientX, y: e.clientY };
-}
-
-function onPointerMove(e: PointerEvent): void {
-  const host = viewportRef.value;
-  if (!host || !camera || !pickableMeshes.length) return;
-  const rect = host.getBoundingClientRect();
-  if (rect.width <= 0 || rect.height <= 0) return;
-
-  pointerNdc.set(
-    ((e.clientX - rect.left) / rect.width) * 2 - 1,
-    -((e.clientY - rect.top) / rect.height) * 2 + 1,
-  );
-  raycaster.setFromCamera(pointerNdc, camera);
-  const hits = raycaster.intersectObjects(pickableMeshes, false);
-  hoveredId.value = hits.length > 0 ? ((hits[0].object.userData.moduleId as ModuleId) ?? null) : null;
-}
-
-function onPointerUp(e: PointerEvent): void {
-  const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
-  if (dist < 6 && hoveredId.value) {
-    focusSubsystem(hoveredId.value);
-  }
-}
-
-function onPointerLeave(): void {
-  hoveredId.value = null;
+  const px = (tmpProj.x * 0.5 + 0.5) * 100;
+  const py = (-tmpProj.y * 0.5 + 0.5) * 100;
+  const inFront = tmpProj.z >= -1 && tmpProj.z <= 1;
+  const inBounds = px >= 6 && px <= 94 && py >= 6 && py <= 94;
+  target.visible = inFront && inBounds;
+  target.x = px;
+  target.y = py;
 }
 
 function initThree(): void {
@@ -1214,7 +1105,7 @@ function initThree(): void {
     scene.background = new THREE.Color(0xf4f7fb);
     scene.fog = null;
 
-    camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 80);
+    camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 100);
     camera.position.copy(DEFAULT_CAM_POS);
 
     renderer = new THREE.WebGLRenderer({
@@ -1256,18 +1147,43 @@ function initThree(): void {
     fillLight.position.set(-7, 5, -6);
     scene.add(fillLight);
 
-    // Disciplined Orbit Bounds Preventing Layer Overlap or Flipping While Preserving Smooth 3D Inspection
+    // Full Free Exploration Controls (Rotate, Zoom, Pan with Smooth Damping)
     controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableRotate = true;
+    controls.enableZoom = true;
+    controls.enablePan = true;
     controls.enableDamping = true;
     controls.dampingFactor = 0.06;
-    controls.enableZoom = false;
-    controls.enablePan = false;
-    controls.minPolarAngle = Math.PI * 0.22;
-    controls.maxPolarAngle = Math.PI * 0.44;
-    controls.minAzimuthAngle = -Math.PI * 0.28;
-    controls.maxAzimuthAngle = Math.PI * 0.28;
+    controls.minDistance = MIN_ZOOM_DIST;
+    controls.maxDistance = MAX_ZOOM_DIST;
+    controls.minPolarAngle = Math.PI * 0.12;
+    controls.maxPolarAngle = Math.PI * 0.48;
+    controls.screenSpacePanning = true;
     controls.target.copy(DEFAULT_CAM_TARGET);
+    controls.addEventListener('start', cancelCameraTweens);
     controls.update();
+
+    // Smooth Wheel Zoom Over Canvas (Stop Propagation to Lenis Only While Actively Zooming Within Bounds)
+    wheelCaptureHandler = (e: WheelEvent) => {
+      if (!camera || !controls) return;
+      const dist = camera.position.distanceTo(controls.target);
+      const canZoom =
+        e.ctrlKey ||
+        e.metaKey ||
+        (e.deltaY < 0 && dist > MIN_ZOOM_DIST + 0.12) ||
+        (e.deltaY > 0 && dist < MAX_ZOOM_DIST - 0.12);
+      activeWheelZoom = canZoom;
+      controls.enableZoom = canZoom;
+    };
+    wheelBubbleHandler = (e: WheelEvent) => {
+      if (controls) controls.enableZoom = true;
+      if (activeWheelZoom) {
+        e.stopPropagation();
+      }
+      activeWheelZoom = false;
+    };
+    mount.addEventListener('wheel', wheelCaptureHandler, { capture: true, passive: true });
+    mount.addEventListener('wheel', wheelBubbleHandler, { passive: true });
 
     worldRoot = new THREE.Group();
     scene.add(worldRoot);
@@ -1286,13 +1202,11 @@ function initThree(): void {
       const t = clock.elapsedTime;
       const b = modeBlend.value;
       const sFactor = 1 - b;
-      const activeId = hoveredId.value ?? selectedId.value;
-      const activeSpec = platforms.value.find((p) => p.id === activeId);
 
       controls.update();
       worldRoot.updateMatrixWorld(true);
 
-      // 1. Update Integration Bus Manifold & Front-Edge Label Anchor (z = +1.1 — Zero Collision With Hardware Below!)
+      // 1. Update Integration Bus Manifold & Left/Front-Edge Label Anchor (-4.2, +0.25, +1.35)
       if (busBodyMat) busBodyMat.opacity = 0.2 + b * 0.76;
       if (busFiberCoreMat) busFiberCoreMat.opacity = 0.12 + b * 0.84;
 
@@ -1306,17 +1220,16 @@ function initThree(): void {
       });
 
       if (busGroup) {
-        worldTmp.set(0, 0.2, 1.1).applyMatrix4(busGroup.matrixWorld);
+        worldTmp.set(-4.2, 0.25, 1.35).applyMatrix4(busGroup.matrixWorld);
         projectWorld(worldTmp, busLabel);
       }
 
-      // 2. Animate Each of the 5 Distinct Platform Sculptures & Project Clamped HTML Pills
+      // 2. Animate Each of the 5 Distinct Platform Sculptures & Project Compact Labels
       sculptureRigs.forEach((rig, idx) => {
-        const isActive = rig.spec.id === activeId;
         rig.sculptureGroup.position.y = 0.04 + Math.sin(t * 1.6 + idx * 1.1) * 0.045;
 
         rig.accentMats.forEach((m) => {
-          m.emissiveIntensity = isActive ? 1.25 : 0.62;
+          m.emissiveIntensity = 0.72;
         });
 
         // Distinct per-sculpture idle motion
@@ -1331,7 +1244,7 @@ function initThree(): void {
           });
         }
         if (rig.visionConeMat) {
-          rig.visionConeMat.opacity = (isActive ? 0.36 : 0.22) + Math.sin(t * 3.1) * 0.06;
+          rig.visionConeMat.opacity = 0.24 + Math.sin(t * 3.1) * 0.06;
         }
         if (rig.assistCore) {
           const pulse = 1 + Math.sin(t * 3.2) * 0.065;
@@ -1352,43 +1265,35 @@ function initThree(): void {
           rig.motionForePivot.rotation.x = Math.sin(t * 1.8) * 0.24;
         }
 
-        rig.localBaseMat.opacity = sFactor * (isActive ? 0.88 : 0.45);
+        rig.localBaseMat.opacity = sFactor * 0.62;
         rig.localBaseMesh.visible = sFactor > 0.03;
 
-        const targetScale = isActive ? 1.09 : 1.0;
-        rig.group.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), 0.12);
-
-        worldTmp.set(0, 1.12, 0).applyMatrix4(rig.group.matrixWorld);
+        worldTmp.set(0, 1.15, 0).applyMatrix4(rig.group.matrixWorld);
         projectWorld(worldTmp, platformLabels[rig.spec.id]);
       });
 
       // 3. Update 3D Optical Fiber Conduits & Glowing Data Packets
       conduits.forEach((c) => {
         if (c.kind === 'standalone-direct') {
-          const isActive = c.moduleId === activeId;
-          c.tubeMat.opacity = sFactor * (isActive ? 0.92 : 0.42);
-          const u = (t * c.speed * (isActive ? 1.3 : 1) + c.phase) % 1;
+          c.tubeMat.opacity = sFactor * 0.65;
+          const u = (t * c.speed + c.phase) % 1;
           c.curve.getPointAt(u, c.pulseMesh.position);
           c.pulseMesh.visible = sFactor > 0.08;
-          c.pulseMat.opacity = sFactor * (isActive ? 1.0 : 0.72);
+          c.pulseMat.opacity = sFactor * 0.88;
         } else {
-          const highlighted =
-            (c.moduleId && c.moduleId === activeId) ||
-            (c.hardwareId && activeSpec?.hardwareIds.includes(c.hardwareId));
-          c.tubeMat.opacity = b * (highlighted ? 0.95 : 0.42);
-          const rawU = (t * c.speed * (highlighted ? 1.35 : 1) + c.phase) % 1;
+          c.tubeMat.opacity = b * 0.68;
+          const rawU = (t * c.speed + c.phase) % 1;
           const u = c.reverse ? 1 - rawU : rawU;
           c.curve.getPointAt(u, c.pulseMesh.position);
           c.pulseMesh.visible = b > 0.08;
-          c.pulseMat.opacity = b * (highlighted ? 1.0 : 0.78);
+          c.pulseMat.opacity = b * 0.92;
         }
       });
 
-      // 4. Update 3 Plant Hardware Rigs & Project Clamped Labels Cleanly Below
+      // 4. Update 3 Plant Hardware Rigs & Project Compact Labels Cleanly Below
       hardwareMeshRigs.forEach((hw) => {
-        const linked = b > 0.3 && Boolean(activeSpec?.hardwareIds.includes(hw.spec.id));
         hw.accentMats.forEach((m) => {
-          m.emissiveIntensity = linked ? 1.0 : 0.35;
+          m.emissiveIntensity = b > 0.3 ? 0.7 : 0.32;
         });
         if (hw.robotArmPivot) {
           hw.robotArmPivot.rotation.y = Math.sin(t * 0.9) * 0.55;
@@ -1397,7 +1302,7 @@ function initThree(): void {
           hw.cameraLensRing.scale.setScalar(0.95 + Math.sin(t * 3.5) * 0.06);
         }
 
-        worldTmp.set(0, -0.52, 0.55).applyMatrix4(hw.group.matrixWorld);
+        worldTmp.set(0, -0.5, 0.55).applyMatrix4(hw.group.matrixWorld);
         projectWorld(worldTmp, hardwareLabels[hw.spec.id]);
       });
 
@@ -1481,11 +1386,19 @@ onMounted(() => {
 onUnmounted(() => {
   mm?.revert();
   modeTween?.kill();
-  camTweenPos?.kill();
-  camTweenTarget?.kill();
+  cancelCameraTweens();
   if (rafId !== null) window.cancelAnimationFrame(rafId);
+  if (canvasMountRef.value) {
+    if (wheelCaptureHandler) {
+      canvasMountRef.value.removeEventListener('wheel', wheelCaptureHandler, { capture: true });
+    }
+    if (wheelBubbleHandler) {
+      canvasMountRef.value.removeEventListener('wheel', wheelBubbleHandler);
+    }
+  }
   resizeObserver?.disconnect();
   intersectionObserver?.disconnect();
+  controls?.removeEventListener('start', cancelCameraTweens);
   controls?.dispose();
   envRT?.dispose();
   pmremGen?.dispose();
@@ -1543,7 +1456,7 @@ onUnmounted(() => {
         >
           <button
             type="button"
-            class="min-h-[44px] px-4 sm:px-5 rounded-lg font-mono text-sm font-semibold transition-all duration-200 flex items-center gap-2"
+            class="min-h-[44px] px-4 sm:px-5 rounded-lg font-sans text-sm font-medium transition-all duration-200 flex items-center gap-2"
             :class="
               mode === 'standalone'
                 ? 'bg-[#0F172A] text-white shadow-xs'
@@ -1562,7 +1475,7 @@ onUnmounted(() => {
 
           <button
             type="button"
-            class="min-h-[44px] px-4 sm:px-5 rounded-lg font-mono text-sm font-semibold transition-all duration-200 flex items-center gap-2"
+            class="min-h-[44px] px-4 sm:px-5 rounded-lg font-sans text-sm font-medium transition-all duration-200 flex items-center gap-2"
             :class="
               mode === 'integrated'
                 ? 'bg-[#2678C5] text-white shadow-xs'
@@ -1582,7 +1495,7 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <!-- STICKY 3D STAGE SAFELY CONSTRAINED INSIDE max-w-[1440px] (Caption Bar NEVER Clipped!) -->
+    <!-- STICKY 3D STAGE SAFELY CONSTRAINED INSIDE max-w-[1440px] -->
     <div
       ref="trackRef"
       class="relative"
@@ -1597,27 +1510,45 @@ onUnmounted(() => {
         "
       >
         <div class="w-full max-w-[1440px] mx-auto px-6 md:px-10 lg:pr-16">
-          <div class="rounded-[24px] bg-white border border-[#CBD5E1] shadow-[0_26px_64px_-30px_rgba(15,23,42,0.16)] overflow-hidden flex flex-col">
-            <!-- ONLY the 3D Canvas Viewport Animates Its Smooth Framed Expansion (Bottom Caption Stays 100% Unclipped!) -->
+          <div class="rounded-[24px] bg-white border border-[#CBD5E1] shadow-[0_26px_64px_-30px_rgba(15,23,42,0.16)] overflow-hidden">
+            <!-- Full Free Exploration 3D Viewport (Rotate, Zoom, Pan — No Click-to-Inspect) -->
             <div
-              ref="viewportRef"
-              class="relative w-full bg-[#F4F7FB] overflow-hidden select-none"
-              :class="[
-                useStickyDesktop ? 'lg:h-[68vh] lg:min-h-[490px] lg:max-h-[680px]' : 'h-[480px]',
-                hoveredId ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing',
-              ]"
+              class="relative w-full bg-[#F4F7FB] overflow-hidden select-none cursor-grab active:cursor-grabbing"
+              :class="useStickyDesktop ? 'lg:h-[74vh] lg:min-h-[540px] lg:max-h-[720px]' : 'h-[500px]'"
               :style="canvasFrameClipStyle"
-              @pointerdown="onPointerDown"
-              @pointermove="onPointerMove"
-              @pointerup="onPointerUp"
-              @pointerleave="onPointerLeave"
             >
-              <!-- Optional Reset Camera Button (Only Shown When Focused on a Subsystem) -->
-              <div v-if="isCameraFocused" class="absolute top-4 right-5 z-20">
+              <!-- Always-Available Zoom (+ / −) & Reset View Controls -->
+              <div class="absolute top-4 right-5 z-20 flex items-center gap-2">
+                <div
+                  class="inline-flex items-center rounded-xl bg-white/95 border border-slate-300 shadow-sm overflow-hidden"
+                  role="group"
+                  aria-label="3D viewport zoom controls"
+                >
+                  <button
+                    type="button"
+                    class="w-9 h-[38px] flex items-center justify-center font-sans text-base font-medium text-[#0F172A] hover:bg-[#F4F7FB] hover:text-[#2678C5] transition-colors"
+                    aria-label="Zoom in"
+                    title="Zoom in"
+                    @click.stop="zoomCamera(0.82)"
+                  >
+                    +
+                  </button>
+                  <span class="w-px h-5 bg-slate-200" aria-hidden="true" />
+                  <button
+                    type="button"
+                    class="w-9 h-[38px] flex items-center justify-center font-sans text-base font-medium text-[#0F172A] hover:bg-[#F4F7FB] hover:text-[#2678C5] transition-colors"
+                    aria-label="Zoom out"
+                    title="Zoom out"
+                    @click.stop="zoomCamera(1.22)"
+                  >
+                    −
+                  </button>
+                </div>
+
                 <button
                   type="button"
-                  class="min-h-[38px] px-4 rounded-xl bg-white border border-slate-300 font-mono text-sm font-semibold text-[#0F172A] hover:border-[#2678C5] hover:text-[#2678C5] shadow-sm transition-colors"
-                  @click.stop="resetCameraFocus"
+                  class="min-h-[38px] px-4 rounded-xl bg-white/95 border border-slate-300 font-sans text-sm font-medium text-[#0F172A] hover:border-[#2678C5] hover:text-[#2678C5] shadow-sm transition-colors"
+                  @click.stop="resetCameraView"
                 >
                   Reset View
                 </button>
@@ -1637,117 +1568,66 @@ onUnmounted(() => {
                 Interactive 3D architecture preview requires WebGL.
               </div>
 
-              <!-- Real-Time Projected HTML Floating Badges Clamped Strictly Within [8%, 92%] -->
+              <!-- Compact Projected HTML Labels (pointer-events-none; Hidden Behind Camera or Outside [6%, 94%]) -->
               <div class="pointer-events-none absolute inset-0 z-10 overflow-hidden">
-                <!-- 5 Platform Badges -->
-                <button
+                <!-- 5 Platform Labels -->
+                <div
                   v-for="plat in platforms"
                   :key="`proj-plat-${plat.id}`"
-                  type="button"
-                  class="pointer-events-auto absolute rounded-full bg-white px-3.5 py-1.5 shadow-[0_10px_24px_-8px_rgba(15,23,42,0.22)] transition-all duration-150 inline-flex items-center gap-2 whitespace-nowrap border-2"
+                  class="pointer-events-none absolute -translate-x-1/2 -translate-y-full rounded-full bg-white/95 border border-slate-200 px-3 py-1 shadow-sm inline-flex items-center gap-2 whitespace-nowrap transition-opacity duration-150"
                   :style="{
                     left: `${platformLabels[plat.id].x}%`,
                     top: `${platformLabels[plat.id].y}%`,
                     opacity: platformLabels[plat.id].visible ? 1 : 0,
-                    borderColor: activePlatform.id === plat.id ? plat.accent : '#E2E8F0',
-                    transform: `translate(-50%, -100%) scale(${activePlatform.id === plat.id ? 1.07 : 1})`,
                   }"
-                  @mouseenter="hoveredId = plat.id"
-                  @mouseleave="hoveredId = null"
-                  @click.stop="focusSubsystem(plat.id)"
                 >
                   <span
-                    class="w-2.5 h-2.5 rounded-full shrink-0"
+                    class="w-2 h-2 rounded-full shrink-0"
                     :style="{ backgroundColor: plat.accent }"
                     aria-hidden="true"
                   />
-                  <span class="font-display text-sm font-bold text-[#0F172A]">{{ plat.name }}</span>
+                  <span class="font-sans text-[13px] font-medium text-[#0F172A]">{{ plat.name }}</span>
                   <span
                     v-if="mode === 'standalone'"
-                    class="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 font-mono text-[12px] font-semibold text-emerald-700"
+                    class="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 font-sans text-[11px] font-medium text-emerald-700"
                   >
                     Standalone
                   </span>
-                </button>
+                </div>
 
-                <!-- Front-Edge Projected On-Premise Integration Bus Pill (z = +1.1 — Clear of Hardware Below) -->
+                <!-- Left/Front-Edge Projected On-Premise Integration Bus Label (-4.2, +0.25, +1.35) -->
                 <div
-                  class="absolute -translate-x-1/2 -translate-y-1/2 transition-opacity duration-400"
+                  class="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 transition-opacity duration-200"
                   :style="{
                     left: `${busLabel.x}%`,
                     top: `${busLabel.y}%`,
                     opacity: mode === 'integrated' && busLabel.visible ? 1 : 0,
                   }"
                 >
-                  <div class="inline-flex flex-wrap items-center justify-center gap-2 rounded-full bg-[#0F172A] border border-[#38BDF8]/60 px-4 py-1.5 shadow-lg whitespace-nowrap">
-                    <span class="w-2 h-2 rounded-full bg-[#38BDF8]" aria-hidden="true" />
-                    <span class="font-display text-sm font-bold text-white">
+                  <div class="inline-flex items-center gap-2 rounded-full bg-[#0F172A]/95 border border-[#38BDF8]/50 px-3.5 py-1 shadow-md whitespace-nowrap">
+                    <span class="w-2 h-2 rounded-full bg-[#38BDF8] shrink-0" aria-hidden="true" />
+                    <span class="font-sans text-[13px] font-medium text-white">
                       On-Premise Integration Bus
-                    </span>
-                    <span class="hidden xl:inline text-white/35">·</span>
-                    <span
-                      v-for="proto in busProtocols"
-                      :key="proto"
-                      class="hidden xl:inline font-mono text-[13px] font-semibold text-[#38BDF8]"
-                    >
-                      {{ proto }}
                     </span>
                   </div>
                 </div>
 
-                <!-- 3 Hardware Terminal Badges -->
+                <!-- 3 Compact Hardware Terminal Labels -->
                 <div
                   v-for="hw in hardwareRigsList"
                   :key="`proj-hw-${hw.id}`"
-                  class="absolute -translate-x-1/2 rounded-xl bg-white border px-3.5 py-1.5 text-center shadow-md transition-all duration-200"
+                  class="pointer-events-none absolute -translate-x-1/2 rounded-full bg-white/95 border border-slate-200 px-3 py-1 text-center shadow-sm transition-opacity duration-150 whitespace-nowrap"
                   :style="{
                     left: `${hardwareLabels[hw.id].x}%`,
-                    top: `${Math.min(84, hardwareLabels[hw.id].y)}%`,
+                    top: `${hardwareLabels[hw.id].y}%`,
                     opacity: hardwareLabels[hw.id].visible ? 1 : 0,
-                    borderColor:
-                      mode === 'integrated' && activePlatform.hardwareIds.includes(hw.id)
-                        ? '#2678C5'
-                        : '#CBD5E1',
                   }"
                 >
-                  <p class="font-display text-sm font-bold text-[#0F172A] whitespace-nowrap">
+                  <span class="font-sans text-[13px] font-medium text-[#0F172A]">
                     {{ hw.label }}
-                  </p>
-                  <p class="mt-0.5 font-mono text-[13px] font-semibold text-[#2678C5] whitespace-nowrap">
-                    {{ hw.protocols }}
-                  </p>
+                  </span>
                 </div>
               </div>
-            </div>
-
-            <!-- UNCLIPPED Bottom 1-Line Caption Bar Safely Inside max-w-[1440px] Card -->
-            <div class="relative z-20 bg-white border-t border-slate-200 px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div class="flex items-center gap-3 min-w-0">
-                <span
-                  class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border"
-                  :style="{
-                    backgroundColor: `${activePlatform.accent}18`,
-                    borderColor: `${activePlatform.accent}44`,
-                    color: activePlatform.accent,
-                  }"
-                  aria-hidden="true"
-                >
-                  <TechIcon :name="activePlatform.icon" size-class="w-4 h-4" />
-                </span>
-                <p class="text-sm sm:text-base text-[#334155] leading-snug">
-                  <strong class="font-display font-bold text-[#0F172A]">{{ activePlatform.name }}:</strong>
-                  {{ mode === 'integrated' ? activePlatform.integratedNote : activePlatform.standaloneNote }}
-                </p>
-              </div>
-
-              <button
-                type="button"
-                class="shrink-0 inline-flex items-center gap-1.5 font-mono text-sm font-semibold text-[#2678C5] hover:text-[#0F172A] transition-colors self-end sm:self-center whitespace-nowrap"
-                @click="scrollToModule(activePlatform.id)"
-              >
-                <span>Inspect {{ activePlatform.name }}</span>
-                <span aria-hidden="true">→</span>
-              </button>
             </div>
           </div>
         </div>

@@ -220,7 +220,7 @@ onUnmounted(() => {
             "
             :style="xrNarrativeStyle"
           >
-            <p class="font-mono text-sm font-semibold uppercase tracking-[0.14em] text-[#38BDF8]">
+            <p class="font-sans text-sm font-medium uppercase tracking-[0.14em] text-[#38BDF8]">
               01 · EXTENDED REALITY
             </p>
 
@@ -240,7 +240,7 @@ onUnmounted(() => {
               <span
                 v-for="chip in xrChips"
                 :key="chip"
-                class="inline-flex items-center rounded-full bg-[#162238] border border-white/20 px-4 py-1.5 font-mono text-sm font-semibold text-white"
+                class="inline-flex items-center rounded-full bg-[#162238] border border-white/20 px-4 py-1.5 font-sans text-sm font-medium text-white"
               >
                 <span class="w-2 h-2 rounded-full bg-[#38BDF8] mr-2 shrink-0" aria-hidden="true" />
                 {{ chip }}
