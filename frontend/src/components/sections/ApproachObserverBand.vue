@@ -124,15 +124,17 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <!-- Executive Graphite Dark (#0B111E) Approach / Observer Band: Cursor Point-Light + Scroll Word Illumination -->
+  <!-- Executive Graphite Dark (#0B111E) Approach / Observer Band: Layered Curtain Overlap + Cursor Light + Word Illumination -->
   <section
     id="approach"
     ref="sectionRef"
-    class="scroll-mt-20 relative bg-[#0B111E] text-[#F8FAFC] border-y border-white/[0.10] py-28 sm:py-36 lg:py-44 overflow-hidden"
+    data-curtain-section="approach"
+    class="scroll-mt-20 relative z-[20] -mt-6 bg-[#0B111E] text-[#F8FAFC] border-t border-white/[0.12] shadow-[0_-24px_60px_-20px_rgba(2,6,23,0.75)] py-28 sm:py-36 lg:py-44 overflow-hidden"
     aria-label="Taikisha India Engineering Approach"
     @pointermove="handlePointerMove"
     @pointerleave="handlePointerLeave"
   >
+    <div data-recede-layer class="relative will-change-transform">
     <!-- Subtle Architectural Grid Illuminated Softly by Cursor Point-Light -->
     <div
       data-parallax-bg="24"
@@ -212,6 +214,7 @@ onUnmounted(() => {
         <span class="text-white/20">/</span>
         <span>Y {{ Math.round(lightY).toString().padStart(3, '0') }}</span>
       </div>
+    </div>
     </div>
   </section>
 </template>

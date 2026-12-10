@@ -205,13 +205,15 @@ function resetForm(): void {
 </script>
 
 <template>
-  <!-- Crisp White Contact Section (#FFFFFF): "Let's talk." + Copy Email Pill + #F4F7FB Office Cards + FastAPI Form -->
+  <!-- Crisp White Contact Curtain (#FFFFFF): "Let's talk." + Copy Email Pill + Gurugram HQ Card + FastAPI Form -->
   <section
     id="contact"
     ref="sectionRef"
-    class="scroll-mt-20 py-24 md:py-32 bg-white border-t border-[#E2E8F0]"
+    data-curtain-section="contact"
+    class="scroll-mt-20 relative z-[60] -mt-6 py-24 md:py-32 bg-white border-t border-[#E2E8F0] shadow-[0_-24px_60px_-20px_rgba(15,23,42,0.16)]"
   >
-    <div data-section-reveal class="taikisha-container relative z-10 space-y-12">
+    <div data-recede-layer class="will-change-transform">
+      <div data-focus-wipe class="taikisha-container relative z-10 space-y-12">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 xl:gap-14 items-start">
         <!-- Left 5 Cols: "Let's talk." Editorial Lockup + One-Click Copy Email Pill + Gurugram HQ Card -->
         <div data-parallax-fg="16" class="lg:col-span-5 space-y-7">
@@ -545,6 +547,7 @@ function resetForm(): void {
             </form>
           </div>
         </div>
+      </div>
       </div>
     </div>
   </section>

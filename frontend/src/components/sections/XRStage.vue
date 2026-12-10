@@ -164,6 +164,7 @@ onUnmounted(() => {
       class="relative w-full"
       :class="useStickyDesktop ? 'lg:sticky lg:top-0 lg:h-screen lg:overflow-hidden z-20' : 'z-10'"
     >
+      <div data-recede-layer class="relative w-full h-full will-change-transform">
       <!-- Left Editorial Copy (Fades Smoothly Out as Circular Portal Expands Fullscreen) -->
       <div
         class="taikisha-container relative"
@@ -255,6 +256,7 @@ onUnmounted(() => {
             :clip-mode="useStickyDesktop"
           />
         </div>
+      </div>
       </div>
     </div>
   </div>

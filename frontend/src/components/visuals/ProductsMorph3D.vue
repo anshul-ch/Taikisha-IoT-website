@@ -3,7 +3,6 @@ import { computed, onMounted, onUnmounted, ref } from 'vue';
 import * as THREE from 'three';
 import {
   detectWebGLSupport,
-  getRecommendedPixelRatio,
   prefersReducedMotionNow,
 } from '@/composables/useWebGLSupport';
 
@@ -30,15 +29,15 @@ interface HudMeta {
 const HUD_BY_PRODUCT: Record<MorphProductId, HudMeta> = {
   'i-tips': {
     index: '01',
-    hudTitle: '01 · SCADA TELEMETRY RIG',
-    hudTag: 'OPC-UA · LIVE OEE',
+    hudTitle: '01 · i-TIPS SCADA DIGITAL TWIN',
+    hudTag: 'OPC-UA · LIVE OEE 94.6%',
     accentHex: '#2678C5',
     accentSoft: 'rgba(38, 120, 197, 0.12)',
-    detailLine: 'PLC RACKS · LIVE OEE BARS · OPC-UA CONDUITS',
+    detailLine: 'PLANT LINE · SENSOR GANTRY · FLOATING HMI ARC',
   },
   'i-vision': {
     index: '02',
-    hudTitle: '02 · MACHINE-VISION RIG',
+    hudTitle: '02 · i-VISION CAMERA RIG',
     hudTag: 'AI STUDIO · MULTI-CAM',
     accentHex: '#4F46E5',
     accentSoft: 'rgba(79, 70, 229, 0.12)',
@@ -46,11 +45,11 @@ const HUD_BY_PRODUCT: Record<MorphProductId, HudMeta> = {
   },
   'i-assist': {
     index: '03',
-    hudTitle: '03 · AIR-GAPPED EDGE-AI CORE',
+    hudTitle: '03 · i-ASSIST VOICE & CHAT AI',
     hudTag: 'EN · हिन्दी · 日本語',
     accentHex: '#0D9488',
     accentSoft: 'rgba(13, 148, 136, 0.12)',
-    detailLine: 'LOCAL COMPUTE CUBE · AIR-GAP SHIELD · VOICE RINGS',
+    detailLine: 'ACOUSTIC VOICE ORB · AIR-GAP LOCK BASE · MULTILINGUAL',
   },
 };
 
@@ -74,23 +73,40 @@ let tipsGroup: THREE.Group | null = null;
 let visionGroup: THREE.Group | null = null;
 let assistGroup: THREE.Group | null = null;
 
-// Model 1 (i-TIPS) animated refs
-const oeeBars: Array<{ mesh: THREE.Mesh; cap: THREE.Mesh; baseH: number; phase: number }> = [];
-const tipsLeds: THREE.Mesh[] = [];
-const tipsConduitBeads: Array<{ mesh: THREE.Mesh; start: THREE.Vector3; end: THREE.Vector3; phase: number }> = [];
+// Model 1 (i-TIPS SCADA Digital Twin) animated refs
+const tipsWorkpieces: Array<{ group: THREE.Group; offset: number }> = [];
+const tipsRollers: THREE.Mesh[] = [];
+const tipsProbeLeds: THREE.Mesh[] = [];
+const tipsHealthLights: THREE.Mesh[] = [];
+const tipsStreamPulses: Array<{
+  mesh: THREE.Mesh;
+  curve: THREE.QuadraticBezierCurve3;
+  offset: number;
+  speed: number;
+}> = [];
+let tipsWaveLineA: THREE.Line | null = null;
+let tipsWaveLineB: THREE.Line | null = null;
+let tipsOeeArcRing: THREE.Mesh | null = null;
 
-// Model 2 (i-Vision) animated refs
+// Model 2 (i-Vision Camera Rig) animated refs
 let visionPartGroup: THREE.Group | null = null;
 let visionBBox: THREE.LineSegments | null = null;
 let visionScanPlane: THREE.Mesh | null = null;
 const visionNeuralPlanes: THREE.Mesh[] = [];
 const visionConveyorRollers: THREE.Mesh[] = [];
 
-// Model 3 (i-Assist) animated refs
-let assistCubeCore: THREE.Mesh | null = null;
-let assistAirGapRing: THREE.Group | null = null;
-const assistWaveRings: Array<{ line: THREE.LineLoop; baseRadius: number; phase: number }> = [];
-const assistLangSprites: Array<{ sprite: THREE.Sprite; angleOffset: number; radius: number; baseY: number }> = [];
+// Model 3 (i-Assist Voice-AI Orb + Multilingual Holographic Chat Cards) animated refs
+const assistOrbRings: Array<{ line: THREE.LineLoop; radius: number; tiltX: number; tiltZ: number; phase: number }> = [];
+const assistEqBars: Array<{ mesh: THREE.Mesh; angle: number; phase: number }> = [];
+let assistCoreGlowSprite: THREE.Sprite | null = null;
+let assistShieldRing: THREE.Group | null = null;
+const assistChatCards: Array<{
+  group: THREE.Group;
+  eqBars: THREE.Mesh[];
+  angleOffset: number;
+  radius: number;
+  baseY: number;
+}> = [];
 
 // Smooth cross-fade morph weights
 const weights = { tips: 1, vision: 0, assist: 0 };
@@ -152,7 +168,7 @@ function registerOpacity<T extends THREE.Material>(mat: T, baseOpacity: number):
 function setGroupOpacity(group: THREE.Object3D, alpha: number): void {
   group.visible = alpha > 0.015;
   group.traverse((obj) => {
-    const anyObj = obj as THREE.Mesh | THREE.Points | THREE.LineSegments | THREE.LineLoop | THREE.Sprite;
+    const anyObj = obj as THREE.Mesh | THREE.Points | THREE.Line | THREE.LineSegments | THREE.LineLoop | THREE.Sprite;
     const mat = anyObj.material;
     if (!mat) return;
     const mats = Array.isArray(mat) ? mat : [mat];
@@ -174,14 +190,14 @@ function addBoxWithEdges(
   fillColor: number,
   fillOpacity: number,
   edgeColor: number,
-  edgeOpacity = 0.72,
+  edgeOpacity = 0.7,
 ): THREE.Mesh {
   const geo = new THREE.BoxGeometry(w, h, d);
   const mat = registerOpacity(
     new THREE.MeshStandardMaterial({
       color: fillColor,
-      roughness: 0.34,
-      metalness: 0.2,
+      roughness: 0.32,
+      metalness: 0.24,
     }),
     fillOpacity,
   );
@@ -194,153 +210,467 @@ function addBoxWithEdges(
   return mesh;
 }
 
-function createLanguageBadgeTexture(label: string, sub: string): THREE.CanvasTexture {
-  const w = 180;
-  const h = 92;
+function createSoftGlowTexture(inner: string, mid: string, outer: string): THREE.CanvasTexture {
+  const size = 128;
   const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
+  canvas.width = size;
+  canvas.height = size;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    ctx.clearRect(0, 0, w, h);
-    // Crisp pill card
-    const r = 22;
-    ctx.beginPath();
-    ctx.moveTo(r + 4, 6);
-    ctx.lineTo(w - r - 4, 6);
-    ctx.quadraticCurveTo(w - 4, 6, w - 4, r + 6);
-    ctx.lineTo(w - 4, h - r - 6);
-    ctx.quadraticCurveTo(w - 4, h - 6, w - r - 4, h - 6);
-    ctx.lineTo(r + 4, h - 6);
-    ctx.quadraticCurveTo(4, h - 6, 4, h - r - 6);
-    ctx.lineTo(4, r + 6);
-    ctx.quadraticCurveTo(4, 6, r + 4, 6);
-    ctx.closePath();
-
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = '#0D9488';
-    ctx.stroke();
-
-    // Accent dot
-    ctx.beginPath();
-    ctx.arc(28, h / 2 - 8, 5, 0, Math.PI * 2);
-    ctx.fillStyle = '#0D9488';
-    ctx.fill();
-
-    // Main glyph
-    ctx.fillStyle = '#0F172A';
-    ctx.font = '700 32px "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(label, w / 2 + 8, h / 2 - 8);
-
-    // Subtitle
-    ctx.fillStyle = '#0D9488';
-    ctx.font = '600 14px "JetBrains Mono", monospace';
-    ctx.fillText(sub, w / 2 + 4, h - 20);
+    const grad = ctx.createRadialGradient(size / 2, size / 2, 4, size / 2, size / 2, size / 2);
+    grad.addColorStop(0, inner);
+    grad.addColorStop(0.4, mid);
+    grad.addColorStop(0.75, outer);
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.needsUpdate = true;
   return tex;
 }
 
-/**
- * MODEL 01 · i-TIPS (SCADA Telemetry & Plant Control Rig)
- * Multi-tier translucent PLC/server racks + live animated 3D OEE bars + OPC-UA signal conduits + equipment nodes.
- */
-function buildTipsScadaRig(): THREE.Group {
-  const group = new THREE.Group();
-  group.position.y = -0.32;
-  group.rotation.y = -Math.PI * 0.22;
+function createScadaHmiArcTexture(): THREE.CanvasTexture {
+  const w = 1024;
+  const h = 384;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    // Deep translucent SCADA HMI glass panel backdrop
+    ctx.fillStyle = 'rgba(11, 17, 30, 0.88)';
+    ctx.fillRect(0, 0, w, h);
 
-  oeeBars.length = 0;
-  tipsLeds.length = 0;
-  tipsConduitBeads.length = 0;
-
-  // Isometric architectural base platform
-  addBoxWithEdges(group, 4.1, 0.16, 3.3, 0, -0.58, 0, 0xeef3f9, 0.96, 0x94a3b8, 0.55);
-
-  // Two multi-tier translucent industrial PLC / SCADA server racks in back
-  const rackXs = [-1.22, 1.22];
-  rackXs.forEach((rx, rIdx) => {
-    // Rack outer translucent chassis
-    addBoxWithEdges(group, 1.08, 2.08, 0.92, rx, 0.54, -0.78, 0x2678c5, 0.16, 0x2678c5, 0.85);
-
-    // 4 Stacked PLC/Server blade tiers inside each rack
-    for (let tier = 0; tier < 4; tier += 1) {
-      const ty = -0.22 + tier * 0.48;
-      addBoxWithEdges(group, 0.92, 0.26, 0.76, rx, ty, -0.78, 0x0f172a, 0.86, 0x38bdf8, 0.55);
-
-      // Pulsing equipment status LED node on rack front face
-      const ledMat = registerOpacity(
-        new THREE.MeshBasicMaterial({
-          color: tier === 3 && rIdx === 1 ? 0x38bdf8 : tier % 2 === 0 ? 0x38bdf8 : 0x22c55e,
-        }),
-        0.95,
-      );
-      const led = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 12), ledMat);
-      led.position.set(rx + 0.3, ty, -0.37);
-      group.add(led);
-      tipsLeds.push(led);
+    // Subtle HMI grid lines
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
+    ctx.lineWidth = 1.5;
+    for (let x = 48; x < w; x += 64) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, h);
+      ctx.stroke();
     }
-  });
+    for (let y = 48; y < h; y += 56) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
 
-  // Central Plant Telemetry Pedestal with 5 Live Animated 3D OEE / Runtime Bars
-  addBoxWithEdges(group, 2.45, 0.14, 1.25, 0, -0.42, 0.72, 0xffffff, 0.96, 0x2678c5, 0.65);
+    // Crisp outer border frame
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(4, 4, w - 8, h - 8);
 
-  const barConfigs = [
-    { x: -0.84, baseH: 0.92, color: 0x2678c5, phase: 0.0 },
-    { x: -0.42, baseH: 1.38, color: 0x2678c5, phase: 1.1 },
-    { x: 0.0, baseH: 1.62, color: 0x38bdf8, phase: 2.1 },
-    { x: 0.42, baseH: 1.22, color: 0x2678c5, phase: 3.0 },
-    { x: 0.84, baseH: 1.46, color: 0x0284c7, phase: 4.1 },
+    // Header bar
+    ctx.fillStyle = 'rgba(38, 120, 197, 0.28)';
+    ctx.fillRect(4, 4, w - 8, 52);
+    ctx.fillStyle = '#38BDF8';
+    ctx.font = '700 20px "JetBrains Mono", monospace';
+    ctx.fillText('i-TIPS · LIVE SCADA HMI', 28, 37);
+    ctx.fillStyle = '#10B981';
+    ctx.fillText('● LINE 02 RUNNING  ·  OPC-UA 12ms', w - 410, 37);
+
+    // Left section: Circular OEE Ring Gauge Graphic
+    const cx = 165;
+    const cy = 224;
+    const r = 92;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+    ctx.lineWidth = 18;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * 0.946);
+    ctx.strokeStyle = '#38BDF8';
+    ctx.lineWidth = 18;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+
+    ctx.fillStyle = '#F8FAFC';
+    ctx.font = '700 40px "Space Grotesk", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('94.6%', cx, cy + 8);
+    ctx.fillStyle = '#94A3B8';
+    ctx.font = '600 16px "JetBrains Mono", monospace';
+    ctx.fillText('PLANT OEE', cx, cy + 38);
+
+    // Center section: Waveform telemetry pane label
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#94A3B8';
+    ctx.font = '600 16px "JetBrains Mono", monospace';
+    ctx.fillText('BOOTH TEMP & CYCLE WAVEFORM', 320, 102);
+
+    // Subtle baseline for 3D curves hovering right in front of the center zone
+    ctx.strokeStyle = 'rgba(38, 120, 197, 0.35)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(320, 118, 420, 210);
+
+    // Right section: Machine Health Indicators
+    ctx.fillStyle = '#94A3B8';
+    ctx.fillText('MACHINE HEALTH', 776, 102);
+    const items = [
+      { label: 'BOOTH A1', val: 'OK · 68°C', col: '#10B981' },
+      { label: 'CONVEYOR', val: 'SYNC · 1.2m/s', col: '#38BDF8' },
+      { label: 'OVEN PLC', val: 'NOMINAL', col: '#10B981' },
+      { label: 'AIR AHU', val: '99.2% EFF', col: '#38BDF8' },
+    ];
+    items.forEach((it, idx) => {
+      const y = 136 + idx * 52;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+      ctx.fillRect(776, y - 16, 214, 40);
+      ctx.beginPath();
+      ctx.arc(794, y + 4, 6, 0, Math.PI * 2);
+      ctx.fillStyle = it.col;
+      ctx.fill();
+      ctx.fillStyle = '#F8FAFC';
+      ctx.font = '700 14px "JetBrains Mono", monospace';
+      ctx.fillText(it.label, 810, y + 8);
+      ctx.fillStyle = it.col;
+      ctx.font = '600 12px "JetBrains Mono", monospace';
+      ctx.fillText(it.val, 898, y + 8);
+    });
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createLockBaseDiscTexture(): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.clearRect(0, 0, size, size);
+    const cx = size / 2;
+    const cy = size / 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 114, 0, Math.PI * 2);
+    ctx.fillStyle = '#0B111E';
+    ctx.fill();
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#0D9488';
+    ctx.stroke();
+
+    // Inner dashed air-gap ring
+    ctx.save();
+    ctx.setLineDash([10, 8]);
+    ctx.beginPath();
+    ctx.arc(cx, cy, 92, 0, Math.PI * 2);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#38BDF8';
+    ctx.stroke();
+    ctx.restore();
+
+    // Crisp padlock / shield emblem
+    ctx.strokeStyle = '#14B8A6';
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.arc(cx, cy - 18, 22, Math.PI, 0);
+    ctx.stroke();
+    ctx.fillStyle = '#0D9488';
+    ctx.fillRect(cx - 32, cy - 18, 64, 48);
+    ctx.fillStyle = '#F8FAFC';
+    ctx.beginPath();
+    ctx.arc(cx, cy + 4, 7, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#94A3B8';
+    ctx.font = '700 16px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('AIR-GAPPED LAN', cx, cy + 62);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createMultilingualChatCardTexture(
+  langTag: string,
+  phrase: string,
+  accentHex: string,
+): THREE.CanvasTexture {
+  const w = 512;
+  const h = 216;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.clearRect(0, 0, w, h);
+
+    // Translucent glass holographic card with rounded corners + speech tail accent
+    const r = 26;
+    ctx.beginPath();
+    ctx.moveTo(r + 8, 10);
+    ctx.lineTo(w - r - 8, 10);
+    ctx.quadraticCurveTo(w - 8, 10, w - 8, r + 10);
+    ctx.lineTo(w - 8, h - r - 28);
+    ctx.quadraticCurveTo(w - 8, h - 28, w - r - 8, h - 28);
+    ctx.lineTo(96, h - 28);
+    ctx.lineTo(64, h - 4);
+    ctx.lineTo(64, h - 28);
+    ctx.lineTo(r + 8, h - 28);
+    ctx.quadraticCurveTo(8, h - 28, 8, h - r - 28);
+    ctx.lineTo(8, r + 10);
+    ctx.quadraticCurveTo(8, 10, r + 8, 10);
+    ctx.closePath();
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = accentHex;
+    ctx.stroke();
+
+    // Language badge pill top-left
+    ctx.fillStyle = `${accentHex}1F`;
+    ctx.fillRect(28, 28, 198, 36);
+    ctx.beginPath();
+    ctx.arc(46, 46, 6, 0, Math.PI * 2);
+    ctx.fillStyle = accentHex;
+    ctx.fill();
+
+    ctx.fillStyle = accentHex;
+    ctx.font = '700 18px "JetBrains Mono", monospace';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(langTag, 62, 47);
+
+    // Local encrypted lock marker top-right
+    ctx.fillStyle = '#64748B';
+    ctx.font = '600 16px "JetBrains Mono", monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText('LOCAL AI', w - 30, 47);
+
+    // Main Multilingual Query Phrase
+    ctx.fillStyle = '#0F172A';
+    ctx.font = '700 32px "Plus Jakarta Sans", "Noto Sans Devanagari", "Noto Sans JP", system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(phrase, 30, 118);
+
+    // Subtle response footer prompt
+    ctx.fillStyle = '#475569';
+    ctx.font = '600 16px "JetBrains Mono", monospace';
+    ctx.fillText('● VOICE & CHAT READY', 30, 162);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * MODEL 01 · i-TIPS (Recognizable Industrial SCADA Digital Twin)
+ * Isometric plant floor conveyor line + moving industrial workpieces + arched sensor/paint-booth gantry
+ * + upward telemetry pulses + curved translucent floating SCADA HMI display arc with live 3D waveforms & OEE ring.
+ */
+function buildTipsScadaDigitalTwin(): THREE.Group {
+  const group = new THREE.Group();
+  group.position.y = -0.35;
+  group.rotation.y = -Math.PI * 0.16;
+
+  tipsWorkpieces.length = 0;
+  tipsRollers.length = 0;
+  tipsProbeLeds.length = 0;
+  tipsHealthLights.length = 0;
+  tipsStreamPulses.length = 0;
+
+  // 1. Isometric Plant Floor Deck & Conveyor Track
+  addBoxWithEdges(group, 4.8, 0.14, 2.25, 0, -0.78, 0.12, 0xeef3f9, 0.98, 0x94a3b8, 0.52);
+
+  // Conveyor Side Rails
+  addBoxWithEdges(group, 4.5, 0.16, 0.1, 0, -0.6, 0.62, 0x0f172a, 0.94, 0x2678c5, 0.65);
+  addBoxWithEdges(group, 4.5, 0.16, 0.1, 0, -0.6, -0.38, 0x0f172a, 0.94, 0x2678c5, 0.65);
+
+  // Brushed Conveyor Rollers
+  const rollerGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.92, 14);
+  const rollerMat = registerOpacity(
+    new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35, metalness: 0.55 }),
+    0.94,
+  );
+  for (let i = -6; i <= 6; i += 1) {
+    const roller = new THREE.Mesh(rollerGeo, rollerMat);
+    roller.rotation.x = Math.PI / 2;
+    roller.position.set(i * 0.34, -0.62, 0.12);
+    group.add(roller);
+    tipsRollers.push(roller);
+  }
+
+  // 3 Stylized Industrial Workpieces Moving Smoothly Along the Plant Line
+  for (let i = 0; i < 3; i += 1) {
+    const wp = new THREE.Group();
+    wp.position.set(-1.6 + i * 1.6, -0.42, 0.12);
+    // Workpiece carrier pallet + contoured industrial chassis shell
+    addBoxWithEdges(wp, 0.66, 0.08, 0.62, 0, -0.1, 0, 0x334155, 0.96, 0x64748b, 0.5);
+    addBoxWithEdges(wp, 0.54, 0.24, 0.44, 0, 0.06, 0, 0xffffff, 0.98, 0x2678c5, 0.65);
+    addBoxWithEdges(wp, 0.3, 0.14, 0.38, -0.04, 0.24, 0, 0xe0f2fe, 0.95, 0x2678c5, 0.72);
+    group.add(wp);
+    tipsWorkpieces.push({ group: wp, offset: i / 3 });
+  }
+
+  // 2. Arched Industrial Sensor / Paint-Booth Gantry Over the Conveyor Line
+  const gantryX = 0.0;
+  // Left & right arch pillars
+  addBoxWithEdges(group, 0.28, 1.38, 0.22, gantryX - 0.18, -0.02, -0.66, 0x1e293b, 0.96, 0x2678c5, 0.78);
+  addBoxWithEdges(group, 0.28, 1.38, 0.22, gantryX - 0.18, -0.02, 0.9, 0x1e293b, 0.96, 0x2678c5, 0.78);
+  // Top arched crown header spanning across the conveyor
+  addBoxWithEdges(group, 0.56, 0.24, 1.88, gantryX - 0.18, 0.66, 0.12, 0x0f172a, 0.96, 0x38bdf8, 0.85);
+  // Translucent blue booth side glass shields
+  addBoxWithEdges(group, 1.15, 0.98, 0.04, gantryX - 0.18, 0.06, -0.66, 0x2678c5, 0.16, 0x38bdf8, 0.6);
+  addBoxWithEdges(group, 1.15, 0.98, 0.04, gantryX - 0.18, 0.06, 0.9, 0x2678c5, 0.16, 0x38bdf8, 0.6);
+
+  // Pulsing #2678C5 & Emerald #10B981 Telemetry Probes Mounted Inside Gantry & Trackside
+  const probeCoords: Array<[number, number, number, number]> = [
+    [gantryX - 0.18, 0.48, -0.34, 0x2678c5],
+    [gantryX - 0.18, 0.48, 0.12, 0x10b981],
+    [gantryX - 0.18, 0.48, 0.58, 0x38bdf8],
+    [-1.45, -0.4, -0.45, 0x10b981],
+    [1.45, -0.4, -0.45, 0x2678c5],
   ];
-
-  barConfigs.forEach((cfg) => {
-    const barGeo = new THREE.BoxGeometry(0.26, 1, 0.26);
-    const barMat = registerOpacity(
-      new THREE.MeshStandardMaterial({
-        color: cfg.color,
-        emissive: cfg.color,
-        emissiveIntensity: 0.18,
-        roughness: 0.28,
-        metalness: 0.18,
-      }),
-      0.86,
+  const ledGeo = new THREE.SphereGeometry(0.065, 14, 14);
+  probeCoords.forEach(([px, py, pz, col]) => {
+    const probeBody = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.055, 0.055, 0.18, 12),
+      registerOpacity(
+        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.3, metalness: 0.55 }),
+        0.96,
+      ),
     );
-    const mesh = new THREE.Mesh(barGeo, barMat);
-    mesh.position.set(cfg.x, -0.35 + cfg.baseH / 2, 0.72);
-    mesh.scale.y = cfg.baseH;
-    group.add(mesh);
+    probeBody.position.set(px, py + 0.04, pz);
+    group.add(probeBody);
 
-    const capMat = registerOpacity(new THREE.MeshBasicMaterial({ color: 0x38bdf8 }), 0.96);
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.045, 0.28), capMat);
-    cap.position.set(cfg.x, -0.35 + cfg.baseH + 0.03, 0.72);
-    group.add(cap);
-
-    oeeBars.push({ mesh, cap, baseH: cfg.baseH, phase: cfg.phase });
+    const led = new THREE.Mesh(
+      ledGeo,
+      registerOpacity(new THREE.MeshBasicMaterial({ color: col }), 0.98),
+    );
+    led.position.set(px, py - 0.06, pz);
+    group.add(led);
+    tipsProbeLeds.push(led);
   });
 
-  // Glowing OPC-UA Signal Conduits linking both PLC racks to the central telemetry deck
-  const conduitRoutes: Array<[THREE.Vector3, THREE.Vector3]> = [
-    [new THREE.Vector3(-1.22, -0.36, -0.28), new THREE.Vector3(-0.62, -0.36, 0.35)],
-    [new THREE.Vector3(1.22, -0.36, -0.28), new THREE.Vector3(0.62, -0.36, 0.35)],
-    [new THREE.Vector3(-0.68, 0.75, -0.78), new THREE.Vector3(0.68, 0.75, -0.78)],
-    [new THREE.Vector3(-0.68, 0.25, -0.78), new THREE.Vector3(0.68, 0.25, -0.78)],
+  // 3. Curved Translucent Floating SCADA HMI Display Arc Hovering Above the Line
+  const arcRadius = 2.65;
+  const arcHeight = 1.12;
+  const arcThetaLen = Math.PI * 0.56;
+  const arcThetaStart = Math.PI - arcThetaLen / 2;
+
+  const hmiArcGeo = new THREE.CylinderGeometry(
+    arcRadius,
+    arcRadius,
+    arcHeight,
+    40,
+    1,
+    true,
+    arcThetaStart,
+    arcThetaLen,
+  );
+  // Flip UV horizontally so inner concave face facing camera reads left-to-right cleanly!
+  const uvAttr = hmiArcGeo.getAttribute('uv');
+  for (let i = 0; i < uvAttr.count; i += 1) {
+    uvAttr.setX(i, 1 - uvAttr.getX(i));
+  }
+  uvAttr.needsUpdate = true;
+
+  const hmiTex = createScadaHmiArcTexture();
+  const hmiMat = registerOpacity(
+    new THREE.MeshBasicMaterial({
+      map: hmiTex,
+      side: THREE.DoubleSide,
+    }),
+    0.94,
+  );
+  const hmiArcMesh = new THREE.Mesh(hmiArcGeo, hmiMat);
+  hmiArcMesh.position.set(0, 1.48, 2.25);
+  group.add(hmiArcMesh);
+
+  // Subtle glowing 3D OEE Ring Gauge accent hovering just in front of left side of HMI arc
+  const oeeGeo = new THREE.RingGeometry(0.24, 0.3, 40, 1, Math.PI * 0.5, Math.PI * 1.88);
+  tipsOeeArcRing = new THREE.Mesh(
+    oeeGeo,
+    registerOpacity(
+      new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
+      0.92,
+    ),
+  );
+  tipsOeeArcRing.position.set(-0.92, 1.38, -0.18);
+  tipsOeeArcRing.rotation.y = 0.34;
+  group.add(tipsOeeArcRing);
+
+  // Live Animated 3D Waveform Curves Hovering Across the Curved HMI Arc Center
+  const WAVE_PTS = 36;
+  const buildWavePts = () =>
+    Array.from({ length: WAVE_PTS }, (_, i) => {
+      const u = i / (WAVE_PTS - 1);
+      const angle = Math.PI - 0.32 + u * 0.64;
+      const r = arcRadius - 0.08;
+      return new THREE.Vector3(Math.sin(angle) * r, 1.42, 2.25 + Math.cos(angle) * r);
+    });
+
+  tipsWaveLineA = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints(buildWavePts()),
+    registerOpacity(new THREE.LineBasicMaterial({ color: 0x38bdf8 }), 0.96),
+  );
+  group.add(tipsWaveLineA);
+
+  tipsWaveLineB = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints(buildWavePts()),
+    registerOpacity(new THREE.LineBasicMaterial({ color: 0x10b981 }), 0.88),
+  );
+  group.add(tipsWaveLineB);
+
+  // 4 Machine-Health Pulsing 3D Indicator Lights along the right flank of the HMI Arc
+  for (let i = 0; i < 4; i += 1) {
+    const hl = new THREE.Mesh(
+      new THREE.SphereGeometry(0.052, 12, 12),
+      registerOpacity(
+        new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0x10b981 : 0x38bdf8 }),
+        0.96,
+      ),
+    );
+    hl.position.set(1.08, 1.72 - i * 0.16, -0.05);
+    group.add(hl);
+    tipsHealthLights.push(hl);
+  }
+
+  // 4. Upward Live Telemetry Data Streams Flowing from Booth & Conveyor Probes Into the HMI Arc
+  const streamDefs: Array<[THREE.Vector3, THREE.Vector3, THREE.Vector3, number]> = [
+    [new THREE.Vector3(-1.45, -0.32, -0.45), new THREE.Vector3(-1.28, 0.45, -0.35), new THREE.Vector3(-0.92, 0.95, -0.22), 0x10b981],
+    [new THREE.Vector3(-0.18, 0.72, -0.34), new THREE.Vector3(-0.22, 0.96, -0.4), new THREE.Vector3(-0.26, 0.98, -0.35), 0x2678c5],
+    [new THREE.Vector3(-0.18, 0.72, 0.12), new THREE.Vector3(0.0, 1.02, -0.18), new THREE.Vector3(0.06, 0.96, -0.38), 0x38bdf8],
+    [new THREE.Vector3(1.45, -0.32, -0.45), new THREE.Vector3(1.26, 0.48, -0.3), new THREE.Vector3(0.95, 0.95, -0.2), 0x2678c5],
   ];
 
-  const beadGeo = new THREE.SphereGeometry(0.068, 12, 12);
-  conduitRoutes.forEach(([start, end], idx) => {
-    const lineGeo = new THREE.BufferGeometry().setFromPoints([start, end]);
-    const lineMat = registerOpacity(new THREE.LineBasicMaterial({ color: 0x2678c5 }), 0.78);
-    group.add(new THREE.Line(lineGeo, lineMat));
+  const streamBeadGeo = new THREE.SphereGeometry(0.062, 12, 12);
+  streamDefs.forEach(([v0, v1, v2, col], idx) => {
+    const curve = new THREE.QuadraticBezierCurve3(v0, v1, v2);
+    const lineGeo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(20));
+    group.add(
+      new THREE.Line(
+        lineGeo,
+        registerOpacity(new THREE.LineBasicMaterial({ color: col }), 0.55),
+      ),
+    );
 
-    const beadMat = registerOpacity(new THREE.MeshBasicMaterial({ color: 0x38bdf8 }), 0.98);
-    const bead = new THREE.Mesh(beadGeo, beadMat);
-    group.add(bead);
-    tipsConduitBeads.push({ mesh: bead, start, end, phase: idx * 0.27 });
+    const mesh = new THREE.Mesh(
+      streamBeadGeo,
+      registerOpacity(new THREE.MeshBasicMaterial({ color: 0x38bdf8 }), 0.98),
+    );
+    group.add(mesh);
+    tipsStreamPulses.push({
+      mesh,
+      curve,
+      offset: idx * 0.24,
+      speed: 0.52 + (idx % 2) * 0.12,
+    });
   });
 
   return group;
@@ -348,7 +678,6 @@ function buildTipsScadaRig(): THREE.Group {
 
 /**
  * MODEL 02 · i-Vision (Machine-Vision Camera & Detection Rig)
- * Industrial camera + translucent indigo scan frustum + conveyor rail + inspected part + 3D bounding box + neural planes.
  */
 function buildVisionCameraRig(): THREE.Group {
   const group = new THREE.Group();
@@ -358,12 +687,10 @@ function buildVisionCameraRig(): THREE.Group {
   visionNeuralPlanes.length = 0;
   visionConveyorRollers.length = 0;
 
-  // Base Conveyor Frame & Guide Rails
   addBoxWithEdges(group, 4.3, 0.18, 1.38, 0, -0.68, 0.15, 0xe2e8f0, 0.96, 0x64748b, 0.55);
   addBoxWithEdges(group, 4.3, 0.12, 0.08, 0, -0.53, 0.8, 0x0f172a, 0.9, 0x4f46e5, 0.5);
   addBoxWithEdges(group, 4.3, 0.12, 0.08, 0, -0.53, -0.5, 0x0f172a, 0.9, 0x4f46e5, 0.5);
 
-  // Conveyor rollers
   const rollerGeo = new THREE.CylinderGeometry(0.065, 0.065, 1.18, 14);
   const rollerMat = registerOpacity(
     new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35, metalness: 0.55 }),
@@ -377,7 +704,6 @@ function buildVisionCameraRig(): THREE.Group {
     visionConveyorRollers.push(roller);
   }
 
-  // Inspected Industrial Part on Conveyor + Live 3D Wireframe Bounding Box
   visionPartGroup = new THREE.Group();
   visionPartGroup.position.set(0, -0.26, 0.15);
   group.add(visionPartGroup);
@@ -391,12 +717,10 @@ function buildVisionCameraRig(): THREE.Group {
   visionBBox.position.y = 0.08;
   visionPartGroup.add(visionBBox);
 
-  // Overhead Camera Gantry Mast + Stylized 3D Industrial Machine-Vision Camera
   addBoxWithEdges(group, 0.18, 2.35, 0.18, -1.42, 0.48, -0.56, 0x334155, 0.95, 0x64748b, 0.55);
   addBoxWithEdges(group, 1.62, 0.14, 0.18, -0.68, 1.58, -0.56, 0x334155, 0.95, 0x64748b, 0.55);
   addBoxWithEdges(group, 0.16, 0.14, 0.78, 0, 1.58, -0.2, 0x334155, 0.95, 0x64748b, 0.55);
 
-  // Camera Body
   addBoxWithEdges(group, 0.58, 0.42, 0.54, 0, 1.38, 0.15, 0x0f172a, 0.98, 0x4f46e5, 0.9);
   const lensMesh = new THREE.Mesh(
     new THREE.CylinderGeometry(0.18, 0.22, 0.24, 24),
@@ -416,7 +740,6 @@ function buildVisionCameraRig(): THREE.Group {
   lensRing.position.set(0, 0.95, 0.15);
   group.add(lensRing);
 
-  // Translucent Indigo Laser / Vision Scan Frustum (4-Sided Optical Pyramid)
   const frustumGeo = new THREE.ConeGeometry(1.06, 1.52, 4, 1, true);
   const frustumMat = registerOpacity(
     new THREE.MeshBasicMaterial({
@@ -439,7 +762,6 @@ function buildVisionCameraRig(): THREE.Group {
   frustumEdges.rotation.copy(frustum.rotation);
   group.add(frustumEdges);
 
-  // Moving Horizontal Optical Laser Scan Plane inside Frustum
   visionScanPlane = new THREE.Mesh(
     new THREE.PlaneGeometry(1.26, 1.06),
     registerOpacity(
@@ -455,7 +777,6 @@ function buildVisionCameraRig(): THREE.Group {
   visionScanPlane.position.set(0, 0.25, 0.15);
   group.add(visionScanPlane);
 
-  // 3 Floating Neural-Layer Inference Planes beside the Camera Rig
   for (let i = 0; i < 3; i += 1) {
     const planeGeo = new THREE.PlaneGeometry(0.86, 0.62);
     const planeMat = registerOpacity(
@@ -486,146 +807,206 @@ function buildVisionCameraRig(): THREE.Group {
 }
 
 /**
- * MODEL 03 · i-Assist (100% On-Premise Air-Gapped Edge-AI Core & Voice Waveforms)
- * Isometric compute cube + protective translucent air-gap ring + animated 3D acoustic voice-wave rings + EN/हि/日本語 badges.
+ * MODEL 03 · i-Assist (Recognizable 3D Voice-AI Acoustic Core + Multilingual Holographic Chat Bubbles)
+ * Multi-ring pulsing acoustic waveform orb (#0D9488 + #2678C5) + radial equalizer bars + air-gapped lock base
+ * + 3 floating 3D-tilted multilingual dialogue cards (English, Hindi, Japanese) with animated typing/equalizer bars.
  */
-function buildAssistEdgeAiRig(): THREE.Group {
+function buildAssistVoiceAiRig(): THREE.Group {
   const group = new THREE.Group();
-  group.position.y = -0.1;
+  group.position.y = -0.18;
 
-  assistWaveRings.length = 0;
-  assistLangSprites.length = 0;
+  assistOrbRings.length = 0;
+  assistEqBars.length = 0;
+  assistChatCards.length = 0;
 
-  // Isometric Local AI Compute Cube (Layered Matte Core + Translucent Teal Glass Housing)
-  assistCubeCore = addBoxWithEdges(
-    group,
-    1.12,
-    1.12,
-    1.12,
-    0,
-    0.1,
-    0,
-    0x0f172a,
-    0.96,
-    0x14b8a6,
-    0.92,
+  // 1. Clean Air-Gapped Local-Server Lock Base Underneath (Zero Solid Black Cube!)
+  const basePlinth = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.18, 1.38, 0.22, 48),
+    registerOpacity(
+      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.28, metalness: 0.32 }),
+      0.98,
+    ),
   );
-  assistCubeCore.rotation.y = Math.PI * 0.25;
+  basePlinth.position.y = -1.06;
+  group.add(basePlinth);
 
-  // Outer Translucent Glass Containment Shell around the compute cube
-  const outerShell = addBoxWithEdges(
-    group,
-    1.46,
-    1.46,
-    1.46,
-    0,
-    0.1,
-    0,
-    0x0d9488,
-    0.14,
-    0x0d9488,
-    0.72,
+  const lockDisc = new THREE.Mesh(
+    new THREE.CircleGeometry(0.92, 48),
+    registerOpacity(
+      new THREE.MeshBasicMaterial({ map: createLockBaseDiscTexture() }),
+      0.98,
+    ),
   );
-  outerShell.rotation.y = Math.PI * 0.25;
+  lockDisc.rotation.x = -Math.PI / 2;
+  lockDisc.position.y = -0.945;
+  group.add(lockDisc);
 
-  // Inner Glowing Emerald Heart
-  const heart = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.38, 0),
+  // Protective Air-Gap Containment Ring encircling the lock base
+  assistShieldRing = new THREE.Group();
+  assistShieldRing.position.y = -0.92;
+  group.add(assistShieldRing);
+
+  const shieldTorus = new THREE.Mesh(
+    new THREE.TorusGeometry(1.52, 0.032, 12, 64),
+    registerOpacity(new THREE.MeshBasicMaterial({ color: 0x0d9488 }), 0.78),
+  );
+  shieldTorus.rotation.x = Math.PI / 2;
+  assistShieldRing.add(shieldTorus);
+
+  // 2. Central AI Voice Core: Organically Pulsing Multi-Ring Acoustic Waveform Orb
+  const orbCenterY = 0.24;
+
+  // Soft glowing inner voice orb aura
+  const auraTex = createSoftGlowTexture(
+    'rgba(255,255,255,0.95)',
+    'rgba(20,184,166,0.68)',
+    'rgba(38,120,197,0.22)',
+  );
+  assistCoreGlowSprite = new THREE.Sprite(
+    registerOpacity(
+      new THREE.SpriteMaterial({
+        map: auraTex,
+        depthWrite: false,
+      }),
+      0.92,
+    ),
+  );
+  assistCoreGlowSprite.position.y = orbCenterY;
+  assistCoreGlowSprite.scale.set(1.72, 1.72, 1);
+  group.add(assistCoreGlowSprite);
+
+  // Inner faceted acoustic core crystal
+  const innerVoiceHeart = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(0.36, 1),
     registerOpacity(
       new THREE.MeshStandardMaterial({
         color: 0x0d9488,
         emissive: 0x14b8a6,
-        emissiveIntensity: 0.75,
+        emissiveIntensity: 0.72,
         roughness: 0.2,
+        metalness: 0.3,
+        flatShading: true,
       }),
       0.95,
     ),
   );
-  heart.position.y = 0.1;
-  group.add(heart);
+  innerVoiceHeart.position.y = orbCenterY;
+  group.add(innerVoiceHeart);
 
-  // Protective Translucent Air-Gap Shield Ring Encircling the Core
-  assistAirGapRing = new THREE.Group();
-  assistAirGapRing.position.y = 0.1;
-  group.add(assistAirGapRing);
-
-  const shieldTorus = new THREE.Mesh(
-    new THREE.TorusGeometry(1.78, 0.055, 16, 72),
-    registerOpacity(
-      new THREE.MeshStandardMaterial({
-        color: 0x0d9488,
-        emissive: 0x0d9488,
-        emissiveIntensity: 0.22,
-        roughness: 0.25,
-        metalness: 0.35,
-      }),
-      0.84,
-    ),
-  );
-  shieldTorus.rotation.x = Math.PI / 2;
-  assistAirGapRing.add(shieldTorus);
-
-  // Translucent vertical security barrier band around air-gap perimeter
-  const shieldBand = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.78, 1.78, 0.42, 48, 1, true),
-    registerOpacity(
-      new THREE.MeshBasicMaterial({
-        color: 0x0d9488,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      }),
-      0.11,
-    ),
-  );
-  assistAirGapRing.add(shieldBand);
-
-  // 12 precision perimeter lock ticks along the air-gap ring
-  const tickGeo = new THREE.BoxGeometry(0.06, 0.18, 0.06);
-  const tickMat = registerOpacity(new THREE.MeshBasicMaterial({ color: 0x2678c5 }), 0.9);
-  for (let i = 0; i < 12; i += 1) {
-    const a = (i / 12) * Math.PI * 2;
-    const tick = new THREE.Mesh(tickGeo, tickMat);
-    tick.position.set(Math.cos(a) * 1.78, 0, Math.sin(a) * 1.78);
-    assistAirGapRing.add(tick);
-  }
-
-  // 4 Animated Concentric 3D Acoustic Voice-Wave Rings Rippling Horizontally Around Core
-  const SEGMENTS = 72;
-  for (let rIdx = 0; rIdx < 4; rIdx += 1) {
-    const baseRadius = 1.24 + rIdx * 0.38;
-    const pts = Array.from({ length: SEGMENTS }, (_, s) => {
-      const a = (s / SEGMENTS) * Math.PI * 2;
-      return new THREE.Vector3(Math.cos(a) * baseRadius, 0, Math.sin(a) * baseRadius);
-    });
-    const waveGeo = new THREE.BufferGeometry().setFromPoints(pts);
-    const waveMat = registerOpacity(
-      new THREE.LineBasicMaterial({ color: rIdx % 2 === 0 ? 0x0d9488 : 0x2678c5 }),
-      0.72 - rIdx * 0.11,
-    );
-    const waveLine = new THREE.LineLoop(waveGeo, waveMat);
-    waveLine.position.y = -0.58;
-    group.add(waveLine);
-    assistWaveRings.push({ line: waveLine, baseRadius, phase: rIdx * 1.15 });
-  }
-
-  // Subtle Floating Multilingual Badges (EN · हि · 日本語)
-  const langs = [
-    { glyph: 'EN', sub: 'ENGLISH', angle: -0.45, y: 1.02 },
-    { glyph: 'हि', sub: 'HINDI', angle: 1.75, y: 0.72 },
-    { glyph: '日本語', sub: 'JAPANESE', angle: 3.85, y: 0.96 },
+  // 6 Intersecting Organic 3D Acoustic Waveform Rings around the Voice Orb
+  const RING_SEGS = 72;
+  const ringConfigs = [
+    { r: 0.86, tx: 0.25, tz: 0.15, col: 0x0d9488, phase: 0.0 },
+    { r: 0.94, tx: 1.05, tz: -0.35, col: 0x2678c5, phase: 1.1 },
+    { r: 0.98, tx: -0.95, tz: 0.55, col: 0x14b8a6, phase: 2.2 },
+    { r: 1.05, tx: 0.65, tz: 1.15, col: 0x38bdf8, phase: 3.3 },
+    { r: 1.12, tx: -0.4, tz: -1.1, col: 0x0d9488, phase: 4.4 },
+    { r: 1.2, tx: 1.45, tz: 0.22, col: 0x2678c5, phase: 5.5 },
   ];
 
-  langs.forEach((item) => {
-    const tex = createLanguageBadgeTexture(item.glyph, item.sub);
-    const mat = registerOpacity(new THREE.SpriteMaterial({ map: tex, depthWrite: false }), 0.98);
-    const sprite = new THREE.Sprite(mat);
-    sprite.scale.set(0.92, 0.47, 1);
-    group.add(sprite);
-    assistLangSprites.push({
-      sprite,
-      angleOffset: item.angle,
+  ringConfigs.forEach((cfg) => {
+    const pts = Array.from({ length: RING_SEGS }, (_, i) => {
+      const a = (i / RING_SEGS) * Math.PI * 2;
+      return new THREE.Vector3(Math.cos(a) * cfg.r, 0, Math.sin(a) * cfg.r);
+    });
+    const line = new THREE.LineLoop(
+      new THREE.BufferGeometry().setFromPoints(pts),
+      registerOpacity(new THREE.LineBasicMaterial({ color: cfg.col }), 0.84),
+    );
+    line.position.y = orbCenterY;
+    line.rotation.set(cfg.tx, 0, cfg.tz);
+    group.add(line);
+    assistOrbRings.push({
+      line,
+      radius: cfg.r,
+      tiltX: cfg.tx,
+      tiltZ: cfg.tz,
+      phase: cfg.phase,
+    });
+  });
+
+  // 32 Radial Animated 3D Sound-Bar Equalizer Pillars Around the Voice Orb Equator
+  const EQ_COUNT = 32;
+  const eqGeo = new THREE.BoxGeometry(0.055, 1, 0.055);
+  for (let i = 0; i < EQ_COUNT; i += 1) {
+    const angle = (i / EQ_COUNT) * Math.PI * 2;
+    const barMat = registerOpacity(
+      new THREE.MeshBasicMaterial({ color: i % 3 === 0 ? 0x2678c5 : 0x0d9488 }),
+      0.88,
+    );
+    const bar = new THREE.Mesh(eqGeo, barMat);
+    bar.position.set(Math.cos(angle) * 1.32, orbCenterY, Math.sin(angle) * 1.32);
+    bar.scale.y = 0.25;
+    group.add(bar);
+    assistEqBars.push({ mesh: bar, angle, phase: i * 0.42 });
+  }
+
+  // 3. Three Floating 3D-Tilted Multilingual Holographic Dialogue Cards (English, Hindi, Japanese)
+  const dialogueCards = [
+    {
+      langTag: 'ENGLISH · VOICE',
+      phrase: '"Check Line 2 OEE"',
+      accentHex: '#0D9488',
+      accentNum: 0x0d9488,
+      angle: -0.42,
       radius: 2.08,
-      baseY: item.y,
+      y: 1.06,
+    },
+    {
+      langTag: 'हिन्दी · CHAT',
+      phrase: '"लाइन 2 की स्थिति?"',
+      accentHex: '#2678C5',
+      accentNum: 0x2678c5,
+      angle: 1.68,
+      radius: 2.08,
+      y: 0.62,
+    },
+    {
+      langTag: '日本語 · VOICE',
+      phrase: '"ライン稼働率を確認"',
+      accentHex: '#0284C7',
+      accentNum: 0x0284c7,
+      angle: 3.78,
+      radius: 2.08,
+      y: 0.94,
+    },
+  ];
+
+  const cardGeo = new THREE.PlaneGeometry(1.88, 0.8);
+  const miniBarGeo = new THREE.BoxGeometry(0.05, 1, 0.03);
+
+  dialogueCards.forEach((cfg) => {
+    const cardGroup = new THREE.Group();
+    const tex = createMultilingualChatCardTexture(cfg.langTag, cfg.phrase, cfg.accentHex);
+    const cardMesh = new THREE.Mesh(
+      cardGeo,
+      registerOpacity(
+        new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }),
+        0.98,
+      ),
+    );
+    cardGroup.add(cardMesh);
+
+    // 5 animated miniature voice equalizer bars sitting cleanly along bottom-right of each holographic dialogue card
+    const eqBars: THREE.Mesh[] = [];
+    for (let b = 0; b < 5; b += 1) {
+      const bm = new THREE.Mesh(
+        miniBarGeo,
+        registerOpacity(new THREE.MeshBasicMaterial({ color: cfg.accentNum }), 0.92),
+      );
+      bm.position.set(0.42 + b * 0.095, -0.18, 0.03);
+      bm.scale.y = 0.08;
+      cardGroup.add(bm);
+      eqBars.push(bm);
+    }
+
+    group.add(cardGroup);
+    assistChatCards.push({
+      group: cardGroup,
+      eqBars,
+      angleOffset: cfg.angle,
+      radius: cfg.radius,
+      baseY: cfg.y,
     });
   });
 
@@ -634,16 +1015,16 @@ function buildAssistEdgeAiRig(): THREE.Group {
 
 function disposeScene(root: THREE.Object3D): void {
   root.traverse((obj) => {
-    const anyObj = obj as THREE.Mesh | THREE.Points | THREE.LineSegments | THREE.Sprite;
+    const anyObj = obj as THREE.Mesh | THREE.Points | THREE.Line | THREE.LineSegments | THREE.Sprite;
     if (anyObj.geometry) anyObj.geometry.dispose();
     const mat = anyObj.material;
     if (Array.isArray(mat)) {
       mat.forEach((m) => {
-        (m as THREE.SpriteMaterial).map?.dispose();
+        (m as THREE.SpriteMaterial | THREE.MeshBasicMaterial).map?.dispose();
         m.dispose();
       });
     } else if (mat) {
-      (mat as THREE.SpriteMaterial).map?.dispose();
+      (mat as THREE.SpriteMaterial | THREE.MeshBasicMaterial).map?.dispose();
       mat.dispose();
     }
   });
@@ -666,15 +1047,15 @@ function initThree(): void {
     scene.background = null;
 
     camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 60);
-    camera.position.set(0, 2.05, 6.75);
-    camera.lookAt(0, 0.05, 0);
+    camera.position.set(0, 1.95, 7.15);
+    camera.lookAt(0, 0.15, 0);
 
     renderer = new THREE.WebGLRenderer({
       antialias: true,
       alpha: true,
       powerPreference: 'high-performance',
     });
-    renderer.setPixelRatio(getRecommendedPixelRatio());
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height, false);
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
@@ -683,7 +1064,6 @@ function initThree(): void {
     mount.innerHTML = '';
     mount.appendChild(renderer.domElement);
 
-    // Clean MNC Studio Lighting
     scene.add(new THREE.AmbientLight(0xffffff, 1.25));
     const keyLight = new THREE.DirectionalLight(0xf8fafc, 1.45);
     keyLight.position.set(5, 8, 6);
@@ -696,9 +1076,9 @@ function initThree(): void {
     morphRoot = new THREE.Group();
     scene.add(morphRoot);
 
-    tipsGroup = buildTipsScadaRig();
+    tipsGroup = buildTipsScadaDigitalTwin();
     visionGroup = buildVisionCameraRig();
-    assistGroup = buildAssistEdgeAiRig();
+    assistGroup = buildAssistVoiceAiRig();
 
     morphRoot.add(tipsGroup);
     morphRoot.add(visionGroup);
@@ -720,7 +1100,7 @@ function initThree(): void {
       const h = Math.max(1, Math.floor(entry.contentRect.height));
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setPixelRatio(getRecommendedPixelRatio());
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(w, h, false);
       renderer.render(scene, camera);
     });
@@ -766,38 +1146,64 @@ function initThree(): void {
 
       if (!reduced) {
         morphRoot.rotation.y =
-          Math.sin(elapsed * 0.35) * 0.16 + smoothNx * 0.34 + smoothDragYaw;
-        morphRoot.rotation.x = smoothNy * 0.16 + smoothDragPitch;
+          Math.sin(elapsed * 0.32) * 0.14 + smoothNx * 0.32 + smoothDragYaw;
+        morphRoot.rotation.x = smoothNy * 0.14 + smoothDragPitch;
       }
 
-      // 01 · i-TIPS SCADA Animation
+      // 01 · i-TIPS SCADA Digital Twin Animation
       if (tipsGroup) {
-        const s = 0.84 + weights.tips * 0.16;
+        const s = 0.85 + weights.tips * 0.15;
         tipsGroup.scale.setScalar(s);
-        tipsGroup.position.y = -0.32 - (1 - weights.tips) * 0.3;
+        tipsGroup.position.y = -0.35 - (1 - weights.tips) * 0.3;
         setGroupOpacity(tipsGroup, weights.tips);
 
         if (weights.tips > 0.02 && !reduced) {
-          oeeBars.forEach((b) => {
-            const h = b.baseH + Math.sin(elapsed * 1.85 + b.phase) * 0.24;
-            b.mesh.scale.y = Math.max(0.28, h);
-            b.mesh.position.y = -0.35 + b.mesh.scale.y / 2;
-            b.cap.position.y = -0.35 + b.mesh.scale.y + 0.03;
+          tipsWorkpieces.forEach((wp) => {
+            const u = (((elapsed * 0.16 + wp.offset) % 1) + 1) % 1;
+            wp.group.position.x = -2.1 + u * 4.2;
           });
-          tipsLeds.forEach((led, idx) => {
-            const pulse = 0.45 + 0.55 * Math.sin(elapsed * 3.4 + idx * 0.9);
+          tipsRollers.forEach((r) => {
+            r.rotation.z = -elapsed * 2.1;
+          });
+          tipsProbeLeds.forEach((led, idx) => {
+            const pulse = 0.45 + 0.55 * Math.sin(elapsed * 3.8 + idx * 1.1);
             (led.material as THREE.MeshBasicMaterial).opacity = pulse * weights.tips;
           });
-          tipsConduitBeads.forEach((bead) => {
-            const u = (((elapsed * 0.48 + bead.phase) % 1) + 1) % 1;
-            bead.mesh.position.lerpVectors(bead.start, bead.end, u);
+          tipsHealthLights.forEach((hl, idx) => {
+            const pulse = 0.5 + 0.5 * Math.sin(elapsed * 2.8 + idx * 0.9);
+            (hl.material as THREE.MeshBasicMaterial).opacity = pulse * weights.tips;
           });
+          tipsStreamPulses.forEach((sp) => {
+            const u = (((elapsed * sp.speed + sp.offset) % 1) + 1) % 1;
+            sp.mesh.position.copy(sp.curve.getPoint(u));
+          });
+          if (tipsOeeArcRing) {
+            tipsOeeArcRing.rotation.z = Math.sin(elapsed * 0.9) * 0.08;
+          }
+          // Live animated 3D waveform curves across the curved HMI arc
+          const arcR = 2.57;
+          if (tipsWaveLineA && tipsWaveLineB) {
+            const attrA = tipsWaveLineA.geometry.getAttribute('position') as THREE.BufferAttribute;
+            const attrB = tipsWaveLineB.geometry.getAttribute('position') as THREE.BufferAttribute;
+            for (let i = 0; i < attrA.count; i += 1) {
+              const u = i / (attrA.count - 1);
+              const angle = Math.PI - 0.32 + u * 0.64;
+              const x = Math.sin(angle) * arcR;
+              const z = 2.25 + Math.cos(angle) * arcR;
+              const yA = 1.44 + Math.sin(u * 10 - elapsed * 3.2) * 0.14 + Math.cos(u * 5 + elapsed * 1.8) * 0.06;
+              const yB = 1.24 + Math.cos(u * 8 - elapsed * 2.4) * 0.1 + Math.sin(u * 6 + elapsed * 1.5) * 0.05;
+              attrA.setXYZ(i, x, yA, z);
+              attrB.setXYZ(i, x, yB, z);
+            }
+            attrA.needsUpdate = true;
+            attrB.needsUpdate = true;
+          }
         }
       }
 
       // 02 · i-Vision Machine-Vision Animation
       if (visionGroup) {
-        const s = 0.84 + weights.vision * 0.16;
+        const s = 0.85 + weights.vision * 0.15;
         visionGroup.scale.setScalar(s);
         visionGroup.position.y = -0.24 - (1 - weights.vision) * 0.3;
         setGroupOpacity(visionGroup, weights.vision);
@@ -805,15 +1211,12 @@ function initThree(): void {
         if (weights.vision > 0.02 && !reduced) {
           const cycle = (elapsed * 0.22) % 1;
           const partX = -1.75 + cycle * 3.5;
-          if (visionPartGroup) {
-            visionPartGroup.position.x = partX;
-          }
+          if (visionPartGroup) visionPartGroup.position.x = partX;
           const inScanZone = Math.abs(partX) < 0.88;
           if (visionBBox) {
-            const pulse = inScanZone ? 0.95 : 0.28;
-            (visionBBox.material as THREE.LineBasicMaterial).opacity = pulse * weights.vision;
-            const bScale = inScanZone ? 1 + Math.sin(elapsed * 7) * 0.02 : 0.96;
-            visionBBox.scale.setScalar(bScale);
+            (visionBBox.material as THREE.LineBasicMaterial).opacity =
+              (inScanZone ? 0.95 : 0.28) * weights.vision;
+            visionBBox.scale.setScalar(inScanZone ? 1 + Math.sin(elapsed * 7) * 0.02 : 0.96);
           }
           if (visionScanPlane) {
             const scanU = 0.5 + Math.sin(elapsed * 2.4) * 0.5;
@@ -830,41 +1233,61 @@ function initThree(): void {
         }
       }
 
-      // 03 · i-Assist Air-Gapped Edge-AI Core & Voice Waveforms Animation
+      // 03 · i-Assist Voice-AI Acoustic Orb & Multilingual Holographic Cards Animation
       if (assistGroup) {
-        const s = 0.84 + weights.assist * 0.16;
+        const s = 0.85 + weights.assist * 0.15;
         assistGroup.scale.setScalar(s);
-        assistGroup.position.y = -0.1 - (1 - weights.assist) * 0.3;
+        assistGroup.position.y = -0.18 - (1 - weights.assist) * 0.3;
         setGroupOpacity(assistGroup, weights.assist);
 
         if (weights.assist > 0.02 && !reduced) {
-          if (assistCubeCore) {
-            assistCubeCore.rotation.y = Math.PI * 0.25 + elapsed * 0.28;
+          if (assistShieldRing) {
+            assistShieldRing.rotation.y = -elapsed * 0.25;
           }
-          if (assistAirGapRing) {
-            assistAirGapRing.rotation.y = -elapsed * 0.22;
+          if (assistCoreGlowSprite) {
+            const gs = 1.65 + Math.sin(elapsed * 2.8) * 0.14;
+            assistCoreGlowSprite.scale.set(gs, gs, 1);
           }
-          assistWaveRings.forEach((ring, rIdx) => {
+          // Organic acoustic waveform modulation on all 6 orb rings
+          assistOrbRings.forEach((ring, rIdx) => {
+            ring.line.rotation.y = elapsed * (rIdx % 2 === 0 ? 0.32 : -0.26);
             const attr = ring.line.geometry.getAttribute('position') as THREE.BufferAttribute;
             const count = attr.count;
             for (let k = 0; k < count; k += 1) {
               const a = (k / count) * Math.PI * 2;
-              const voiceAmp =
-                Math.sin(a * 6 + elapsed * 3.8 + ring.phase) * 0.075 +
-                Math.cos(a * 3 - elapsed * 2.5) * 0.045;
-              const radialBreath = 1 + Math.sin(elapsed * 2.2 - rIdx * 0.7) * 0.05;
-              const r = ring.baseRadius * radialBreath;
-              attr.setXYZ(k, Math.cos(a) * r, voiceAmp, Math.sin(a) * r);
+              const amp =
+                Math.sin(a * 5 + elapsed * 4.2 + ring.phase) * 0.06 +
+                Math.cos(a * 3 - elapsed * 2.9 + ring.phase) * 0.04;
+              const r = ring.radius + amp;
+              attr.setXYZ(k, Math.cos(a) * r, amp * 0.6, Math.sin(a) * r);
             }
             attr.needsUpdate = true;
           });
-          assistLangSprites.forEach((badge, idx) => {
-            const a = badge.angleOffset + elapsed * 0.22;
-            badge.sprite.position.set(
-              Math.cos(a) * badge.radius,
-              badge.baseY + Math.sin(elapsed * 1.8 + idx * 2.1) * 0.09,
-              Math.sin(a) * badge.radius,
-            );
+          // Radial voice equalizer bars pulsing around orb equator
+          assistEqBars.forEach((b) => {
+            const h =
+              0.16 +
+              Math.abs(
+                Math.sin(elapsed * 4.8 + b.phase) * 0.38 +
+                  Math.cos(elapsed * 2.7 - b.phase * 1.4) * 0.18,
+              );
+            b.mesh.scale.y = h;
+          });
+          // Floating 3D-tilted multilingual dialogue cards orbiting smoothly and gently facing viewer
+          assistChatCards.forEach((card, idx) => {
+            const a = card.angleOffset + elapsed * 0.18;
+            const cx = Math.cos(a) * card.radius;
+            const cz = Math.sin(a) * card.radius;
+            const cy = card.baseY + Math.sin(elapsed * 1.7 + idx * 2.1) * 0.08;
+            card.group.position.set(cx, cy, cz);
+            // Slight graceful 3D outward tilt while remaining clearly readable toward camera
+            card.group.rotation.y = -morphRoot!.rotation.y + Math.sin(a) * 0.18;
+            card.group.rotation.x = -0.08;
+
+            card.eqBars.forEach((bar, bIdx) => {
+              const bh = 0.06 + Math.abs(Math.sin(elapsed * 5.6 + idx * 1.9 + bIdx * 0.85)) * 0.16;
+              bar.scale.y = bh;
+            });
           });
         }
       }
@@ -897,13 +1320,16 @@ onUnmounted(() => {
   if (renderer?.domElement?.parentNode) {
     renderer.domElement.parentNode.removeChild(renderer.domElement);
   }
-  oeeBars.length = 0;
-  tipsLeds.length = 0;
-  tipsConduitBeads.length = 0;
+  tipsWorkpieces.length = 0;
+  tipsRollers.length = 0;
+  tipsProbeLeds.length = 0;
+  tipsHealthLights.length = 0;
+  tipsStreamPulses.length = 0;
   visionNeuralPlanes.length = 0;
   visionConveyorRollers.length = 0;
-  assistWaveRings.length = 0;
-  assistLangSprites.length = 0;
+  assistOrbRings.length = 0;
+  assistEqBars.length = 0;
+  assistChatCards.length = 0;
 });
 </script>
 
@@ -975,9 +1401,7 @@ onUnmounted(() => {
     >
       <svg viewBox="0 0 260 260" class="w-56 h-56" fill="none" aria-hidden="true">
         <rect x="44" y="64" width="172" height="132" rx="14" :stroke="activeHud.accentHex" stroke-width="1.6" />
-        <line x1="76" y1="164" x2="76" y2="108" :stroke="activeHud.accentHex" stroke-width="10" stroke-linecap="round" />
-        <line x1="130" y1="164" x2="130" y2="90" :stroke="activeHud.accentHex" stroke-width="10" stroke-linecap="round" />
-        <line x1="184" y1="164" x2="184" y2="118" :stroke="activeHud.accentHex" stroke-width="10" stroke-linecap="round" />
+        <circle cx="130" cy="130" r="46" :stroke="activeHud.accentHex" stroke-width="4" stroke-dasharray="220 60" />
       </svg>
     </div>
 

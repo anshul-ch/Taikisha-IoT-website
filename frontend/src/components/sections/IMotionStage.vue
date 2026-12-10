@@ -137,11 +137,12 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <!-- Dedicated Crisp White (#FFFFFF) 220vh Sticky Specimen Stage Directly Below XR -->
+  <!-- Dedicated Crisp White (#FFFFFF) 220vh Sticky Specimen Curtain Rising Cleanly Over XR -->
   <div
     id="i-motion"
     ref="motionTrackRef"
-    class="scroll-mt-20 relative bg-white text-[#0F172A] border-t border-[#E2E8F0]"
+    data-curtain-section="i-motion"
+    class="scroll-mt-20 relative z-[45] -mt-6 bg-white text-[#0F172A] border-t border-[#E2E8F0] shadow-[0_-24px_60px_-20px_rgba(2,6,23,0.42)]"
     :class="useStickyDesktop ? 'lg:h-[220vh]' : ''"
   >
     <div
@@ -152,7 +153,8 @@ onUnmounted(() => {
           : 'py-20 md:py-24'
       "
     >
-      <div data-section-reveal class="taikisha-container relative z-10 w-full">
+      <div data-recede-layer class="w-full will-change-transform">
+        <div data-focus-wipe class="taikisha-container relative z-10 w-full">
         <!-- Asymmetric 12-Col Specimen Split: Left 7 Cols #F4F7FB 3D Studio + Right 5 Cols Plate Callouts & Expandable + Rows -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 xl:gap-14 items-center">
           <!-- Left 7 Cols: Clean Light #F4F7FB 3D Studio Viewport with Clip-Path Wipe Reveal -->
@@ -285,6 +287,7 @@ onUnmounted(() => {
               </div>
             </div>
           </div>
+        </div>
         </div>
       </div>
     </div>

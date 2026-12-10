@@ -863,7 +863,7 @@ onUnmounted(() => {
       ref="wrapperRef"
       :class="
         isFullscreen
-          ? 'fixed inset-0 z-[80] w-screen h-screen bg-[#0B111E] overflow-hidden flex flex-col'
+          ? 'fixed inset-0 z-[95] w-screen h-screen bg-[#0B111E] overflow-hidden flex flex-col'
           : 'relative w-full h-full bg-[#0B111E] overflow-hidden flex flex-col'
       "
       :style="clipMode && !isFullscreen ? undefined : mobileFrameStyle"

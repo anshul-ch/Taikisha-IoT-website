@@ -27,8 +27,11 @@ async function jumpToHomeSection(sectionId: string): Promise<void> {
 </script>
 
 <template>
-  <!-- Executive Graphite Dark (#0B111E) 4-Column Footer with taikisha-blue-white.png (NO Back-to-Top Button) -->
-  <footer class="relative z-20 bg-[#0B111E] text-[#94A3B8] border-t border-white/[0.10]">
+  <!-- Executive Graphite Dark (#0B111E) 4-Column Footer Curtain with taikisha-blue-white.png (NO Back-to-Top Button) -->
+  <footer
+    class="relative z-[70] bg-[#0B111E] text-[#94A3B8] border-t border-white/[0.10] shadow-[0_-24px_60px_-20px_rgba(2,6,23,0.45)]"
+    :class="route.path === '/' ? '-mt-6' : ''"
+  >
     <div class="taikisha-container py-16">
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-10 lg:gap-8">
         <!-- Column 1: Brand & Engineering Centers -->

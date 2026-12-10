@@ -109,7 +109,7 @@ onUnmounted(() => {
   <nav
     v-if="isVisible"
     aria-label="Page section ruler"
-    class="hidden xl:flex fixed right-4 2xl:right-6 top-1/2 -translate-y-1/2 z-40 flex-col items-end gap-1 select-none transition-opacity duration-300"
+    class="hidden xl:flex fixed right-4 2xl:right-6 top-1/2 -translate-y-1/2 z-[85] flex-col items-end gap-1 select-none transition-opacity duration-300"
   >
     <!-- Live Scroll Depth Readout -->
     <div

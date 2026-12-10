@@ -226,10 +226,11 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <!-- Cool-Ice Light (#F4F7FB) Sticky 380vh Products Stage: Left 6 Cols Hairline Specs + Right 6 Cols Live Morphing 3D -->
+  <!-- Cool-Ice Light (#F4F7FB) Sticky 380vh Products Stage: Layered Curtain Overlap + Outgoing Depth-Recede Inside Sticky Viewport -->
   <section
     id="products"
-    class="scroll-mt-20 relative bg-[#F4F7FB] text-[#0F172A] border-b border-[#E2E8F0]"
+    data-curtain-section="products"
+    class="scroll-mt-20 relative z-[30] -mt-6 bg-[#F4F7FB] text-[#0F172A] border-t border-[#E2E8F0] shadow-[0_-24px_60px_-20px_rgba(11,17,30,0.28)]"
     aria-label="Taikisha India IoT Products"
   >
     <div
@@ -245,7 +246,8 @@ onUnmounted(() => {
             : ''
         "
       >
-        <div data-section-reveal class="taikisha-container w-full relative z-10">
+        <div data-recede-layer class="w-full will-change-transform">
+          <div data-focus-wipe class="taikisha-container w-full relative z-10">
           <!-- Asymmetric 12-Col Split: Left 6 Cols Numbered Hairline Rows & Specs + Right 6 Cols Live Morphing 3D -->
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 xl:gap-12 items-center">
             <!-- LEFT 6 COLS -->
@@ -401,6 +403,7 @@ onUnmounted(() => {
                 :scrub-progress="scrubProgress"
               />
             </div>
+          </div>
           </div>
         </div>
       </div>

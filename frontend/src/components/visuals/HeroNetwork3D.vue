@@ -1,15 +1,87 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue';
+import { onMounted, onUnmounted, reactive, ref } from 'vue';
 import * as THREE from 'three';
 import {
   detectWebGLSupport,
-  getRecommendedPixelRatio,
   prefersReducedMotionNow,
 } from '@/composables/useWebGLSupport';
+
+interface ConstellationPillar {
+  id: 'i-tips' | 'i-vision' | 'i-assist' | 'xr' | 'i-motion';
+  hudTag: string;
+  subtitle: string;
+  colorHex: string;
+  colorNum: number;
+  basePos: [number, number, number];
+  meshAnchor: [number, number];
+}
+
+const PILLARS: ConstellationPillar[] = [
+  {
+    id: 'i-tips',
+    hudTag: '01 · i-TIPS',
+    subtitle: 'SCADA & OEE',
+    colorHex: '#2678C5',
+    colorNum: 0x2678c5,
+    basePos: [3.2, 3.05, -0.4],
+    meshAnchor: [1.6, 2.2],
+  },
+  {
+    id: 'i-vision',
+    hudTag: '02 · i-Vision',
+    subtitle: 'Visual AI Studio',
+    colorHex: '#4F46E5',
+    colorNum: 0x4f46e5,
+    basePos: [6.4, 3.65, -2.1],
+    meshAnchor: [6.8, -3.8],
+  },
+  {
+    id: 'i-assist',
+    hudTag: '03 · i-Assist',
+    subtitle: 'On-Premise AI',
+    colorHex: '#0D9488',
+    colorNum: 0x0d9488,
+    basePos: [5.0, 2.45, 1.85],
+    meshAnchor: [5.2, 4.4],
+  },
+  {
+    id: 'xr',
+    hudTag: '04 · XR',
+    subtitle: 'Spatial Twin',
+    colorHex: '#0284C7',
+    colorNum: 0x0284c7,
+    basePos: [8.4, 2.75, 0.35],
+    meshAnchor: [9.4, 1.2],
+  },
+  {
+    id: 'i-motion',
+    hudTag: '05 · i-Motion',
+    subtitle: 'Robotics R&D',
+    colorHex: '#38BDF8',
+    colorNum: 0x38bdf8,
+    basePos: [3.9, 3.85, -3.3],
+    meshAnchor: [2.2, -5.2],
+  },
+];
+
+// Inter-pillar constellation topology pairs
+const CONSTELLATION_EDGES: Array<[number, number]> = [
+  [0, 1],
+  [1, 3],
+  [3, 2],
+  [2, 0],
+  [0, 4],
+  [1, 4],
+  [2, 1],
+];
 
 const hostRef = ref<HTMLDivElement | null>(null);
 const canvasMountRef = ref<HTMLDivElement | null>(null);
 const webglSupported = ref(true);
+
+const hoveredPillarIdx = ref<number | null>(null);
+const hoveredTagPos = reactive({ x: 65, y: 38 });
+const isDraggingActive = ref(false);
 
 let renderer: THREE.WebGLRenderer | null = null;
 let scene: THREE.Scene | null = null;
@@ -20,122 +92,112 @@ let rafId: number | null = null;
 let isVisible = true;
 let disposed = false;
 
-const COLS = 30;
-const ROWS = 18;
-const SPACING_X = 1.1;
-const SPACING_Z = 1.04;
-
-// Core anchor coordinates in fieldGroup space (positioned cleanly on the right of the Hero composition)
-const CORE_X = 4.6;
-const CORE_Z = -1.2;
-
-interface NetworkPulse {
-  mesh: THREE.Mesh;
-  axis: 'x' | 'z';
-  fixedIndex: number;
-  speed: number;
-  offset: number;
-  direction: 1 | -1;
-}
-
-interface OrbitSensor {
-  group: THREE.Group;
-  tetherLine: THREE.Line;
-  radius: number;
-  speed: number;
-  phase: number;
-  heightOffset: number;
-  tiltAngle: number;
-}
-
-interface DataArcStream {
-  sourceX: number;
-  sourceZ: number;
-  apexBoost: number;
-  line: THREE.Line;
-  packets: Array<{ mesh: THREE.Mesh; offset: number; speed: number }>;
-  curve: THREE.QuadraticBezierCurve3;
-}
+// Sensor Mesh Grid Constants
+const COLS = 32;
+const ROWS = 20;
+const NODE_COUNT = COLS * ROWS;
+const SPACING_X = 1.06;
+const SPACING_Z = 1.0;
+const CURSOR_LINK_COUNT = 14;
 
 let fieldGroup: THREE.Group | null = null;
 let pointsGeo: THREE.BufferGeometry | null = null;
 let linesGeo: THREE.BufferGeometry | null = null;
-let cursorBeacon: THREE.Mesh | null = null;
-let cursorRing: THREE.Mesh | null = null;
+let cursorLinksGeo: THREE.BufferGeometry | null = null;
+let cursorBeaconSprite: THREE.Sprite | null = null;
+let cursorRingMesh: THREE.Mesh | null = null;
 
-// Smart Plant / Edge IoT Core references
-let iotCoreGroup: THREE.Group | null = null;
-let coreInnerCrystal: THREE.Mesh | null = null;
-let coreStatusBars: THREE.Mesh[] = [];
-let corePointLight: THREE.PointLight | null = null;
-let coreHaloRing: THREE.Mesh | null = null;
-
-const baseCoords: Array<{ x: number; z: number; col: number; row: number }> = [];
+const baseCoords: Array<{ x: number; z: number }> = [];
+const baseColors: Float32Array = new Float32Array(NODE_COUNT * 3);
+const nodeSpringY: Float32Array = new Float32Array(NODE_COUNT);
+const nodeVelY: Float32Array = new Float32Array(NODE_COUNT);
 const lineIndexPairs: Array<[number, number]> = [];
-const pulses: NetworkPulse[] = [];
-const orbitSensors: OrbitSensor[] = [];
-const arcStreams: DataArcStream[] = [];
 
+// Reusable nearest-node buffer to avoid per-frame allocations
+const nearestDist = new Float32Array(CURSOR_LINK_COUNT);
+const nearestIdx = new Int32Array(CURSOR_LINK_COUNT);
+
+// Sonar Pulses on Click
+interface SonarPulse {
+  cx: number;
+  cz: number;
+  bornAt: number;
+  ringMesh: THREE.Mesh;
+}
+const activeSonars: SonarPulse[] = [];
+let sonarRingGeo: THREE.RingGeometry | null = null;
+
+// 5-Pillar Constellation Three.js Refs
+interface PillarNodeRef {
+  spec: ConstellationPillar;
+  index: number;
+  group: THREE.Group;
+  coreMesh: THREE.Mesh;
+  haloSprite: THREE.Sprite;
+  hitSphere: THREE.Mesh;
+  currentPos: THREE.Vector3;
+  haloScale: number;
+}
+
+interface FiberArcRef {
+  pillarIndices: number[];
+  isDownlink: boolean;
+  anchorX?: number;
+  anchorZ?: number;
+  curve: THREE.CatmullRomCurve3;
+  line: THREE.Line;
+  packets: Array<{ sprite: THREE.Sprite; progress: number; baseSpeed: number }>;
+}
+
+const pillarNodes: PillarNodeRef[] = [];
+const fiberArcs: FiberArcRef[] = [];
+
+// Raycaster & Interactive Camera Orbit State
+const raycaster = new THREE.Raycaster();
+const pointerNDC = new THREE.Vector2(99, 99);
+const meshPlaneWorld = new THREE.Plane(new THREE.Vector3(0, 1, 0), 1.15);
+const rayHitWorld = new THREE.Vector3();
+const rayHitLocal = new THREE.Vector3();
+const invFieldMatrix = new THREE.Matrix4();
+const projVec = new THREE.Vector3();
+
+let pointerInCanvas = false;
 let pointerNx = 0;
 let pointerNy = 0;
 let smoothNx = 0;
 let smoothNy = 0;
-let cursorWorldX = CORE_X;
-let cursorWorldZ = CORE_Z;
-let smoothCursorX = CORE_X;
-let smoothCursorZ = CORE_Z;
-let pointerEnergy = 0;
 
-function onGlobalPointerMove(e: PointerEvent): void {
-  if (e.pointerType === 'touch') return;
-  const vw = window.innerWidth || 1;
-  const vh = window.innerHeight || 1;
-  const nextNx = Math.max(-1, Math.min(1, (e.clientX / vw) * 2 - 1));
-  const nextNy = Math.max(-1, Math.min(1, (e.clientY / vh) * 2 - 1));
-  const delta = Math.hypot(nextNx - pointerNx, nextNy - pointerNy);
-  pointerEnergy = Math.min(1.4, pointerEnergy + delta * 3.8);
-  pointerNx = nextNx;
-  pointerNy = nextNy;
-  cursorWorldX = pointerNx * 11.4;
-  cursorWorldZ = pointerNy * 6.0;
-}
+let cursorLocalX = 4.6;
+let cursorLocalZ = 0.0;
+let smoothCursorX = 4.6;
+let smoothCursorZ = 0.0;
 
-function onPointerLeave(): void {
-  pointerNx = 0;
-  pointerNy = 0;
-}
+// Drag-to-Look Spherical Orbit (gently eases back on release)
+let pointerDown = false;
+let downX = 0;
+let downY = 0;
+let lastX = 0;
+let lastY = 0;
+let totalDragDist = 0;
+let dragYaw = 0;
+let dragPitch = 0;
+let smoothDragYaw = 0;
+let smoothDragPitch = 0;
 
-function waveHeight(x: number, z: number, t: number, cx: number, cz: number): number {
-  const harmonic =
-    Math.sin(x * 0.24 + t * 0.58) * 0.54 +
-    Math.cos(z * 0.3 - t * 0.44) * 0.46 +
-    Math.sin((x + z) * 0.16 + t * 0.34) * 0.28;
+let lastClockTime = 0;
 
-  const dx = x - cx;
-  const dz = z - cz;
-  const cursorCrest = Math.exp(-(dx * dx + dz * dz) / 20.0) * 1.05;
-
-  // Gently cradle the Smart Plant Core footprint so the plinth anchors cleanly onto the grid
-  const cdx = x - CORE_X;
-  const cdz = z - CORE_Z;
-  const coreWell = Math.exp(-(cdx * cdx + cdz * cdz) / 14.0) * 0.35;
-
-  const slope = x * 0.075 - z * 0.036;
-  return harmonic + cursorCrest + coreWell + slope;
-}
-
-function createLuminousNodeTexture(): THREE.CanvasTexture {
-  const size = 64;
+function createGlowSpriteTexture(coreHex: string, midHex: string, outerRgba: string): THREE.CanvasTexture {
+  const size = 96;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d');
   if (ctx) {
     const grad = ctx.createRadialGradient(size / 2, size / 2, 1.5, size / 2, size / 2, size / 2);
-    grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
-    grad.addColorStop(0.32, 'rgba(186, 230, 253, 0.92)');
-    grad.addColorStop(0.65, 'rgba(56, 189, 248, 0.34)');
-    grad.addColorStop(1, 'rgba(38, 120, 197, 0)');
+    grad.addColorStop(0, coreHex);
+    grad.addColorStop(0.28, midHex);
+    grad.addColorStop(0.62, outerRgba);
+    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, size, size);
   }
@@ -144,252 +206,162 @@ function createLuminousNodeTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+function ambientWaveY(x: number, z: number, t: number): number {
+  return (
+    Math.sin(x * 0.24 + t * 0.56) * 0.42 +
+    Math.cos(z * 0.28 - t * 0.42) * 0.36 +
+    Math.sin((x + z) * 0.15 + t * 0.32) * 0.24 +
+    x * 0.055 -
+    z * 0.03
+  );
+}
+
+function spawnSonarPulse(cx: number, cz: number): void {
+  if (!fieldGroup || !sonarRingGeo) return;
+
+  // Keep max 4 concurrent sonar rings
+  if (activeSonars.length >= 4) {
+    const oldest = activeSonars.shift();
+    if (oldest) {
+      fieldGroup.remove(oldest.ringMesh);
+      (oldest.ringMesh.material as THREE.Material).dispose();
+    }
+  }
+
+  const mat = new THREE.MeshBasicMaterial({
+    color: 0x38bdf8,
+    transparent: true,
+    opacity: 0.9,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+  });
+  const ringMesh = new THREE.Mesh(sonarRingGeo, mat);
+  ringMesh.rotation.x = -Math.PI / 2;
+  ringMesh.position.set(cx, ambientWaveY(cx, cz, lastClockTime) + 0.14, cz);
+  ringMesh.scale.setScalar(0.15);
+  fieldGroup.add(ringMesh);
+
+  activeSonars.push({
+    cx,
+    cz,
+    bornAt: lastClockTime,
+    ringMesh,
+  });
+}
+
+function updatePointerRay(clientX: number, clientY: number): void {
+  const host = hostRef.value;
+  if (!host || !camera || !fieldGroup) return;
+  const rect = host.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return;
+
+  const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
+  const ny = ((clientY - rect.top) / rect.height) * 2 - 1;
+  pointerNx = Math.max(-1, Math.min(1, nx));
+  pointerNy = Math.max(-1, Math.min(1, ny));
+  pointerNDC.set(pointerNx, -pointerNy);
+
+  raycaster.setFromCamera(pointerNDC, camera);
+
+  // 1. Raycast against the 5-Pillar Constellation nodes first
+  const hitTargets = pillarNodes.map((p) => p.hitSphere);
+  const hits = raycaster.intersectObjects(hitTargets, false);
+  if (hits.length > 0) {
+    const idx = hits[0].object.userData.pillarIndex as number;
+    hoveredPillarIdx.value = idx;
+  } else {
+    hoveredPillarIdx.value = null;
+  }
+
+  // 2. Raycast onto the 3D sensor mesh plane for ripple + telemetry links
+  if (raycaster.ray.intersectPlane(meshPlaneWorld, rayHitWorld)) {
+    fieldGroup.updateMatrixWorld(true);
+    invFieldMatrix.copy(fieldGroup.matrixWorld).invert();
+    rayHitLocal.copy(rayHitWorld).applyMatrix4(invFieldMatrix);
+    cursorLocalX = Math.max(-15, Math.min(15, rayHitLocal.x));
+    cursorLocalZ = Math.max(-9.5, Math.min(9.5, rayHitLocal.z));
+  }
+}
+
+function onPointerDown(e: PointerEvent): void {
+  if (e.button !== 0 || e.pointerType === 'touch') return;
+  pointerDown = true;
+  isDraggingActive.value = true;
+  downX = e.clientX;
+  downY = e.clientY;
+  lastX = e.clientX;
+  lastY = e.clientY;
+  totalDragDist = 0;
+  pointerInCanvas = true;
+  updatePointerRay(e.clientX, e.clientY);
+}
+
+function onPointerMove(e: PointerEvent): void {
+  if (e.pointerType === 'touch') return;
+  pointerInCanvas = true;
+
+  if (pointerDown) {
+    const dx = e.clientX - lastX;
+    const dy = e.clientY - lastY;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    totalDragDist += Math.hypot(dx, dy);
+    dragYaw += dx * 0.0072;
+    dragPitch = Math.max(-0.46, Math.min(0.42, dragPitch + dy * 0.0052));
+  }
+
+  updatePointerRay(e.clientX, e.clientY);
+}
+
+function onPointerUp(e: PointerEvent): void {
+  if (!pointerDown) return;
+  pointerDown = false;
+  isDraggingActive.value = false;
+
+  // Clean click (not a drag) triggers expanding circular telemetry sonar pulse across the mesh
+  if (totalDragDist < 7 && Math.hypot(e.clientX - downX, e.clientY - downY) < 7) {
+    updatePointerRay(e.clientX, e.clientY);
+    spawnSonarPulse(cursorLocalX, cursorLocalZ);
+  }
+}
+
+function onPointerLeave(): void {
+  pointerInCanvas = false;
+  hoveredPillarIdx.value = null;
+  if (!pointerDown) {
+    pointerNx = 0;
+    pointerNy = 0;
+  }
+}
+
 function disposeScene(root: THREE.Object3D): void {
   root.traverse((obj) => {
-    const anyObj = obj as THREE.Mesh | THREE.Points | THREE.LineSegments | THREE.Line;
+    const anyObj = obj as THREE.Mesh | THREE.Points | THREE.LineSegments | THREE.Line | THREE.Sprite;
     if (anyObj.geometry) anyObj.geometry.dispose();
     const mat = anyObj.material;
     if (Array.isArray(mat)) {
       mat.forEach((m) => {
-        (m as THREE.PointsMaterial).map?.dispose();
+        (m as THREE.PointsMaterial | THREE.SpriteMaterial).map?.dispose();
         m.dispose();
       });
     } else if (mat) {
-      (mat as THREE.PointsMaterial).map?.dispose();
+      (mat as THREE.PointsMaterial | THREE.SpriteMaterial).map?.dispose();
       mat.dispose();
     }
   });
 }
 
-function addEdgedBlock(
-  parent: THREE.Object3D,
-  w: number,
-  h: number,
-  d: number,
-  y: number,
-  fillColor: number,
-  fillOpacity: number,
-  edgeColor: number,
-  edgeOpacity: number,
-): THREE.Mesh {
-  const geo = new THREE.BoxGeometry(w, h, d);
-  const mat = new THREE.MeshStandardMaterial({
-    color: fillColor,
-    roughness: 0.26,
-    metalness: 0.45,
-    transparent: fillOpacity < 1,
-    opacity: fillOpacity,
-  });
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.position.y = y;
-  parent.add(mesh);
-
-  const edgeGeo = new THREE.EdgesGeometry(geo);
-  const edgeMat = new THREE.LineBasicMaterial({
-    color: edgeColor,
-    transparent: true,
-    opacity: edgeOpacity,
-  });
-  mesh.add(new THREE.LineSegments(edgeGeo, edgeMat));
-  return mesh;
-}
-
-function buildSmartPlantIoTCore(parentField: THREE.Group): void {
-  iotCoreGroup = new THREE.Group();
-  iotCoreGroup.position.set(CORE_X, 0.8, CORE_Z);
-  iotCoreGroup.rotation.y = Math.PI * 0.25;
-  parentField.add(iotCoreGroup);
-
-  // Subtle base energy halo resting on the undulating telemetry field
-  coreHaloRing = new THREE.Mesh(
-    new THREE.RingGeometry(2.15, 2.34, 48),
-    new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
-      transparent: true,
-      opacity: 0.36,
-      side: THREE.DoubleSide,
-    }),
-  );
-  coreHaloRing.rotation.x = -Math.PI / 2;
-  coreHaloRing.position.y = 0.04;
-  iotCoreGroup.add(coreHaloRing);
-
-  // Tier 1: Wide Industrial Plant Plinth
-  addEdgedBlock(iotCoreGroup, 2.75, 0.28, 2.75, 0.2, 0x101827, 0.88, 0x2678c5, 0.72);
-
-  // Tier 2: Translucent Smoked-Glass Edge Compute Enclosure
-  addEdgedBlock(iotCoreGroup, 2.1, 1.38, 2.1, 1.08, 0x16243d, 0.56, 0x38bdf8, 0.85);
-
-  // Tier 3: Precision Top Telemetry Cap
-  addEdgedBlock(iotCoreGroup, 1.48, 0.26, 1.48, 1.94, 0x101827, 0.88, 0x7dd3fc, 0.8);
-
-  // Inner Pulsing Edge-AI / SCADA Processor Core
-  const crystalGeo = new THREE.OctahedronGeometry(0.58, 0);
-  const crystalMat = new THREE.MeshStandardMaterial({
-    color: 0x2678c5,
-    emissive: 0x38bdf8,
-    emissiveIntensity: 0.85,
-    roughness: 0.18,
-    metalness: 0.5,
-    transparent: true,
-    opacity: 0.92,
-  });
-  coreInnerCrystal = new THREE.Mesh(crystalGeo, crystalMat);
-  coreInnerCrystal.position.y = 1.08;
-  iotCoreGroup.add(coreInnerCrystal);
-
-  // 4 Vertical Glowing Rack Bus Strips along the isometric enclosure corners
-  coreStatusBars = [];
-  const barPositions: Array<[number, number]> = [
-    [-0.92, -0.92],
-    [0.92, -0.92],
-    [0.92, 0.92],
-    [-0.92, 0.92],
-  ];
-  barPositions.forEach(([bx, bz]) => {
-    const bar = new THREE.Mesh(
-      new THREE.BoxGeometry(0.08, 1.12, 0.08),
-      new THREE.MeshBasicMaterial({
-        color: 0x38bdf8,
-        transparent: true,
-        opacity: 0.88,
-      }),
-    );
-    bar.position.set(bx, 1.08, bz);
-    iotCoreGroup!.add(bar);
-    coreStatusBars.push(bar);
-  });
-
-  // Dedicated Core Point Light Responding to Mouse Energy
-  corePointLight = new THREE.PointLight(0x38bdf8, 3.2, 16, 1.5);
-  corePointLight.position.set(0, 1.6, 0);
-  iotCoreGroup.add(corePointLight);
-
-  // 6 Orbiting Glowing Sensor Nodes with Live Signal Tethers into the Hub
-  orbitSensors.length = 0;
-  const sensorColors = [0x38bdf8, 0x2678c5, 0x14b8a6, 0x6366f1, 0x38bdf8, 0x7dd3fc];
-  for (let i = 0; i < 6; i += 1) {
-    const pod = new THREE.Group();
-    const housing = new THREE.Mesh(
-      new THREE.BoxGeometry(0.24, 0.16, 0.24),
-      new THREE.MeshStandardMaterial({
-        color: 0x101827,
-        roughness: 0.3,
-        metalness: 0.6,
-      }),
-    );
-    pod.add(housing);
-
-    const led = new THREE.Mesh(
-      new THREE.SphereGeometry(0.075, 12, 12),
-      new THREE.MeshBasicMaterial({ color: sensorColors[i] }),
-    );
-    led.position.y = 0.11;
-    pod.add(led);
-
-    const podEdge = new THREE.LineSegments(
-      new THREE.EdgesGeometry(new THREE.BoxGeometry(0.26, 0.18, 0.26)),
-      new THREE.LineBasicMaterial({ color: sensorColors[i], transparent: true, opacity: 0.78 }),
-    );
-    pod.add(podEdge);
-    iotCoreGroup.add(pod);
-
-    const tetherGeo = new THREE.BufferGeometry().setFromPoints([
-      new THREE.Vector3(0, 1.15, 0),
-      new THREE.Vector3(2.4, 1.15, 0),
-    ]);
-    const tetherLine = new THREE.Line(
-      tetherGeo,
-      new THREE.LineBasicMaterial({
-        color: sensorColors[i],
-        transparent: true,
-        opacity: 0.24,
-      }),
-    );
-    iotCoreGroup.add(tetherLine);
-
-    orbitSensors.push({
-      group: pod,
-      tetherLine,
-      radius: 2.55 + (i % 3) * 0.45,
-      speed: 0.28 + (i % 3) * 0.09,
-      phase: (i / 6) * Math.PI * 2,
-      heightOffset: 0.85 + (i % 3) * 0.46,
-      tiltAngle: (i % 2 === 0 ? 1 : -1) * 0.18,
-    });
-  }
-
-  // 6 Animated Luminous Data-Packet Arcs Streaming Directly from Mesh Nodes Into the Central Core
-  arcStreams.length = 0;
-  const arcOrigins: Array<[number, number, number]> = [
-    [-6.2, -3.6, 2.8],
-    [-4.8, 3.8, 2.5],
-    [0.2, 5.4, 2.4],
-    [9.4, 3.6, 2.9],
-    [10.2, -4.4, 3.1],
-    [1.8, -6.2, 2.7],
-  ];
-  const packetGeo = new THREE.SphereGeometry(0.095, 12, 12);
-
-  arcOrigins.forEach(([sx, sz, apexBoost], idx) => {
-    const start = new THREE.Vector3(sx, 0, sz);
-    const end = new THREE.Vector3(CORE_X, 2.0, CORE_Z);
-    const mid = new THREE.Vector3((sx + CORE_X) * 0.5, apexBoost, (sz + CORE_Z) * 0.5);
-    const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
-
-    const arcGeo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(28));
-    const arcLine = new THREE.Line(
-      arcGeo,
-      new THREE.LineBasicMaterial({
-        color: idx % 2 === 0 ? 0x38bdf8 : 0x2678c5,
-        transparent: true,
-        opacity: 0.34,
-        blending: THREE.AdditiveBlending,
-      }),
-    );
-    parentField.add(arcLine);
-
-    const packets = [0, 0.5].map((phaseShift) => {
-      const mesh = new THREE.Mesh(
-        packetGeo,
-        new THREE.MeshBasicMaterial({
-          color: idx % 3 === 0 ? 0xe0f2fe : 0x38bdf8,
-          transparent: true,
-          opacity: 0.96,
-        }),
-      );
-      parentField.add(mesh);
-      return {
-        mesh,
-        offset: (idx * 0.17 + phaseShift) % 1,
-        speed: 0.24 + (idx % 3) * 0.055,
-      };
-    });
-
-    arcStreams.push({
-      sourceX: sx,
-      sourceZ: sz,
-      apexBoost,
-      line: arcLine,
-      packets,
-      curve,
-    });
-  });
-}
-
-function buildNetworkField(targetScene: THREE.Scene): void {
+function buildHeroConstellationScene(targetScene: THREE.Scene): void {
   fieldGroup = new THREE.Group();
-  fieldGroup.position.set(1.6, -0.75, -0.8);
-  fieldGroup.rotation.z = 0.035;
+  fieldGroup.position.set(1.2, -1.15, -0.6);
   targetScene.add(fieldGroup);
 
-  const count = COLS * ROWS;
-  const positions = new Float32Array(count * 3);
-  const colors = new Float32Array(count * 3);
+  const positions = new Float32Array(NODE_COUNT * 3);
+  const colors = new Float32Array(NODE_COUNT * 3);
 
   const cTaikishaBlue = new THREE.Color(0x2678c5);
-  const cLuminousCyan = new THREE.Color(0x38bdf8);
-  const cIceWhite = new THREE.Color(0xe0f2fe);
+  const cSky = new THREE.Color(0x38bdf8);
 
   baseCoords.length = 0;
   lineIndexPairs.length = 0;
@@ -400,23 +372,25 @@ function buildNetworkField(targetScene: THREE.Scene): void {
       const x = (col - (COLS - 1) / 2) * SPACING_X;
       const z = (row - (ROWS - 1) / 2) * SPACING_Z;
       const idx = row * COLS + col;
-      baseCoords.push({ x, z, col, row });
+      baseCoords.push({ x, z });
 
-      const y = waveHeight(x, z, 0, cursorWorldX, cursorWorldZ);
+      const y = ambientWaveY(x, z, 0);
+      nodeSpringY[idx] = y;
+      nodeVelY[idx] = 0;
+
       positions[ptr] = x;
       positions[ptr + 1] = y;
       positions[ptr + 2] = z;
 
       const u = col / (COLS - 1);
-      const v = row / (ROWS - 1);
-      const nodeColor = cTaikishaBlue
-        .clone()
-        .lerp(cLuminousCyan, 0.35 + u * 0.6)
-        .lerp(cIceWhite, v * 0.36);
+      const colMix = cTaikishaBlue.clone().lerp(cSky, 0.18 + u * 0.42);
+      baseColors[ptr] = colMix.r;
+      baseColors[ptr + 1] = colMix.g;
+      baseColors[ptr + 2] = colMix.b;
 
-      colors[ptr] = nodeColor.r;
-      colors[ptr + 1] = nodeColor.g;
-      colors[ptr + 2] = nodeColor.b;
+      colors[ptr] = colMix.r;
+      colors[ptr + 1] = colMix.g;
+      colors[ptr + 2] = colMix.b;
       ptr += 3;
 
       if (col < COLS - 1) lineIndexPairs.push([idx, idx + 1]);
@@ -424,37 +398,31 @@ function buildNetworkField(targetScene: THREE.Scene): void {
     }
   }
 
-  // 1. Luminous IoT Network Nodes
+  // 1. Sensor Mesh Points (depthWrite: false, AdditiveBlending)
   pointsGeo = new THREE.BufferGeometry();
   pointsGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   pointsGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 
-  const spriteTex = createLuminousNodeTexture();
+  const nodeTex = createGlowSpriteTexture(
+    'rgba(255,255,255,1)',
+    'rgba(186,230,253,0.9)',
+    'rgba(38,120,197,0.34)',
+  );
   const pointsMat = new THREE.PointsMaterial({
     size: 0.44,
-    map: spriteTex,
+    map: nodeTex,
     vertexColors: true,
     transparent: true,
-    opacity: 0.92,
+    opacity: 0.94,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     sizeAttenuation: true,
   });
   fieldGroup.add(new THREE.Points(pointsGeo, pointsMat));
 
-  // 2. Wireframe Telemetry Lattice
+  // 2. Wireframe Sensor Grid Lattice (depthWrite: false, AdditiveBlending)
   const linePositions = new Float32Array(lineIndexPairs.length * 6);
   const lineColors = new Float32Array(lineIndexPairs.length * 6);
-  for (let i = 0; i < lineIndexPairs.length; i += 1) {
-    const [a, b] = lineIndexPairs[i];
-    lineColors[i * 6] = colors[a * 3];
-    lineColors[i * 6 + 1] = colors[a * 3 + 1];
-    lineColors[i * 6 + 2] = colors[a * 3 + 2];
-    lineColors[i * 6 + 3] = colors[b * 3];
-    lineColors[i * 6 + 4] = colors[b * 3 + 1];
-    lineColors[i * 6 + 5] = colors[b * 3 + 2];
-  }
-
   linesGeo = new THREE.BufferGeometry();
   linesGeo.setAttribute('position', new THREE.BufferAttribute(linePositions, 3));
   linesGeo.setAttribute('color', new THREE.BufferAttribute(lineColors, 3));
@@ -462,191 +430,461 @@ function buildNetworkField(targetScene: THREE.Scene): void {
   const linesMat = new THREE.LineBasicMaterial({
     vertexColors: true,
     transparent: true,
-    opacity: 0.38,
+    opacity: 0.34,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
   });
   fieldGroup.add(new THREE.LineSegments(linesGeo, linesMat));
 
-  // 3. Flowing Mesh Telemetry Pulses
-  const pulseGeo = new THREE.SphereGeometry(0.09, 12, 12);
-  const pulsePalette = [0x38bdf8, 0x7dd3fc, 0xe0f2fe, 0x2678c5];
-
-  for (let i = 0; i < 16; i += 1) {
-    const axis: 'x' | 'z' = i % 2 === 0 ? 'x' : 'z';
-    const fixedIndex =
-      axis === 'x'
-        ? Math.floor(((i / 2 + 1) / 9) * (ROWS - 2)) + 1
-        : Math.floor((((i - 1) / 2 + 1) / 9) * (COLS - 2)) + 1;
-
-    const pMat = new THREE.MeshBasicMaterial({
-      color: pulsePalette[i % pulsePalette.length],
-      transparent: true,
-      opacity: 0.92,
-    });
-    const mesh = new THREE.Mesh(pulseGeo, pMat);
-    fieldGroup.add(mesh);
-
-    pulses.push({
-      mesh,
-      axis,
-      fixedIndex,
-      speed: 0.11 + (i % 4) * 0.03,
-      offset: (i * 0.19) % 1,
-      direction: i % 3 === 0 ? -1 : 1,
-    });
+  // 3. Dynamic Raycasted Cursor Telemetry Links to Closest 14 Mesh Nodes
+  const linkPositions = new Float32Array(CURSOR_LINK_COUNT * 6);
+  const linkColors = new Float32Array(CURSOR_LINK_COUNT * 6);
+  for (let i = 0; i < CURSOR_LINK_COUNT; i += 1) {
+    // Endpoint A (Cursor Focal Point): Pure luminous white
+    linkColors[i * 6] = 1.0;
+    linkColors[i * 6 + 1] = 1.0;
+    linkColors[i * 6 + 2] = 1.0;
+    // Endpoint B (Mesh Node): Luminous cyan #38BDF8
+    linkColors[i * 6 + 3] = 0.22;
+    linkColors[i * 6 + 4] = 0.74;
+    linkColors[i * 6 + 5] = 0.97;
   }
+  cursorLinksGeo = new THREE.BufferGeometry();
+  cursorLinksGeo.setAttribute('position', new THREE.BufferAttribute(linkPositions, 3));
+  cursorLinksGeo.setAttribute('color', new THREE.BufferAttribute(linkColors, 3));
+  const cursorLinksMat = new THREE.LineBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.88,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  fieldGroup.add(new THREE.LineSegments(cursorLinksGeo, cursorLinksMat));
 
-  // 4. Cursor-Responsive Beacon + Ring
-  cursorBeacon = new THREE.Mesh(
-    new THREE.SphereGeometry(0.13, 14, 14),
+  // 4. Cursor Focal Glow Sprite & Subtle Ground Ring (depthWrite: false, AdditiveBlending)
+  const beaconTex = createGlowSpriteTexture(
+    'rgba(255,255,255,1)',
+    'rgba(56,189,248,0.85)',
+    'rgba(38,120,197,0.28)',
+  );
+  cursorBeaconSprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: beaconTex,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
+  cursorBeaconSprite.scale.set(0.85, 0.85, 1);
+  fieldGroup.add(cursorBeaconSprite);
+
+  cursorRingMesh = new THREE.Mesh(
+    new THREE.RingGeometry(0.32, 0.42, 36),
     new THREE.MeshBasicMaterial({
       color: 0x38bdf8,
       transparent: true,
-      opacity: 0.85,
-    }),
-  );
-  fieldGroup.add(cursorBeacon);
-
-  cursorRing = new THREE.Mesh(
-    new THREE.RingGeometry(0.24, 0.34, 28),
-    new THREE.MeshBasicMaterial({
-      color: 0x7dd3fc,
-      transparent: true,
-      opacity: 0.48,
+      opacity: 0.55,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
     }),
   );
-  cursorRing.rotation.x = -Math.PI / 2;
-  fieldGroup.add(cursorRing);
+  cursorRingMesh.rotation.x = -Math.PI / 2;
+  fieldGroup.add(cursorRingMesh);
 
-  // 5. Integrated 3D Smart Plant / Edge IoT Core + Orbiting Sensor Pods + Streaming Packet Arcs
-  buildSmartPlantIoTCore(fieldGroup);
+  sonarRingGeo = new THREE.RingGeometry(0.84, 1.0, 64);
+
+  // 5. 5-Pillar Industrial IoT Constellation (Floating Cleanly Above Right Half of Mesh)
+  pillarNodes.length = 0;
+  fiberArcs.length = 0;
+
+  const coreGeo = new THREE.OctahedronGeometry(0.32, 0);
+  const hitGeo = new THREE.SphereGeometry(0.85, 12, 12);
+  const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+
+  PILLARS.forEach((spec, idx) => {
+    const group = new THREE.Group();
+    const pos = new THREE.Vector3(...spec.basePos);
+    group.position.copy(pos);
+
+    // Crisp opaque faceted core (zero transparent Z-fighting!)
+    const coreMat = new THREE.MeshStandardMaterial({
+      color: spec.colorNum,
+      emissive: spec.colorNum,
+      emissiveIntensity: 0.92,
+      roughness: 0.18,
+      metalness: 0.45,
+      flatShading: true,
+    });
+    const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+    group.add(coreMesh);
+
+    // Soft additive outer halo sprite (depthWrite: false, AdditiveBlending)
+    const c = new THREE.Color(spec.colorNum);
+    const r = Math.round(c.r * 255);
+    const g = Math.round(c.g * 255);
+    const b = Math.round(c.b * 255);
+    const haloTex = createGlowSpriteTexture(
+      'rgba(255,255,255,0.95)',
+      `rgba(${r},${g},${b},0.65)`,
+      `rgba(${r},${g},${b},0.16)`,
+    );
+    const haloSprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: haloTex,
+        transparent: true,
+        opacity: 0.92,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
+    );
+    haloSprite.scale.set(1.55, 1.55, 1);
+    group.add(haloSprite);
+
+    // Invisible hover hit sphere for generous raycasting
+    const hitSphere = new THREE.Mesh(hitGeo, hitMat);
+    hitSphere.userData.pillarIndex = idx;
+    group.add(hitSphere);
+
+    fieldGroup!.add(group);
+    pillarNodes.push({
+      spec,
+      index: idx,
+      group,
+      coreMesh,
+      haloSprite,
+      hitSphere,
+      currentPos: pos.clone(),
+      haloScale: 1.55,
+    });
+  });
+
+  // Shared luminous light-packet sprite texture
+  const pktTex = createGlowSpriteTexture(
+    'rgba(255,255,255,1)',
+    'rgba(125,211,252,0.9)',
+    'rgba(56,189,248,0.22)',
+  );
+
+  // Build Inter-Pillar Curved CatmullRomCurve3 Fiber-Optic Arcs
+  CONSTELLATION_EDGES.forEach(([aIdx, bIdx], edgeNum) => {
+    const a = pillarNodes[aIdx];
+    const b = pillarNodes[bIdx];
+    const mid = a.currentPos.clone().lerp(b.currentPos, 0.5);
+    mid.y += 0.52;
+    const curve = new THREE.CatmullRomCurve3([a.currentPos.clone(), mid, b.currentPos.clone()]);
+
+    const arcGeo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(28));
+    const arcLine = new THREE.Line(
+      arcGeo,
+      new THREE.LineBasicMaterial({
+        color: a.spec.colorNum,
+        transparent: true,
+        opacity: 0.45,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
+    );
+    fieldGroup!.add(arcLine);
+
+    const packets = [0, 0.5].map((shift) => {
+      const sprite = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: pktTex,
+          color: b.spec.colorNum,
+          transparent: true,
+          opacity: 0.95,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+        }),
+      );
+      sprite.scale.set(0.32, 0.32, 1);
+      fieldGroup!.add(sprite);
+      return {
+        sprite,
+        progress: (edgeNum * 0.17 + shift) % 1,
+        baseSpeed: 0.24 + (edgeNum % 3) * 0.05,
+      };
+    });
+
+    fiberArcs.push({
+      pillarIndices: [aIdx, bIdx],
+      isDownlink: false,
+      curve,
+      line: arcLine,
+      packets,
+    });
+  });
+
+  // Build 5 Downlink CatmullRomCurve3 Fiber-Optic Arcs Connecting Each Pillar Down to the Live Mesh
+  pillarNodes.forEach((p, idx) => {
+    const [ax, az] = p.spec.meshAnchor;
+    const ay = ambientWaveY(ax, az, 0);
+    const start = new THREE.Vector3(ax, ay, az);
+    const mid = new THREE.Vector3(
+      (ax + p.currentPos.x) * 0.5,
+      p.currentPos.y * 0.65 + 0.55,
+      (az + p.currentPos.z) * 0.5,
+    );
+    const curve = new THREE.CatmullRomCurve3([start, mid, p.currentPos.clone()]);
+
+    const arcGeo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(28));
+    const arcLine = new THREE.Line(
+      arcGeo,
+      new THREE.LineBasicMaterial({
+        color: p.spec.colorNum,
+        transparent: true,
+        opacity: 0.42,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
+    );
+    fieldGroup!.add(arcLine);
+
+    const packets = [0, 0.5].map((shift) => {
+      const sprite = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: pktTex,
+          color: p.spec.colorNum,
+          transparent: true,
+          opacity: 0.95,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+        }),
+      );
+      sprite.scale.set(0.34, 0.34, 1);
+      fieldGroup!.add(sprite);
+      return {
+        sprite,
+        progress: (idx * 0.21 + shift) % 1,
+        baseSpeed: 0.28 + (idx % 3) * 0.05,
+      };
+    });
+
+    fiberArcs.push({
+      pillarIndices: [idx],
+      isDownlink: true,
+      anchorX: ax,
+      anchorZ: az,
+      curve,
+      line: arcLine,
+      packets,
+    });
+  });
 }
 
-function updateNetworkGeometry(t: number): void {
-  if (!pointsGeo || !linesGeo) return;
-  const posAttr = pointsGeo.getAttribute('position') as THREE.BufferAttribute;
-  const linePosAttr = linesGeo.getAttribute('position') as THREE.BufferAttribute;
+function updateScene(t: number, dt: number): void {
+  if (!pointsGeo || !linesGeo || !cursorLinksGeo || !fieldGroup) return;
 
-  for (let i = 0; i < baseCoords.length; i += 1) {
+  const posAttr = pointsGeo.getAttribute('position') as THREE.BufferAttribute;
+  const colAttr = pointsGeo.getAttribute('color') as THREE.BufferAttribute;
+  const linePosAttr = linesGeo.getAttribute('position') as THREE.BufferAttribute;
+  const lineColAttr = linesGeo.getAttribute('color') as THREE.BufferAttribute;
+
+  // Update active click sonar pulses & prune finished ones
+  for (let s = activeSonars.length - 1; s >= 0; s -= 1) {
+    const sonar = activeSonars[s];
+    const age = t - sonar.bornAt;
+    if (age > 2.6) {
+      fieldGroup.remove(sonar.ringMesh);
+      (sonar.ringMesh.material as THREE.Material).dispose();
+      activeSonars.splice(s, 1);
+    } else {
+      const radius = 0.35 + age * 6.8;
+      const fade = Math.max(0, 1 - age / 2.6);
+      sonar.ringMesh.scale.setScalar(radius);
+      (sonar.ringMesh.material as THREE.MeshBasicMaterial).opacity = fade * 0.72;
+    }
+  }
+
+  // Initialize nearest-14 tracking buffers
+  nearestDist.fill(1e9);
+  nearestIdx.fill(0);
+
+  const springStiffness = 38;
+  const springDamping = 7.6;
+
+  // 1. Update Sensor Mesh Nodes (Spring-damped cursor ripple + click sonar waves + dynamic color brightening)
+  for (let i = 0; i < NODE_COUNT; i += 1) {
     const pt = baseCoords[i];
-    const y = waveHeight(pt.x, pt.z, t, smoothCursorX, smoothCursorZ);
-    posAttr.setXYZ(i, pt.x, y, pt.z);
+    const dx = pt.x - smoothCursorX;
+    const dz = pt.z - smoothCursorZ;
+    const d2 = dx * dx + dz * dz;
+    const d = Math.sqrt(d2);
+
+    // Track closest 14 nodes to raycasted cursor point
+    if (d2 < nearestDist[CURSOR_LINK_COUNT - 1]) {
+      let insertAt = CURSOR_LINK_COUNT - 1;
+      while (insertAt > 0 && d2 < nearestDist[insertAt - 1]) {
+        nearestDist[insertAt] = nearestDist[insertAt - 1];
+        nearestIdx[insertAt] = nearestIdx[insertAt - 1];
+        insertAt -= 1;
+      }
+      nearestDist[insertAt] = d2;
+      nearestIdx[insertAt] = i;
+    }
+
+    // Cursor lift & ripple wave
+    const cursorWeight = pointerInCanvas ? Math.exp(-d2 / 14.5) : Math.exp(-d2 / 18.0) * 0.45;
+    const cursorRipple = cursorWeight * (1.18 + Math.sin(d * 2.15 - t * 4.8) * 0.24);
+
+    // Click sonar wave contributions
+    let sonarLift = 0;
+    let sonarGlow = 0;
+    for (let s = 0; s < activeSonars.length; s += 1) {
+      const sn = activeSonars[s];
+      const age = t - sn.bornAt;
+      const ringR = 0.35 + age * 6.8;
+      const distToCenter = Math.hypot(pt.x - sn.cx, pt.z - sn.cz);
+      const band = distToCenter - ringR;
+      const envelope = Math.exp(-(band * band) / 1.45) * Math.max(0, 1 - age / 2.6);
+      sonarLift += envelope * 1.15;
+      sonarGlow += envelope;
+    }
+
+    const targetY = ambientWaveY(pt.x, pt.z, t) + cursorRipple + sonarLift;
+
+    // Smooth spring physics integration
+    const accel = (targetY - nodeSpringY[i]) * springStiffness - nodeVelY[i] * springDamping;
+    nodeVelY[i] += accel * dt;
+    nodeSpringY[i] += nodeVelY[i] * dt;
+
+    posAttr.setXYZ(i, pt.x, nodeSpringY[i], pt.z);
+
+    // Dynamic brightening: #2678C5 -> luminous #38BDF8 -> pure #FFFFFF
+    const glow = Math.min(1, cursorWeight * 1.15 + sonarGlow * 1.1);
+    const br = baseColors[i * 3];
+    const bg = baseColors[i * 3 + 1];
+    const bb = baseColors[i * 3 + 2];
+
+    // First brighten toward #38BDF8 (0.22, 0.74, 0.97), then peak to #FFFFFF (1, 1, 1)
+    const skyMix = Math.min(1, glow * 1.4);
+    const whiteMix = Math.max(0, (glow - 0.45) / 0.55);
+    const r1 = br + (0.22 - br) * skyMix;
+    const g1 = bg + (0.74 - bg) * skyMix;
+    const b1 = bb + (0.97 - bb) * skyMix;
+
+    colAttr.setXYZ(
+      i,
+      r1 + (1.0 - r1) * whiteMix,
+      g1 + (1.0 - g1) * whiteMix,
+      b1 + (1.0 - b1) * whiteMix,
+    );
   }
   posAttr.needsUpdate = true;
+  colAttr.needsUpdate = true;
 
+  // 2. Sync Wireframe Grid Edges + Colors
   for (let i = 0; i < lineIndexPairs.length; i += 1) {
     const [a, b] = lineIndexPairs[i];
     linePosAttr.setXYZ(i * 2, posAttr.getX(a), posAttr.getY(a), posAttr.getZ(a));
     linePosAttr.setXYZ(i * 2 + 1, posAttr.getX(b), posAttr.getY(b), posAttr.getZ(b));
+    lineColAttr.setXYZ(i * 2, colAttr.getX(a), colAttr.getY(a), colAttr.getZ(a));
+    lineColAttr.setXYZ(i * 2 + 1, colAttr.getX(b), colAttr.getY(b), colAttr.getZ(b));
   }
   linePosAttr.needsUpdate = true;
+  lineColAttr.needsUpdate = true;
 
-  const spanX = (COLS - 1) * SPACING_X;
-  const spanZ = (ROWS - 1) * SPACING_Z;
-  const speedBoost = 1 + pointerEnergy * 0.42;
+  // 3. Draw Crisp Glowing Telemetry Links from Raycasted Cursor Focal Point to Closest 14 Mesh Nodes
+  const cursorFocalY = ambientWaveY(smoothCursorX, smoothCursorZ, t) + (pointerInCanvas ? 1.38 : 0.72);
+  const linkPosAttr = cursorLinksGeo.getAttribute('position') as THREE.BufferAttribute;
+  for (let k = 0; k < CURSOR_LINK_COUNT; k += 1) {
+    const nIdx = nearestIdx[k];
+    linkPosAttr.setXYZ(k * 2, smoothCursorX, cursorFocalY, smoothCursorZ);
+    linkPosAttr.setXYZ(k * 2 + 1, posAttr.getX(nIdx), posAttr.getY(nIdx), posAttr.getZ(nIdx));
+  }
+  linkPosAttr.needsUpdate = true;
 
-  for (const p of pulses) {
-    const raw = (((t * p.speed + p.offset) % 1) + 1) % 1;
-    const u = p.direction === 1 ? raw : 1 - raw;
-    if (p.axis === 'x') {
-      const px = -spanX / 2 + u * spanX;
-      const pz = (p.fixedIndex - (ROWS - 1) / 2) * SPACING_Z;
-      const py = waveHeight(px, pz, t, smoothCursorX, smoothCursorZ);
-      p.mesh.position.set(px, py + 0.06, pz);
-    } else {
-      const px = (p.fixedIndex - (COLS - 1) / 2) * SPACING_X;
-      const pz = -spanZ / 2 + u * spanZ;
-      const py = waveHeight(px, pz, t, smoothCursorX, smoothCursorZ);
-      p.mesh.position.set(px, py + 0.06, pz);
-    }
+  if (cursorBeaconSprite) {
+    cursorBeaconSprite.position.set(smoothCursorX, cursorFocalY, smoothCursorZ);
+    (cursorBeaconSprite.material as THREE.SpriteMaterial).opacity = pointerInCanvas ? 0.96 : 0.35;
+  }
+  if (cursorRingMesh) {
+    cursorRingMesh.position.set(smoothCursorX, cursorFocalY - 0.14, smoothCursorZ);
+    const rs = 1 + Math.sin(t * 3.1) * 0.16;
+    cursorRingMesh.scale.set(rs, rs, 1);
+    (cursorRingMesh.material as THREE.MeshBasicMaterial).opacity = pointerInCanvas ? 0.62 : 0.22;
   }
 
-  // Anchor Smart Plant Core smoothly onto the live undulating mesh elevation
-  const coreBaseY = waveHeight(CORE_X, CORE_Z, t, smoothCursorX, smoothCursorZ) + 0.05;
-  if (iotCoreGroup) {
-    iotCoreGroup.position.set(CORE_X, coreBaseY, CORE_Z);
-    iotCoreGroup.rotation.y = Math.PI * 0.25 + Math.sin(t * 0.26) * 0.12 + smoothNx * 0.28;
-    iotCoreGroup.rotation.x = -smoothNy * 0.14;
-    iotCoreGroup.rotation.z = -smoothNx * 0.08;
-  }
+  // 4. Animate 5-Pillar IoT Constellation Nodes (Hover Halo Boost + Faceted Core Spin)
+  const activeHover = hoveredPillarIdx.value;
+  for (let i = 0; i < pillarNodes.length; i += 1) {
+    const node = pillarNodes[i];
+    const isHov = activeHover === i;
+    const floatY = Math.sin(t * 1.15 + i * 1.35) * 0.16;
+    node.currentPos.set(
+      node.spec.basePos[0],
+      node.spec.basePos[1] + floatY,
+      node.spec.basePos[2],
+    );
+    node.group.position.copy(node.currentPos);
 
-  if (coreInnerCrystal) {
-    coreInnerCrystal.rotation.y = t * 0.85;
-    coreInnerCrystal.rotation.x = Math.sin(t * 0.6) * 0.25;
-    const mat = coreInnerCrystal.material as THREE.MeshStandardMaterial;
-    mat.emissiveIntensity = 0.78 + Math.sin(t * 2.4) * 0.18 + pointerEnergy * 0.55;
-  }
+    node.coreMesh.rotation.y = t * (isHov ? 1.55 : 0.55) + i;
+    node.coreMesh.rotation.x = Math.sin(t * 0.8 + i) * 0.35;
 
-  if (coreHaloRing) {
-    const hs = 1 + Math.sin(t * 1.9) * 0.06 + pointerEnergy * 0.08;
-    coreHaloRing.scale.set(hs, hs, 1);
-  }
-
-  if (corePointLight) {
-    corePointLight.intensity = 3.0 + Math.sin(t * 2.2) * 0.4 + pointerEnergy * 1.8;
-  }
-
-  coreStatusBars.forEach((bar, i) => {
-    const pulse = 0.55 + 0.45 * Math.sin(t * 2.8 + i * 1.15);
-    (bar.material as THREE.MeshBasicMaterial).opacity = Math.min(1, pulse + pointerEnergy * 0.25);
-  });
-
-  // Update orbiting sensor pods and live signal tether lines
-  for (const sensor of orbitSensors) {
-    const angle = t * sensor.speed + sensor.phase;
-    const ox = Math.cos(angle) * sensor.radius;
-    const oz = Math.sin(angle) * sensor.radius;
-    const oy = sensor.heightOffset + Math.sin(angle * 2) * sensor.tiltAngle;
-    sensor.group.position.set(ox, oy, oz);
-    sensor.group.rotation.y = -angle;
-
-    const linePos = sensor.tetherLine.geometry.getAttribute('position') as THREE.BufferAttribute;
-    linePos.setXYZ(0, 0, 1.15, 0);
-    linePos.setXYZ(1, ox, oy, oz);
-    linePos.needsUpdate = true;
-  }
-
-  // Update data-packet arcs streaming from the undulating mesh directly into the Smart Plant Core
-  const coreIntakeY = coreBaseY + 1.55;
-  for (const stream of arcStreams) {
-    const sy = waveHeight(stream.sourceX, stream.sourceZ, t, smoothCursorX, smoothCursorZ) + 0.06;
-    stream.curve.v0.set(stream.sourceX, sy, stream.sourceZ);
-    stream.curve.v2.set(CORE_X, coreIntakeY, CORE_Z);
-    stream.curve.v1.set(
-      (stream.sourceX + CORE_X) * 0.5,
-      Math.max(sy, coreIntakeY) + stream.apexBoost,
-      (stream.sourceZ + CORE_Z) * 0.5,
+    const targetCoreScale = isHov ? 1.28 : 1.0;
+    node.coreMesh.scale.lerp(
+      new THREE.Vector3(targetCoreScale, targetCoreScale, targetCoreScale),
+      1 - Math.exp(-dt * 8),
     );
 
-    const pts = stream.curve.getPoints(28);
-    const attr = stream.line.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const targetHalo = isHov ? 2.45 : 1.5 + Math.sin(t * 2.1 + i) * 0.1;
+    node.haloScale += (targetHalo - node.haloScale) * (1 - Math.exp(-dt * 8));
+    node.haloSprite.scale.set(node.haloScale, node.haloScale, 1);
+  }
+
+  // 5. Update Curved CatmullRomCurve3 Fiber-Optic Arcs + Traveling Light Packets
+  for (const arc of fiberArcs) {
+    const boosted = activeHover !== null && arc.pillarIndices.includes(activeHover);
+    const speedMult = boosted ? 2.65 : 1.0;
+
+    if (arc.isDownlink) {
+      const pNode = pillarNodes[arc.pillarIndices[0]];
+      const ax = arc.anchorX ?? 0;
+      const az = arc.anchorZ ?? 0;
+      const ay = ambientWaveY(ax, az, t) + 0.06;
+      arc.curve.points[0].set(ax, ay, az);
+      arc.curve.points[1].set(
+        (ax + pNode.currentPos.x) * 0.5,
+        pNode.currentPos.y * 0.65 + 0.52,
+        (az + pNode.currentPos.z) * 0.5,
+      );
+      arc.curve.points[2].copy(pNode.currentPos);
+    } else {
+      const a = pillarNodes[arc.pillarIndices[0]].currentPos;
+      const b = pillarNodes[arc.pillarIndices[1]].currentPos;
+      arc.curve.points[0].copy(a);
+      arc.curve.points[1].copy(a).lerp(b, 0.5);
+      arc.curve.points[1].y += 0.52;
+      arc.curve.points[2].copy(b);
+    }
+
+    const pts = arc.curve.getPoints(28);
+    const attr = arc.line.geometry.getAttribute('position') as THREE.BufferAttribute;
     for (let k = 0; k < pts.length; k += 1) {
       attr.setXYZ(k, pts[k].x, pts[k].y, pts[k].z);
     }
     attr.needsUpdate = true;
 
-    const lineMat = stream.line.material as THREE.LineBasicMaterial;
-    lineMat.opacity = Math.min(0.68, 0.3 + pointerEnergy * 0.22);
+    (arc.line.material as THREE.LineBasicMaterial).opacity = boosted ? 0.85 : 0.36;
 
-    for (const pkt of stream.packets) {
-      const u = (((t * pkt.speed * speedBoost + pkt.offset) % 1) + 1) % 1;
-      const pt = stream.curve.getPoint(u);
-      pkt.mesh.position.copy(pt);
-      const scale = 0.85 + Math.sin(u * Math.PI) * 0.55 + pointerEnergy * 0.25;
-      pkt.mesh.scale.setScalar(scale);
+    for (const pkt of arc.packets) {
+      pkt.progress = (pkt.progress + dt * pkt.baseSpeed * speedMult) % 1;
+      const pos = arc.curve.getPoint(pkt.progress);
+      pkt.sprite.position.copy(pos);
+      const pScale = (boosted ? 0.48 : 0.3) * (0.85 + Math.sin(pkt.progress * Math.PI) * 0.35);
+      pkt.sprite.scale.set(pScale, pScale, 1);
     }
   }
 
-  const by = waveHeight(smoothCursorX, smoothCursorZ, t, smoothCursorX, smoothCursorZ) + 0.16;
-  if (cursorBeacon) {
-    cursorBeacon.position.set(smoothCursorX, by, smoothCursorZ);
-  }
-  if (cursorRing) {
-    cursorRing.position.set(smoothCursorX, by - 0.04, smoothCursorZ);
-    const pulseScale = 1 + Math.sin(t * 2.6) * 0.14;
-    cursorRing.scale.set(pulseScale, pulseScale, 1);
+  // 6. Project Hovered Constellation Node Coordinates for Minimalist Monospace HUD Tag
+  if (activeHover !== null && camera) {
+    fieldGroup.updateMatrixWorld(true);
+    const targetNode = pillarNodes[activeHover];
+    projVec.copy(targetNode.currentPos).applyMatrix4(fieldGroup.matrixWorld).project(camera);
+    hoveredTagPos.x = Math.max(12, Math.min(88, (projVec.x * 0.5 + 0.5) * 100));
+    hoveredTagPos.y = Math.max(14, Math.min(84, (-projVec.y * 0.5 + 0.5) * 100));
   }
 }
 
@@ -665,28 +903,22 @@ function initThree(): void {
 
     scene = new THREE.Scene();
     scene.background = null;
-    scene.fog = new THREE.FogExp2(0x0b111e, 0.017);
+    scene.fog = new THREE.FogExp2(0x0b111e, 0.016);
 
-    // Subtle studio lighting for the translucent 3D Smart Plant Core & orbiting sensor pods
-    scene.add(new THREE.AmbientLight(0x94a3b8, 0.7));
-    const keyLight = new THREE.DirectionalLight(0xe0f2fe, 1.35);
-    keyLight.position.set(8, 12, 9);
-    scene.add(keyLight);
-
-    const rimLight = new THREE.DirectionalLight(0x2678c5, 1.1);
-    rimLight.position.set(-8, 5, -6);
-    scene.add(rimLight);
+    // Clean studio lights strictly for the 5 opaque faceted constellation cores
+    scene.add(new THREE.AmbientLight(0xcbd5e1, 0.85));
+    const key = new THREE.DirectionalLight(0xffffff, 1.35);
+    key.position.set(8, 12, 10);
+    scene.add(key);
 
     camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
-    camera.position.set(-0.9, 4.4, 14.6);
-    camera.lookAt(2.2, 0.2, -1.0);
 
     renderer = new THREE.WebGLRenderer({
       antialias: true,
       alpha: true,
       powerPreference: 'high-performance',
     });
-    renderer.setPixelRatio(getRecommendedPixelRatio());
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height, false);
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
@@ -695,8 +927,31 @@ function initThree(): void {
     mount.innerHTML = '';
     mount.appendChild(renderer.domElement);
 
-    buildNetworkField(scene);
-    updateNetworkGeometry(0);
+    buildHeroConstellationScene(scene);
+
+    // Spherical orbit camera parameters centered toward right-mid composition
+    const orbitTarget = new THREE.Vector3(2.4, 0.45, -1.0);
+    const orbitRadius = 15.6;
+    const baseAzimuth = -0.22;
+    const baseElevation = 0.29;
+
+    const applyCameraOrbit = () => {
+      if (!camera) return;
+      const az = baseAzimuth + smoothNx * 0.24 - smoothDragYaw;
+      const el = Math.max(
+        0.08,
+        Math.min(0.88, baseElevation - smoothNy * 0.14 + smoothDragPitch),
+      );
+      camera.position.set(
+        orbitTarget.x + Math.sin(az) * Math.cos(el) * orbitRadius,
+        orbitTarget.y + Math.sin(el) * orbitRadius,
+        orbitTarget.z + Math.cos(az) * Math.cos(el) * orbitRadius,
+      );
+      camera.lookAt(orbitTarget);
+    };
+
+    applyCameraOrbit();
+    updateScene(0, 0.016);
     renderer.render(scene, camera);
 
     resizeObserver = new ResizeObserver((entries) => {
@@ -706,7 +961,7 @@ function initThree(): void {
       const h = Math.max(1, Math.floor(entry.contentRect.height));
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setPixelRatio(getRecommendedPixelRatio());
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(w, h, false);
       renderer.render(scene, camera);
     });
@@ -722,9 +977,6 @@ function initThree(): void {
       intersectionObserver.observe(hostRef.value);
     }
 
-    window.addEventListener('pointermove', onGlobalPointerMove, { passive: true });
-    document.addEventListener('mouseleave', onPointerLeave, { passive: true });
-
     const clock = new THREE.Clock();
     const reduced = prefersReducedMotionNow();
     let prevElapsed = 0;
@@ -737,20 +989,27 @@ function initThree(): void {
       const elapsed = clock.getElapsedTime();
       const dt = Math.min(0.05, Math.max(0.001, elapsed - prevElapsed));
       prevElapsed = elapsed;
+      lastClockTime = elapsed;
 
       if (!reduced) {
-        pointerEnergy = Math.max(0, pointerEnergy - dt * 1.4);
-        const damp = 1 - Math.exp(-dt * 4.4);
+        // Gentle release spring-back after dragging
+        if (!pointerDown) {
+          dragYaw *= Math.exp(-dt * 1.55);
+          dragPitch *= Math.exp(-dt * 1.9);
+        }
+
+        const damp = 1 - Math.exp(-dt * 5.2);
         smoothNx += (pointerNx - smoothNx) * damp;
         smoothNy += (pointerNy - smoothNy) * damp;
-        smoothCursorX += (cursorWorldX - smoothCursorX) * (1 - Math.exp(-dt * 5.6));
-        smoothCursorZ += (cursorWorldZ - smoothCursorZ) * (1 - Math.exp(-dt * 5.6));
+        smoothDragYaw += (dragYaw - smoothDragYaw) * (1 - Math.exp(-dt * 7.5));
+        smoothDragPitch += (dragPitch - smoothDragPitch) * (1 - Math.exp(-dt * 7.5));
 
-        camera.position.x = -0.9 + smoothNx * 1.65;
-        camera.position.y = 4.4 - smoothNy * 0.85;
-        camera.lookAt(2.2 + smoothNx * 0.4, 0.2 - smoothNy * 0.22, -1.0);
+        const cursorDamp = 1 - Math.exp(-dt * 9.5);
+        smoothCursorX += (cursorLocalX - smoothCursorX) * cursorDamp;
+        smoothCursorZ += (cursorLocalZ - smoothCursorZ) * cursorDamp;
 
-        updateNetworkGeometry(elapsed);
+        applyCameraOrbit();
+        updateScene(elapsed, dt);
       }
 
       renderer.render(scene, camera);
@@ -764,12 +1023,12 @@ function initThree(): void {
 
 onMounted(() => {
   initThree();
+  window.addEventListener('pointerup', onPointerUp, { passive: true });
 });
 
 onUnmounted(() => {
   disposed = true;
-  window.removeEventListener('pointermove', onGlobalPointerMove);
-  document.removeEventListener('mouseleave', onPointerLeave);
+  window.removeEventListener('pointerup', onPointerUp);
   if (rafId !== null) {
     window.cancelAnimationFrame(rafId);
     rafId = null;
@@ -777,29 +1036,34 @@ onUnmounted(() => {
   resizeObserver?.disconnect();
   intersectionObserver?.disconnect();
   if (scene) disposeScene(scene);
+  sonarRingGeo?.dispose();
   renderer?.dispose();
   if (renderer?.domElement?.parentNode) {
     renderer.domElement.parentNode.removeChild(renderer.domElement);
   }
-  pulses.length = 0;
-  orbitSensors.length = 0;
-  arcStreams.length = 0;
-  coreStatusBars.length = 0;
+  activeSonars.length = 0;
+  pillarNodes.length = 0;
+  fiberArcs.length = 0;
   baseCoords.length = 0;
   lineIndexPairs.length = 0;
 });
 </script>
 
 <template>
+  <!-- Interactive Raycasted 3D Hero Canvas (pointer-events-auto for drag/hover/click sonar; vertical wheel passes cleanly to Lenis) -->
   <div
     ref="hostRef"
-    aria-hidden="true"
-    class="absolute inset-0 w-full h-full pointer-events-none select-none overflow-hidden"
+    class="absolute inset-0 w-full h-full select-none overflow-hidden touch-pan-y"
+    :class="isDraggingActive ? 'cursor-grabbing' : hoveredPillarIdx !== null ? 'cursor-pointer' : 'cursor-grab'"
+    @pointerdown="onPointerDown"
+    @pointermove="onPointerMove"
+    @pointerleave="onPointerLeave"
   >
-    <!-- Subtle Atmospheric Taikisha Blue Radial Depth Behind 3D Smart Plant IoT Core -->
+    <!-- Subtle Atmospheric Taikisha Blue Radial Depth Behind Sensor Mesh & 5-Pillar Constellation -->
     <div
-      class="absolute -right-[6%] top-[8%] w-[58vw] h-[58vw] max-w-[760px] max-h-[760px] rounded-full opacity-45 blur-3xl"
+      class="pointer-events-none absolute -right-[6%] top-[6%] w-[58vw] h-[58vw] max-w-[780px] max-h-[780px] rounded-full opacity-40 blur-3xl"
       style="background: radial-gradient(circle, rgba(38, 120, 197, 0.36) 0%, rgba(56, 189, 248, 0.14) 46%, transparent 72%);"
+      aria-hidden="true"
     />
 
     <div v-if="webglSupported" ref="canvasMountRef" class="relative z-[1] w-full h-full" />
@@ -809,22 +1073,60 @@ onUnmounted(() => {
       v-else
       viewBox="0 0 1440 760"
       preserveAspectRatio="xMidYMid slice"
-      class="relative z-[1] w-full h-full opacity-40"
+      class="pointer-events-none relative z-[1] w-full h-full opacity-40"
       fill="none"
+      aria-hidden="true"
     >
       <path d="M0 540 Q380 420 740 500 T1440 430" stroke="#38BDF8" stroke-width="1.4" />
       <path d="M0 600 Q380 480 740 555 T1440 490" stroke="#2678C5" stroke-width="1.2" />
       <path d="M0 660 Q380 545 740 615 T1440 555" stroke="#7DD3FC" stroke-width="1" />
     </svg>
 
-    <!-- Balanced Left Executive Graphite (#0B111E) Readability Scrim Letting Smart Plant Core & Mesh Glow Prominently -->
+    <!-- Minimalist Monospace Hover HUD Tag Projected Over Hovered 5-Pillar Constellation Node -->
+    <Transition
+      enter-active-class="transition duration-150 ease-out"
+      enter-from-class="opacity-0 scale-95"
+      enter-to-class="opacity-100 scale-100"
+      leave-active-class="transition duration-120 ease-in"
+      leave-from-class="opacity-100 scale-100"
+      leave-to-class="opacity-0 scale-95"
+    >
+      <div
+        v-if="hoveredPillarIdx !== null"
+        class="pointer-events-none absolute z-[4] -translate-x-1/2 -translate-y-[150%] rounded-xl bg-[#0B111E]/92 backdrop-blur-md border px-3.5 py-2 shadow-xl"
+        :style="{
+          left: `${hoveredTagPos.x}%`,
+          top: `${hoveredTagPos.y}%`,
+          borderColor: `${PILLARS[hoveredPillarIdx].colorHex}80`,
+        }"
+      >
+        <div class="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F8FAFC] whitespace-nowrap">
+          <span
+            class="w-2 h-2 rounded-full shrink-0"
+            :style="{
+              backgroundColor: PILLARS[hoveredPillarIdx].colorHex,
+              boxShadow: `0 0 10px ${PILLARS[hoveredPillarIdx].colorHex}`,
+            }"
+            aria-hidden="true"
+          />
+          <span>{{ PILLARS[hoveredPillarIdx].hudTag }}</span>
+        </div>
+        <p class="mt-0.5 font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#94A3B8] pl-4 whitespace-nowrap">
+          {{ PILLARS[hoveredPillarIdx].subtitle }}
+        </p>
+      </div>
+    </Transition>
+
+    <!-- Balanced Left Executive Graphite (#0B111E) Readability Scrim (pointer-events-none so canvas stays 100% interactive) -->
     <div
-      class="absolute inset-0 z-[2]"
-      style="background: linear-gradient(90deg, rgba(11, 17, 30, 0.92) 0%, rgba(11, 17, 30, 0.56) 44%, rgba(11, 17, 30, 0.04) 80%);"
+      class="pointer-events-none absolute inset-0 z-[2]"
+      style="background: linear-gradient(90deg, rgba(11, 17, 30, 0.9) 0%, rgba(11, 17, 30, 0.48) 42%, rgba(11, 17, 30, 0.02) 76%);"
+      aria-hidden="true"
     />
     <div
-      class="absolute inset-x-0 bottom-0 h-28 z-[2]"
+      class="pointer-events-none absolute inset-x-0 bottom-0 h-28 z-[2]"
       style="background: linear-gradient(0deg, rgba(11, 17, 30, 0.98) 0%, rgba(11, 17, 30, 0) 100%);"
+      aria-hidden="true"
     />
   </div>
 </template>

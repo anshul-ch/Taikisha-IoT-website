@@ -213,7 +213,7 @@ onUnmounted(() => {
 <template>
   <header
     ref="headerRef"
-    class="z-50 w-full h-20 transition-all duration-300"
+    class="z-[90] w-full h-20 transition-all duration-300"
     :class="[
       route.path === '/' ? 'fixed top-0 inset-x-0' : 'sticky top-0',
       isDarkHeader
