@@ -684,7 +684,7 @@ function initXrScene(): void {
     lastHeight = height;
 
     scene = new THREE.Scene();
-    const bgHex = 0x0f172a;
+    const bgHex = 0x09090b;
     scene.background = new THREE.Color(bgHex);
     scene.fog = new THREE.Fog(bgHex, 18, 42);
 
@@ -854,8 +854,8 @@ onUnmounted(() => {
       ref="wrapperRef"
       :class="
         isFullscreen
-          ? 'fixed inset-0 z-[80] w-screen h-screen bg-[#0F172A] overflow-hidden flex flex-col'
-          : 'relative w-full h-full bg-[#0F172A] overflow-hidden flex flex-col'
+          ? 'fixed inset-0 z-[80] w-screen h-screen bg-[#09090B] overflow-hidden flex flex-col'
+          : 'relative w-full h-full bg-[#09090B] overflow-hidden flex flex-col'
       "
       :style="clipMode && !isFullscreen ? undefined : mobileFrameStyle"
       :role="isFullscreen ? 'dialog' : undefined"
@@ -865,7 +865,7 @@ onUnmounted(() => {
       <!-- Mobile / Non-Clip-Mode Dark Architectural Header Bar -->
       <div
         v-if="!clipMode || isFullscreen"
-        class="shrink-0 px-5 py-3 bg-[#0F172A] text-white border-b border-white/[0.1] flex flex-wrap items-center justify-between gap-2"
+        class="shrink-0 px-5 py-3 bg-[#121215] text-[#FAFAFA] border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-2"
       >
         <div class="flex items-center gap-2.5">
           <span class="w-2.5 h-2.5 rounded-full bg-[#38BDF8] shadow-[0_0_8px_#38BDF8]" aria-hidden="true" />
@@ -927,7 +927,7 @@ onUnmounted(() => {
         <template v-if="webglSupported">
           <div
             ref="canvasMountRef"
-            class="w-full h-full bg-[#0F172A] cursor-grab active:cursor-grabbing"
+            class="w-full h-full bg-[#09090B] cursor-grab active:cursor-grabbing"
             role="img"
             aria-label="Interactive 3D Extended Reality factory floor interior"
           />
@@ -954,8 +954,8 @@ onUnmounted(() => {
             class="absolute z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none"
             :style="clipTopBarStyle"
           >
-            <div class="inline-flex items-center gap-2.5 rounded-2xl bg-[#0B1120]/88 backdrop-blur-md border border-white/15 px-4 py-2 text-white shadow-lg pointer-events-auto">
-              <span class="w-2 h-2 rounded-full bg-[#38BDF8] shadow-[0_0_8px_#38BDF8]" aria-hidden="true" />
+            <div class="inline-flex items-center gap-2.5 rounded-2xl bg-[#121215]/90 backdrop-blur-md border border-white/[0.08] px-4 py-2 text-[#FAFAFA] shadow-lg pointer-events-auto">
+              <span class="w-2 h-2 rounded-full bg-[#2678C5] shadow-[0_0_8px_#2678C5]" aria-hidden="true" />
               <span class="font-mono text-[11px] font-semibold uppercase tracking-[0.14em]">
                 XR · Spatial Factory Hall
               </span>
@@ -965,12 +965,12 @@ onUnmounted(() => {
               <button
                 v-if="activeHotspot"
                 type="button"
-                class="min-h-[34px] px-4 rounded-xl bg-[#0B1120]/88 backdrop-blur-md border border-white/15 font-mono text-[11px] font-semibold text-[#7DD3FC] hover:bg-[#1E293B] shadow-md transition-colors"
+                class="min-h-[34px] px-4 rounded-xl bg-[#121215]/90 backdrop-blur-md border border-white/[0.08] font-mono text-[11px] font-semibold text-[#FAFAFA] hover:border-[#2678C5] shadow-md transition-colors"
                 @click="resetWalkthrough"
               >
                 Reset View
               </button>
-              <span class="hidden xl:inline-flex items-center gap-1.5 rounded-2xl bg-[#0B1120]/88 backdrop-blur-md border border-white/15 px-3.5 py-1.5 font-mono text-[10.5px] font-semibold text-slate-200 shadow-sm">
+              <span class="hidden xl:inline-flex items-center gap-1.5 rounded-2xl bg-[#121215]/90 backdrop-blur-md border border-white/[0.08] px-3.5 py-1.5 font-mono text-[10.5px] font-semibold text-[#A1A1AA] shadow-sm">
                 <svg class="w-3.5 h-3.5 text-[#0284C7]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" />
                   <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" />
@@ -991,19 +991,19 @@ onUnmounted(() => {
           >
             <div
               v-if="activeHotspot"
-              class="absolute max-w-sm rounded-2xl bg-[#0B1120]/94 backdrop-blur-md border border-white/15 border-t-4 border-t-[#38BDF8] p-4 shadow-2xl z-20"
+              class="absolute max-w-sm rounded-2xl bg-[#121215]/94 backdrop-blur-md border border-white/[0.08] border-t-4 border-t-[#2678C5] p-4 shadow-2xl z-20"
               :style="clipMode ? clipDetailCardStyle : { left: '20px', bottom: '80px' }"
             >
               <div class="flex items-center justify-between gap-2 font-mono">
-                <span class="text-[10px] font-bold uppercase tracking-[0.12em] text-[#38BDF8]">
+                <span class="text-[10px] font-bold uppercase tracking-[0.12em] text-[#2678C5]">
                   {{ activeHotspot.tag }}
                 </span>
-                <span class="text-[10px] font-semibold text-slate-400">
+                <span class="text-[10px] font-semibold text-[#A1A1AA]">
                   {{ activeHotspot.metric }}
                 </span>
               </div>
-              <h4 class="mt-1 font-display text-sm font-bold text-white leading-[1.18]">{{ activeHotspot.label }}</h4>
-              <p class="mt-1 text-xs text-slate-300 leading-[1.6]">
+              <h4 class="mt-1 font-display text-sm font-bold text-[#FAFAFA] leading-[1.18]">{{ activeHotspot.label }}</h4>
+              <p class="mt-1 text-xs text-[#A1A1AA] leading-[1.6]">
                 {{ activeHotspot.summary }}
               </p>
             </div>
@@ -1015,7 +1015,7 @@ onUnmounted(() => {
             :style="clipMode ? clipHotspotBarStyle : { bottom: '20px', left: '16px', right: '16px' }"
           >
             <div
-              class="inline-flex flex-wrap items-center justify-center gap-1 rounded-2xl bg-[#0B1120]/90 backdrop-blur-md border border-white/15 p-1.5 shadow-xl pointer-events-auto"
+              class="inline-flex flex-wrap items-center justify-center gap-1 rounded-2xl bg-[#121215]/90 backdrop-blur-md border border-white/[0.08] p-1.5 shadow-xl pointer-events-auto"
               role="group"
               aria-label="XR Interior Hotspots"
             >
@@ -1027,7 +1027,7 @@ onUnmounted(() => {
                 :class="
                   activeHotspotId === spot.id
                     ? 'bg-[#2678C5] text-white shadow-sm'
-                    : 'text-slate-200 hover:bg-white/10'
+                    : 'text-[#FAFAFA]/80 hover:bg-white/[0.06]'
                 "
                 @click="selectHotspot(spot)"
               >

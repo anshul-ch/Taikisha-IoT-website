@@ -496,8 +496,8 @@ function initThreeScene(): void {
     const height = Math.max(1, mount.clientHeight || 340);
 
     scene = new THREE.Scene();
-    // Harmonized dark obsidian studio background matching the Research stage (#0F172A) — zero bright-blue clash
-    const bgColor = 0x0f172a;
+    // Neutral Apple Studio backdrop (#F5F5F7) — zero bright-blue or muddy navy background
+    const bgColor = 0xf5f5f7;
     scene.background = new THREE.Color(bgColor);
     scene.fog = new THREE.Fog(bgColor, 14, 28);
 
@@ -543,18 +543,18 @@ function initThreeScene(): void {
     fillLight.position.set(-5, 4, -4);
     scene.add(fillLight);
 
-    // Subtle Dark Architectural Studio Floor & Grid
+    // Clean Neutral Apple Studio Floor & Architectural Grid
     const floorMat = new THREE.MeshStandardMaterial({
-      color: 0x0b1120,
-      roughness: 0.86,
-      metalness: 0.14,
+      color: 0xf5f5f7,
+      roughness: 0.92,
+      metalness: 0.02,
     });
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(24, 24), floorMat);
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     scene.add(floor);
 
-    const grid = new THREE.GridHelper(16, 32, 0x334155, 0x1e293b);
+    const grid = new THREE.GridHelper(16, 32, 0xd4d4d8, 0xe4e4e7);
     grid.position.y = 0.004;
     scene.add(grid);
 
@@ -808,18 +808,18 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div ref="wrapperRef" class="w-full rounded-[1.2rem] bg-[#0F172A] text-white overflow-hidden">
-    <!-- Unified Dark Architectural i-Motion Lab Header -->
-    <div class="px-5 py-3.5 bg-[#0B1120] border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+  <div ref="wrapperRef" class="w-full bg-white text-[#1D1D1F] overflow-hidden">
+    <!-- Crisp Apple Studio Header Bar -->
+    <div class="px-5 py-3.5 bg-white border-b border-black/[0.06] flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-2.5">
-        <span class="w-2.5 h-2.5 rounded-full bg-[#FBBF24] shadow-[0_0_8px_#F59E0B]" aria-hidden="true" />
-        <span class="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-white">
-          i-Motion · 3D Control &amp; Robotics Lab
+        <span class="w-2.5 h-2.5 rounded-full bg-[#2678C5]" aria-hidden="true" />
+        <span class="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1D1D1F]">
+          i-Motion · 3D Control &amp; Robotics Studio
         </span>
       </div>
 
       <div
-        class="inline-flex rounded-xl border border-slate-700 bg-slate-900 p-0.5 text-xs font-semibold gap-0.5"
+        class="inline-flex rounded-xl border border-black/[0.07] bg-[#F5F5F7] p-0.5 text-xs font-semibold gap-0.5"
         role="tablist"
         aria-label="i-Motion 3D prototype scenes"
       >
@@ -830,8 +830,8 @@ onUnmounted(() => {
           class="min-h-[32px] px-3.5 rounded-lg transition-all"
           :class="
             activeTab === 'rig'
-              ? 'bg-[#D97706] text-white shadow-xs'
-              : 'text-slate-300 hover:text-white'
+              ? 'bg-white text-[#1D1D1F] shadow-xs'
+              : 'text-[#6E6E73] hover:text-[#1D1D1F]'
           "
           @click="activeTab = 'rig'"
         >
@@ -844,8 +844,8 @@ onUnmounted(() => {
           class="min-h-[32px] px-3.5 rounded-lg transition-all"
           :class="
             activeTab === 'conveyor'
-              ? 'bg-[#D97706] text-white shadow-xs'
-              : 'text-slate-300 hover:text-white'
+              ? 'bg-white text-[#1D1D1F] shadow-xs'
+              : 'text-[#6E6E73] hover:text-[#1D1D1F]'
           "
           @click="activeTab = 'conveyor'"
         >
@@ -854,8 +854,8 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <!-- Harmonized Dark Architectural Studio 3D Viewport (#0F172A) -->
-    <div class="relative w-full bg-[#0F172A] border-b border-white/[0.08]" :class="wide ? 'h-[360px]' : 'h-[310px] sm:h-[340px]'">
+    <!-- Neutral #F5F5F7 Studio 3D Viewport (Zero Bright-Blue Background) -->
+    <div class="relative w-full bg-[#F5F5F7] border-b border-black/[0.06]" :class="wide ? 'h-[360px]' : 'h-[310px] sm:h-[345px]'">
       <div
         v-if="webglSupported"
         ref="canvasMountRef"
@@ -868,43 +868,42 @@ onUnmounted(() => {
         "
       />
 
-      <!-- Clean Dark SVG Schematic Fallback if WebGL unavailable -->
+      <!-- Clean Neutral SVG Schematic Fallback if WebGL unavailable -->
       <div v-else class="w-full h-full flex items-center justify-center p-6">
         <svg viewBox="0 0 480 220" class="w-full max-w-md h-auto" fill="none">
-          <rect x="40" y="168" width="400" height="12" rx="4" fill="#334155" />
+          <rect x="40" y="168" width="400" height="12" rx="4" fill="#D4D4D8" />
           <rect x="200" y="136" width="80" height="32" rx="6" fill="#2678C5" />
-          <line x1="240" y1="136" x2="240" y2="46" stroke="#CBD5E1" stroke-width="6" stroke-linecap="round" />
-          <circle cx="240" cy="46" r="14" fill="#F59E0B" />
+          <line x1="240" y1="136" x2="240" y2="46" stroke="#1D1D1F" stroke-width="6" stroke-linecap="round" />
+          <circle cx="240" cy="46" r="14" fill="#2678C5" />
         </svg>
       </div>
 
-      <!-- Subtle Glass Top-Left Mode Pill inside 3D Studio -->
-      <div class="pointer-events-none absolute top-3 left-3 z-10 inline-flex items-center gap-2 rounded-xl bg-[#0B1120]/85 backdrop-blur-md border border-white/15 px-3 py-1.5 font-mono text-[10.5px] font-semibold text-slate-200 shadow-xs">
-        <span class="w-1.5 h-1.5 rounded-full bg-[#FBBF24]" />
+      <!-- Subtle Studio Mode Badge -->
+      <div class="pointer-events-none absolute top-3 left-3 z-10 inline-flex items-center gap-2 rounded-xl bg-white/90 backdrop-blur-md border border-black/[0.07] px-3 py-1.5 font-mono text-[10.5px] font-semibold text-[#1D1D1F] shadow-xs">
+        <span class="w-1.5 h-1.5 rounded-full bg-[#2678C5]" />
         <span>
           {{ activeTab === 'rig' ? 'Raspberry Pi · Python PID Loop' : 'i-Vision + 6-Axis Conveyor Sync' }}
         </span>
       </div>
 
-      <div class="pointer-events-none hidden sm:inline-flex absolute top-3 right-3 z-10 items-center gap-1.5 rounded-xl bg-[#0B1120]/85 backdrop-blur-md border border-white/15 px-3 py-1.5 font-mono text-[10px] font-medium text-slate-400">
+      <div class="pointer-events-none hidden sm:inline-flex absolute top-3 right-3 z-10 items-center gap-1.5 rounded-xl bg-white/90 backdrop-blur-md border border-black/[0.07] px-3 py-1.5 font-mono text-[10px] font-medium text-[#6E6E73]">
         360° Drag Orbit
       </div>
     </div>
 
     <!-- Bottom Interactive Telemetry & Control Strip -->
-    <div v-if="activeTab === 'rig'" class="p-4 sm:p-5 bg-[#111827] space-y-4">
-      <!-- Live Tilt Sparkline -->
-      <div class="rounded-xl border border-white/[0.08] bg-[#0B1120] px-3.5 py-2.5">
-        <div class="flex items-center justify-between font-mono text-[10px] text-slate-400 mb-1">
+    <div v-if="activeTab === 'rig'" class="p-4 sm:p-5 bg-white space-y-4">
+      <div class="rounded-2xl border border-black/[0.06] bg-[#F5F5F7] px-3.5 py-2.5">
+        <div class="flex items-center justify-between font-mono text-[10px] text-[#6E6E73] mb-1">
           <span class="uppercase tracking-wider font-semibold">Live Pendulum Tilt Telemetry (deg)</span>
-          <span class="text-[#38BDF8] font-semibold">Setpoint 0.0°</span>
+          <span class="text-[#2678C5] font-semibold">Setpoint 0.0°</span>
         </div>
         <svg viewBox="0 0 508 48" class="w-full h-11 overflow-visible" fill="none" aria-hidden="true">
-          <line x1="14" y1="24" x2="494" y2="24" stroke="#334155" stroke-dasharray="4 4" stroke-width="1" />
-          <polygon :points="sparklineArea" fill="#38BDF8" opacity="0.14" />
+          <line x1="14" y1="24" x2="494" y2="24" stroke="#D4D4D8" stroke-dasharray="4 4" stroke-width="1" />
+          <polygon :points="sparklineArea" fill="#2678C5" opacity="0.1" />
           <polyline
             :points="sparklinePoints"
-            stroke="#38BDF8"
+            stroke="#2678C5"
             stroke-width="2"
             stroke-linecap="round"
             stroke-linejoin="round"
@@ -914,21 +913,21 @@ onUnmounted(() => {
 
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="grid grid-cols-3 gap-2.5 font-mono flex-1 min-w-[230px]">
-          <div class="rounded-xl border border-white/[0.08] bg-[#0B1120] px-3 py-2">
-            <p class="text-[10px] uppercase text-slate-400">Tilt Angle</p>
-            <p class="mt-0.5 text-sm font-bold text-white tabular-nums">
+          <div class="rounded-xl border border-black/[0.06] bg-[#F5F5F7] px-3 py-2">
+            <p class="text-[10px] uppercase text-[#6E6E73]">Tilt Angle</p>
+            <p class="mt-0.5 text-sm font-bold text-[#1D1D1F] tabular-nums">
               {{ tiltDegrees >= 0 ? '+' : '' }}{{ tiltDegrees.toFixed(1) }}°
             </p>
           </div>
-          <div class="rounded-xl border border-white/[0.08] bg-[#0B1120] px-3 py-2">
-            <p class="text-[10px] uppercase text-slate-400">Controller</p>
-            <p class="mt-0.5 text-xs font-bold text-[#38BDF8] tabular-nums">RPi · 200 Hz</p>
+          <div class="rounded-xl border border-black/[0.06] bg-[#F5F5F7] px-3 py-2">
+            <p class="text-[10px] uppercase text-[#6E6E73]">Controller</p>
+            <p class="mt-0.5 text-xs font-bold text-[#2678C5] tabular-nums">RPi · 200 Hz</p>
           </div>
-          <div class="rounded-xl border border-white/[0.08] bg-[#0B1120] px-3 py-2">
-            <p class="text-[10px] uppercase text-slate-400">State</p>
+          <div class="rounded-xl border border-black/[0.06] bg-[#F5F5F7] px-3 py-2">
+            <p class="text-[10px] uppercase text-[#6E6E73]">State</p>
             <p
               class="mt-0.5 text-xs font-bold"
-              :class="isRecovering ? 'text-[#FBBF24]' : 'text-emerald-400'"
+              :class="isRecovering ? 'text-[#2678C5]' : 'text-[#1D1D1F]'"
             >
               {{ isRecovering ? 'Recovering' : 'Stabilized' }}
             </p>
@@ -938,14 +937,14 @@ onUnmounted(() => {
         <div class="flex items-center gap-2 shrink-0">
           <button
             type="button"
-            class="min-h-[40px] px-4 rounded-xl bg-[#D97706] text-white text-xs font-semibold hover:bg-[#F59E0B] transition-colors shadow-xs"
+            class="min-h-[40px] px-4 rounded-xl bg-[#2678C5] text-white text-xs font-semibold hover:bg-[#1D62A3] transition-colors shadow-xs"
             @click="applyImpulse"
           >
             Apply Impulse
           </button>
           <button
             type="button"
-            class="min-h-[40px] px-4 rounded-xl border border-slate-700 bg-slate-800/80 text-slate-200 text-xs font-semibold hover:border-[#FBBF24] hover:text-white transition-colors"
+            class="min-h-[40px] px-4 rounded-xl border border-black/[0.1] bg-white text-[#1D1D1F] text-xs font-semibold hover:border-[#2678C5] hover:text-[#2678C5] transition-colors"
             @click="resetRig"
           >
             Reset
@@ -954,19 +953,19 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <div v-else class="p-4 sm:p-5 bg-[#111827]">
+    <div v-else class="p-4 sm:p-5 bg-white">
       <div class="grid grid-cols-3 gap-3 font-mono">
-        <div class="rounded-xl border border-white/[0.08] bg-[#0B1120] px-3.5 py-2.5">
-          <p class="text-[10px] uppercase text-slate-400">Active Phase</p>
-          <p class="mt-0.5 text-xs font-bold text-[#FBBF24] truncate">{{ activePhaseLabel }}</p>
+        <div class="rounded-xl border border-black/[0.06] bg-[#F5F5F7] px-3.5 py-2.5">
+          <p class="text-[10px] uppercase text-[#6E6E73]">Active Phase</p>
+          <p class="mt-0.5 text-xs font-bold text-[#2678C5] truncate">{{ activePhaseLabel }}</p>
         </div>
-        <div class="rounded-xl border border-white/[0.08] bg-[#0B1120] px-3.5 py-2.5">
-          <p class="text-[10px] uppercase text-slate-400">Tracking Sync</p>
-          <p class="mt-0.5 text-sm font-bold text-[#38BDF8] tabular-nums">±0.4 mm</p>
+        <div class="rounded-xl border border-black/[0.06] bg-[#F5F5F7] px-3.5 py-2.5">
+          <p class="text-[10px] uppercase text-[#6E6E73]">Tracking Sync</p>
+          <p class="mt-0.5 text-sm font-bold text-[#1D1D1F] tabular-nums">±0.4 mm</p>
         </div>
-        <div class="rounded-xl border border-white/[0.08] bg-[#0B1120] px-3.5 py-2.5">
-          <p class="text-[10px] uppercase text-slate-400">Picked Units</p>
-          <p class="mt-0.5 text-sm font-bold text-white tabular-nums">{{ pickedCount }}</p>
+        <div class="rounded-xl border border-black/[0.06] bg-[#F5F5F7] px-3.5 py-2.5">
+          <p class="text-[10px] uppercase text-[#6E6E73]">Picked Units</p>
+          <p class="mt-0.5 text-sm font-bold text-[#1D1D1F] tabular-nums">{{ pickedCount }}</p>
         </div>
       </div>
     </div>

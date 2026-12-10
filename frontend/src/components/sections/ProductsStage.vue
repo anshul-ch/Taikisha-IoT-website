@@ -1,13 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, type CSSProperties } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import TipsVisual from '@/components/visuals/TipsVisual.vue';
-import VisionVisual from '@/components/visuals/VisionVisual.vue';
-import AssistVisual from '@/components/visuals/AssistVisual.vue';
-import ModuleWatermarkIcons from '@/components/ambient/ModuleWatermarkIcons.vue';
-import TechIcon from '@/components/common/TechIcon.vue';
+import RevealText, { type RevealLineSpec } from '@/components/RevealText.vue';
+import TechIcon, { type TechIconName } from '@/components/common/TechIcon.vue';
 import { PRODUCT_MODULES, type ModuleId } from '@/data/siteContent';
 import {
   getStickyTrackScrollY,
@@ -15,122 +12,177 @@ import {
   scrollToTarget,
 } from '@/composables/useLenisScroll';
 import { isDesktopViewportNow, prefersReducedMotionNow } from '@/composables/useWebGLSupport';
-import { useTextChoreography } from '@/composables/useTextChoreography';
 
 gsap.registerPlugin(ScrollTrigger);
 
 type ProductId = 'i-tips' | 'i-vision' | 'i-assist';
 
+interface BentoCardSpec {
+  icon: TechIconName;
+  eyebrow: string;
+  title: string;
+  body: string;
+  metric: string;
+}
+
+interface ProductBentoConfig {
+  id: ProductId;
+  index: string;
+  subtitle: string;
+  heroEyebrow: string;
+  heroTitle: string;
+  heroBody: string;
+  heroBadges: string[];
+  secondary: [BentoCardSpec, BentoCardSpec];
+}
+
+const PRODUCT_BENTOS: Record<ProductId, ProductBentoConfig> = {
+  'i-tips': {
+    id: 'i-tips',
+    index: '01',
+    subtitle: 'Integrated Plant Suite — Industrial SCADA',
+    heroEyebrow: 'UNIFIED SCADA · LIVE RUNTIME',
+    heroTitle: 'Real-Time Production & Equipment Telemetry',
+    heroBody:
+      'Consolidate multi-vendor PLCs, curing ovens, paint booths, and conveyors into one deterministic SCADA layer running entirely inside the factory network.',
+    heroBadges: ['OPC-UA / Modbus TCP', '89.4% Shift OEE', '12 ms Edge Poll'],
+    secondary: [
+      {
+        icon: 'gauge',
+        eyebrow: 'OEE ANALYTICS',
+        title: 'Shift Availability & Throughput',
+        body: 'Track Availability, Performance, and Quality per line with automated micro-stop classification and bottleneck attribution.',
+        metric: 'Avail 94.2% · Perf 96.1%',
+      },
+      {
+        icon: 'shield-check',
+        eyebrow: 'EQUIPMENT HEALTH',
+        title: 'Proactive Drift Monitoring',
+        body: 'Detect motor current spikes, oven thermal variance, and cycle-time drift before unplanned line stops occur.',
+        metric: 'Zero Cloud Dependency',
+      },
+    ],
+  },
+  'i-vision': {
+    id: 'i-vision',
+    index: '02',
+    subtitle: 'Industrial Vision — No-Code Visual AI & AI Studio',
+    heroEyebrow: 'NO-CODE WORKFLOW BUILDER',
+    heroTitle: 'Drag-and-Drop Vision Pipelines on Edge GPUs',
+    heroBody:
+      'Connect industrial GigE and RTSP cameras to ROI preprocessing, deep-learning inspection nodes, and PLC relay triggers without writing custom glue code.',
+    heroBadges: ['GigE / RTSP Multi-Cam', '14 ms Edge Inference', 'Direct PLC I/O'],
+    secondary: [
+      {
+        icon: 'bell-ring',
+        eyebrow: 'LIVE MONITORING',
+        title: 'Multi-Camera Alerts & Safety',
+        body: 'Continuous real-time monitoring across inspection stations for surface defects, missing parts, PPE compliance, and zone interlocks.',
+        metric: '98.4% Detection mAP',
+      },
+      {
+        icon: 'sparkles',
+        eyebrow: 'IN-HOUSE AI STUDIO',
+        title: 'Annotate, Train & Evaluate Locally',
+        body: 'Built-in dataset labeling, versioned model training, and precision/recall benchmarking — all executed securely on plant GPU servers.',
+        metric: '100% On-Premise Training',
+      },
+    ],
+  },
+  'i-assist': {
+    id: 'i-assist',
+    index: '03',
+    subtitle: 'Industrial Assist — 100% On-Premise Multilingual AI',
+    heroEyebrow: 'AIR-GAPPED MULTILINGUAL COPILOT',
+    heroTitle: 'Voice & Chat Intelligence in English, Hindi & Japanese',
+    heroBody:
+      'Empower operators and maintenance teams to query SOPs, troubleshooting manuals, and live plant context naturally by voice or text with zero external API calls.',
+    heroBadges: ['English · हिन्दी · 日本語', 'Hands-Free Voice', '0.42s Local LLM'],
+    secondary: [
+      {
+        icon: 'lock',
+        eyebrow: 'DATA SOVEREIGNTY',
+        title: 'Air-Gapped Plant LAN Core',
+        body: 'All language models, speech engines, and document indexes reside strictly inside your factory firewall with role-based access control.',
+        metric: 'Zero Data Exfiltration',
+      },
+      {
+        icon: 'link',
+        eyebrow: 'MODULAR DEPLOYMENT',
+        title: 'Standalone or Natively Integrated',
+        body: 'Deploy standalone on plant manuals on day one, or connect natively to live i-TIPS alarm logs and i-Vision quality events.',
+        metric: 'i-TIPS + i-Vision Native',
+      },
+    ],
+  },
+};
+
+const ASSIST_SAMPLES = {
+  en: {
+    label: 'English',
+    q: 'Why did Paint Booth Line 01 pressure dip?',
+    a: 'i-TIPS logged a 6.2% AHU-02 damper drop. SOP-PB-14 recommends inspecting pre-filter bank B.',
+  },
+  hi: {
+    label: 'हिन्दी',
+    q: 'पेंट बूथ लाइन 01 में एयर प्रेशर कम क्यों हुआ?',
+    a: 'i-TIPS में AHU-02 डैम्पर 6.2% गिरावट दर्ज हुई; SOP-PB-14 अनुसार प्री-फ़िल्टर B जांचें।',
+  },
+  ja: {
+    label: '日本語',
+    q: '塗装ブースライン01の気圧低下の原因は？',
+    a: 'AHU-02ダンパーが6.2%低下。SOP-PB-14に基づきプレフィルタBの点検を推奨します。',
+  },
+} as const;
+
+const sectionHeadlineLines: RevealLineSpec[] = [
+  { text: 'Proprietary Industrial', class: 'text-[#1D1D1F]' },
+  { text: 'IoT Platforms.', class: 'text-[#2678C5]' },
+];
+
 const desktopTrackRef = ref<HTMLElement | null>(null);
-const headerBlockRef = ref<HTMLElement | null>(null);
-const mobileSectionRef = ref<HTMLElement | null>(null);
-
-useTextChoreography(headerBlockRef, { triggerRef: desktopTrackRef });
-useTextChoreography(mobileSectionRef);
-
 const useStickyDesktop = ref(
   typeof window !== 'undefined' && isDesktopViewportNow() && !prefersReducedMotionNow(),
 );
 const scrubProgress = ref(0);
-const mobileActiveId = ref<ProductId>('i-tips');
+const activeProductId = ref<ProductId>('i-tips');
+const assistLang = ref<'en' | 'hi' | 'ja'>('en');
 
 const TARGET_PROGRESS: Record<ProductId, number> = {
   'i-tips': 0.08,
-  'i-vision': 0.54,
-  'i-assist': 0.92,
+  'i-vision': 0.5,
+  'i-assist': 0.9,
 };
 
 let mm: gsap.MatchMedia | null = null;
 const cleanups: Array<() => void> = [];
 
-function clamp01(v: number): number {
-  return Math.max(0, Math.min(1, v));
-}
-
-function easeInOut(t: number): number {
-  const c = clamp01(t);
-  return c < 0.5 ? 2 * c * c : 1 - Math.pow(-2 * c + 2, 2) / 2;
-}
-
-/**
- * Unhurried, jitter-free sequential stage windows across 340vh pure-CSS sticky track:
- *   0.00 - 0.24 : i-TIPS dwell plateau (opacity: 1, transform: none)
- *   0.24 - 0.34 : i-TIPS smooth cross-fade out + subtle lift & scale
- *   0.34 - 0.44 : i-Vision smooth cross-fade in + settle
- *   0.44 - 0.64 : i-Vision dwell plateau (opacity: 1, transform: none)
- *   0.64 - 0.74 : i-Vision smooth cross-fade out
- *   0.74 - 0.84 : i-Assist smooth cross-fade in
- *   0.84 - 1.00 : i-Assist dwell plateau (opacity: 1, transform: none)
- */
-const activeIndex = computed<number>(() => {
-  if (scrubProgress.value < 0.34) return 0;
-  if (scrubProgress.value < 0.74) return 1;
-  return 2;
-});
-
-const activeProduct = computed(() => PRODUCT_MODULES[activeIndex.value] ?? PRODUCT_MODULES[0]);
-
-const mobileActiveProduct = computed(
-  () => PRODUCT_MODULES.find((m) => m.id === mobileActiveId.value) ?? PRODUCT_MODULES[0],
+const activeIndex = computed(() =>
+  Math.max(
+    0,
+    PRODUCT_MODULES.findIndex((m) => m.id === activeProductId.value),
+  ),
 );
 
-function layerMetrics(index: number): { opacity: number; y: number; scale: number } {
-  const p = scrubProgress.value;
+const activeModule = computed(() => PRODUCT_MODULES[activeIndex.value] ?? PRODUCT_MODULES[0]);
+const activeBento = computed(() => PRODUCT_BENTOS[activeProductId.value] ?? PRODUCT_BENTOS['i-tips']);
 
-  if (index === 0) {
-    if (p <= 0.24) return { opacity: 1, y: 0, scale: 1 };
-    if (p < 0.34) {
-      const t = easeInOut((p - 0.24) / 0.1);
-      return { opacity: 1 - t, y: -t * 18, scale: 1 - t * 0.016 };
-    }
-    return { opacity: 0, y: -18, scale: 0.984 };
-  }
-
-  if (index === 1) {
-    if (p <= 0.34) return { opacity: 0, y: 18, scale: 0.984 };
-    if (p < 0.44) {
-      const t = easeInOut((p - 0.34) / 0.1);
-      return { opacity: t, y: (1 - t) * 18, scale: 0.984 + t * 0.016 };
-    }
-    if (p <= 0.64) return { opacity: 1, y: 0, scale: 1 };
-    if (p < 0.74) {
-      const t = easeInOut((p - 0.64) / 0.1);
-      return { opacity: 1 - t, y: -t * 18, scale: 1 - t * 0.016 };
-    }
-    return { opacity: 0, y: -18, scale: 0.984 };
-  }
-
-  if (p <= 0.74) return { opacity: 0, y: 18, scale: 0.984 };
-  if (p < 0.84) {
-    const t = easeInOut((p - 0.74) / 0.1);
-    return { opacity: t, y: (1 - t) * 18, scale: 0.984 + t * 0.016 };
-  }
-  return { opacity: 1, y: 0, scale: 1 };
-}
-
-function layerStyle(index: number): CSSProperties {
-  const { opacity, y, scale } = layerMetrics(index);
-  // Clear transform completely once settled so fonts stay crystal sharp
-  const isSettled = opacity >= 0.999 && Math.abs(y) < 0.05 && Math.abs(scale - 1) < 0.001;
-  return {
-    opacity: opacity.toFixed(3),
-    transform: isSettled ? 'none' : `translateY(${y.toFixed(1)}px) scale(${scale.toFixed(4)})`,
-    pointerEvents: opacity > 0.5 ? 'auto' : 'none',
-    visibility: opacity <= 0.005 ? 'hidden' : 'visible',
-  };
+function productIdForProgress(p: number): ProductId {
+  if (p < 0.34) return 'i-tips';
+  if (p < 0.68) return 'i-vision';
+  return 'i-assist';
 }
 
 function jumpToProduct(id: ProductId): void {
   if (useStickyDesktop.value && desktopTrackRef.value && isDesktopViewportNow()) {
     const targetY = getStickyTrackScrollY(desktopTrackRef.value, TARGET_PROGRESS[id]);
-    scrollToTarget(targetY, { offset: 0, duration: 0.9 });
+    scrollToTarget(targetY, { offset: 0, duration: 1.0 });
   } else {
-    mobileActiveId.value = id;
-    scrollToTarget('#products', { offset: -80, duration: 0.75 });
+    activeProductId.value = id;
   }
 }
 
-function handleSpotlightMove(e: MouseEvent): void {
+function handleCardSpotlight(e: MouseEvent): void {
   const el = e.currentTarget as HTMLElement | null;
   if (!el) return;
   const rect = el.getBoundingClientRect();
@@ -145,7 +197,7 @@ onMounted(() => {
       if (useStickyDesktop.value && desktopTrackRef.value && isDesktopViewportNow()) {
         return getStickyTrackScrollY(desktopTrackRef.value, TARGET_PROGRESS[id as ProductId]);
       }
-      mobileActiveId.value = id as ProductId;
+      activeProductId.value = id as ProductId;
       return document.getElementById('products');
     });
     cleanups.push(unregister);
@@ -162,26 +214,21 @@ onMounted(() => {
     if (!trackEl) return;
 
     useStickyDesktop.value = true;
-    const proxy = { progress: 0 };
 
-    // Pure CSS position:sticky + scrubbed GSAP (pin: false, snap: false) -> silky smooth with Lenis
-    const tl = gsap.timeline({
-      scrollTrigger: {
-        trigger: trackEl,
-        start: 'top top',
-        end: 'bottom bottom',
-        scrub: 1.0,
-        pin: false,
-        invalidateOnRefresh: true,
-      },
-    });
-
-    tl.to(proxy, {
-      progress: 1,
-      duration: 1,
-      ease: 'none',
-      onUpdate: () => {
-        scrubProgress.value = proxy.progress;
+    // Pure CSS position:sticky + scrubbed GSAP ScrollTrigger (pin: false, snap: false)
+    const st = ScrollTrigger.create({
+      trigger: trackEl,
+      start: 'top top',
+      end: 'bottom bottom',
+      scrub: true,
+      pin: false,
+      invalidateOnRefresh: true,
+      onUpdate: (self) => {
+        scrubProgress.value = self.progress;
+        const nextId = productIdForProgress(self.progress);
+        if (activeProductId.value !== nextId) {
+          activeProductId.value = nextId;
+        }
       },
     });
 
@@ -190,8 +237,7 @@ onMounted(() => {
     });
 
     return () => {
-      tl.scrollTrigger?.kill();
-      tl.kill();
+      st.kill();
       useStickyDesktop.value = false;
     };
   });
@@ -205,319 +251,306 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <!-- Crisp White (#FFFFFF) Light Architectural Products Stage with Dark-Accented Consoles -->
+  <!-- Apple Light (#F5F5F7) Sticky Scroll-Driven Products Bento Stage -->
   <section
     id="products"
-    class="scroll-mt-20 relative bg-white border-b border-[#E2E8F0]"
+    class="scroll-mt-20 relative bg-[#F5F5F7] text-[#1D1D1F] border-b border-black/[0.07]"
     aria-label="Taikisha India IoT Products"
   >
-    <!-- Desktop Pure CSS Sticky Track (340vh) + Smooth Scroll-Driven Cross-Fade + Vertical Step Rail -->
+    <!-- Desktop Generous 380vh Pure CSS Sticky Track (>= 1024px) -->
     <div
       ref="desktopTrackRef"
-      class="relative h-[340vh]"
-      :class="useStickyDesktop ? 'hidden lg:block' : 'hidden'"
+      class="relative"
+      :class="useStickyDesktop ? 'lg:h-[380vh]' : 'py-20 md:py-24'"
     >
-      <div class="sticky top-0 z-10 h-screen overflow-hidden flex items-center pt-20">
-        <ModuleWatermarkIcons variant="products" :accent="activeProduct.accent" />
-
+      <div
+        class="w-full"
+        :class="
+          useStickyDesktop
+            ? 'lg:sticky lg:top-0 lg:h-screen lg:flex lg:items-center lg:pt-20 overflow-hidden'
+            : ''
+        "
+      >
         <div class="taikisha-container w-full relative z-10">
-          <!-- Asymmetric Editorial Top Header Row -->
-          <div
-            ref="headerBlockRef"
-            class="flex items-end justify-between gap-8 pb-7 border-b border-[#E2E8F0]"
-          >
-            <div class="space-y-2.5 max-w-2xl">
-              <p data-choreo="kicker" class="section-kicker">
-                OUR PRODUCTS
-              </p>
-              <h2 class="font-display text-fluid-h2 font-bold text-[#0F172A]">
-                <span data-choreo="headline-primary" class="inline-block">Proprietary Industrial</span>
-                {{ ' ' }}
-                <span data-choreo="headline-accent" class="inline-block text-[#2678C5]">IoT Platforms</span>
-              </h2>
-            </div>
+          <!-- Asymmetric 12-Column Editorial Split: Left 5 Cols + Right 7 Cols Apple/Google Bento -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 xl:gap-14 items-center">
+            <!-- LEFT 5 COLS: Minimal Vertical Step Rail + Eyebrow + RevealText Headline + Concise Copy -->
+            <div class="lg:col-span-5 flex flex-col gap-7">
+              <div class="space-y-3.5">
+                <p class="section-kicker">OUR PRODUCTS</p>
 
-            <div data-choreo="lead" class="text-right space-y-1 shrink-0 pb-1">
-              <p class="font-mono text-xs font-semibold uppercase tracking-[0.14em]" :style="{ color: activeProduct.accent }">
-                0{{ activeIndex + 1 }} / 03 · {{ activeProduct.name }}
-              </p>
-              <p class="text-xs text-[#64748B]">
-                Scroll or select along the rail to explore
-              </p>
-            </div>
-          </div>
-
-          <!-- Asymmetric 12-Column Stage: Left Vertical Step Rail (2 cols) + In-Place Stage (10 cols) -->
-          <div class="grid grid-cols-12 gap-8 xl:gap-10 items-center pt-7">
-            <!-- Modern Vertical Step Rail & Click-to-Scroll Progress Track (NOT an Oval Pill Bar) -->
-            <nav
-              aria-label="Product stage steps"
-              class="col-span-2 relative pl-5 space-y-4"
-            >
-              <!-- Vertical Track Rail -->
-              <div
-                class="absolute left-1.5 top-2 bottom-2 w-[2px] rounded-full bg-[#E2E8F0] overflow-hidden"
-                aria-hidden="true"
-              >
-                <div
-                  class="w-full rounded-full transition-colors duration-300"
-                  :style="{
-                    height: `${Math.max(14, scrubProgress * 100)}%`,
-                    backgroundColor: activeProduct.accent,
-                  }"
+                <RevealText
+                  tag="h2"
+                  :lines="sectionHeadlineLines"
+                  class="font-display text-fluid-h2 font-bold"
                 />
               </div>
 
-              <button
-                v-for="(mod, idx) in PRODUCT_MODULES"
-                :key="`rail-${mod.id}`"
-                type="button"
-                class="group relative w-full text-left py-2.5 px-3 rounded-xl transition-all duration-200"
-                :class="
-                  activeIndex === idx
-                    ? 'bg-[#F8FAFC] shadow-[0_8px_20px_-14px_rgba(15,23,42,0.18)] border border-[#E2E8F0]'
-                    : 'hover:bg-[#F8FAFC]/80 border border-transparent opacity-65 hover:opacity-100'
-                "
-                :aria-current="activeIndex === idx ? 'step' : undefined"
-                @click="jumpToProduct(mod.id as ProductId)"
+              <!-- Minimal Clickable Vertical Step Rail (01 / 02 / 03 — NO Oval Pill Bar) -->
+              <nav
+                aria-label="Product showcase steps"
+                class="relative pl-5 space-y-2"
               >
-                <!-- Rail Node Dot -->
-                <span
-                  class="absolute -left-[19px] top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full border-2 border-white transition-all duration-200"
-                  :style="{
-                    backgroundColor: activeIndex === idx ? mod.accent : '#CBD5E1',
-                    transform: activeIndex === idx ? 'translateY(-50%) scale(1.2)' : 'translateY(-50%) scale(1)',
-                  }"
+                <div
+                  class="absolute left-1.5 top-2 bottom-2 w-[2px] rounded-full bg-black/[0.08] overflow-hidden"
                   aria-hidden="true"
-                />
-                <span
-                  class="block font-mono text-[10px] font-semibold uppercase tracking-[0.14em]"
-                  :style="{ color: activeIndex === idx ? mod.accent : '#64748B' }"
                 >
-                  0{{ idx + 1 }}
-                </span>
-                <span class="block font-display text-sm font-bold text-[#0F172A] mt-0.5">
-                  {{ mod.name }}
-                </span>
-                <span class="block text-[11px] text-[#64748B] truncate">
-                  {{ mod.shortTitle }}
-                </span>
-              </button>
-            </nav>
+                  <div
+                    class="w-full rounded-full bg-[#2678C5] transition-all duration-300"
+                    :style="{
+                      height: useStickyDesktop
+                        ? `${Math.max(16, scrubProgress * 100)}%`
+                        : `${((activeIndex + 1) / 3) * 100}%`,
+                    }"
+                  />
+                </div>
 
-            <!-- Strictly In-Place Smooth Cross-Fade Viewport (10 cols) -->
-            <div class="col-span-10 relative min-h-[500px] xl:min-h-[525px]">
-              <div
-                v-for="(mod, idx) in PRODUCT_MODULES"
-                :key="mod.id"
-                class="absolute inset-0 grid grid-cols-12 gap-8 xl:gap-12 items-center"
-                :style="layerStyle(idx)"
-                :aria-hidden="activeIndex !== idx"
-              >
-                <!-- Editorial Copy Column (5 cols) -->
-                <div class="col-span-5 space-y-4 xl:space-y-5">
-                  <div class="flex items-center gap-3">
+                <button
+                  v-for="(mod, idx) in PRODUCT_MODULES"
+                  :key="`step-${mod.id}`"
+                  type="button"
+                  class="group relative w-full text-left px-3.5 py-2.5 rounded-2xl transition-all duration-200 flex items-center justify-between gap-3"
+                  :class="
+                    activeProductId === mod.id
+                      ? 'bg-white border border-black/[0.06] shadow-[0_8px_24px_-14px_rgba(0,0,0,0.12)]'
+                      : 'border border-transparent hover:bg-white/60 opacity-60 hover:opacity-100'
+                  "
+                  :aria-current="activeProductId === mod.id ? 'step' : undefined"
+                  @click="jumpToProduct(mod.id as ProductId)"
+                >
+                  <span
+                    class="absolute -left-[19px] top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full border-2 border-[#F5F5F7] transition-transform duration-200"
+                    :class="activeProductId === mod.id ? 'bg-[#2678C5] scale-125' : 'bg-black/20'"
+                    aria-hidden="true"
+                  />
+                  <div class="flex items-center gap-3 min-w-0">
                     <span
-                      class="w-11 h-11 rounded-xl flex items-center justify-center shrink-0"
-                      :style="{
-                        backgroundColor: mod.accentSoft,
-                        color: mod.accent,
-                        border: `1px solid ${mod.accent}2E`,
-                      }"
-                      aria-hidden="true"
+                      class="font-mono text-xs font-semibold tabular-nums"
+                      :class="activeProductId === mod.id ? 'text-[#2678C5]' : 'text-[#6E6E73]'"
                     >
-                      <TechIcon :name="mod.icon" size-class="w-5 h-5" />
+                      0{{ idx + 1 }}
                     </span>
-
-                    <div class="min-w-0">
-                      <span
-                        class="block font-mono text-[11px] font-semibold uppercase tracking-[0.14em]"
-                        :style="{ color: mod.accent }"
-                      >
-                        {{ mod.shortTitle }}
-                      </span>
-                      <span class="block text-xs text-[#64748B] font-medium">
-                        {{ mod.tagline }}
-                      </span>
-                    </div>
+                    <span class="font-display text-sm sm:text-base font-bold text-[#1D1D1F] truncate">
+                      {{ mod.name }}
+                    </span>
                   </div>
+                  <span class="text-xs text-[#6E6E73] truncate hidden sm:inline">
+                    {{ mod.shortTitle }}
+                  </span>
+                </button>
+              </nav>
 
-                  <h3 class="font-display text-fluid-h3 font-bold text-[#0F172A]">
-                    {{ mod.name }}
-                  </h3>
-
-                  <p class="text-sm sm:text-base xl:text-[16.5px] leading-[1.65] text-[#475569]">
-                    {{ mod.summary }}
-                  </p>
-
-                  <ul class="space-y-3 pt-1">
-                    <li
-                      v-for="item in mod.highlightItems"
-                      :key="item.text"
-                      class="flex items-start gap-3 text-sm leading-[1.58] text-[#334155]"
-                    >
-                      <span
-                        class="mt-0.5 w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
-                        :style="{
-                          backgroundColor: mod.accentSoft,
-                          color: mod.accent,
-                          border: `1px solid ${mod.accent}24`,
-                        }"
-                        aria-hidden="true"
-                      >
-                        <TechIcon :name="item.icon" size-class="w-3.5 h-3.5" />
-                      </span>
-                      <span class="pt-0.5">{{ item.text }}</span>
-                    </li>
-                  </ul>
-
-                  <div class="pt-1.5">
+              <!-- Active Product Editorial Narrative (Smooth 0.45s In-Place Cross-Fade) -->
+              <div class="min-h-[146px]">
+                <Transition name="product-bento" mode="out-in">
+                  <div :key="activeModule.id" class="space-y-3.5">
+                    <p class="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#2678C5]">
+                      {{ activeBento.index }} / 03 · {{ activeBento.subtitle }}
+                    </p>
+                    <p class="text-base leading-[1.62] text-[#6E6E73]">
+                      {{ activeModule.summary }}
+                    </p>
                     <RouterLink
-                      :to="mod.routePath"
-                      :tabindex="activeIndex === idx ? 0 : -1"
-                      class="group inline-flex items-center gap-2.5 font-display text-sm font-semibold hover:opacity-80 transition-opacity"
-                      :style="{ color: mod.accent }"
+                      :to="activeModule.routePath"
+                      class="group inline-flex items-center gap-2 font-display text-sm font-semibold text-[#2678C5] hover:text-[#1D62A3] transition-colors"
                     >
-                      <span>{{ mod.exploreLabel }}</span>
+                      <span>{{ activeModule.exploreLabel }}</span>
                       <span class="inline-block transition-transform duration-200 group-hover:translate-x-1.5" aria-hidden="true">→</span>
                     </RouterLink>
                   </div>
-                </div>
+                </Transition>
+              </div>
+            </div>
 
-                <!-- Dark-Accented Interactive Telemetry Console (7 cols) -->
-                <div class="col-span-7">
-                  <div
-                    class="spotlight-frame"
-                    @mousemove="handleSpotlightMove"
+            <!-- RIGHT 7 COLS: Apple / Google Bento Grid (1 Wide Hero Card + 2 Secondary Cards) -->
+            <div class="lg:col-span-7 min-h-[490px] xl:min-h-[520px] flex items-center">
+              <Transition name="product-bento" mode="out-in">
+                <div
+                  :key="activeBento.id"
+                  class="w-full grid grid-cols-1 md:grid-cols-2 gap-4"
+                >
+                  <!-- Wide Hero Bento Card (col-span-2) -->
+                  <article
+                    class="bento-spotlight md:col-span-2 relative rounded-[28px] bg-white border border-black/[0.06] p-7 shadow-[0_14px_38px_-24px_rgba(0,0,0,0.12)] overflow-hidden"
+                    @mousemove="handleCardSpotlight"
                   >
-                    <div class="spotlight-frame-inner">
-                      <TipsVisual v-if="mod.id === 'i-tips'" />
-                      <VisionVisual v-else-if="mod.id === 'i-vision'" />
-                      <AssistVisual v-else />
+                    <div class="relative z-10 space-y-5">
+                      <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                          <span class="w-11 h-11 rounded-2xl bg-[#F5F5F7] border border-black/[0.06] text-[#2678C5] flex items-center justify-center shrink-0">
+                            <TechIcon :name="activeModule.icon" size-class="w-5 h-5" />
+                          </span>
+                          <div>
+                            <p class="font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#2678C5]">
+                              {{ activeBento.heroEyebrow }}
+                            </p>
+                            <h3 class="font-display text-xl sm:text-2xl font-bold text-[#1D1D1F] leading-tight mt-0.5">
+                              {{ activeBento.heroTitle }}
+                            </h3>
+                          </div>
+                        </div>
+                      </div>
+
+                      <p class="text-sm sm:text-[15px] leading-[1.62] text-[#6E6E73] max-w-2xl">
+                        {{ activeBento.heroBody }}
+                      </p>
+
+                      <!-- Product-Specific Micro-Visual Inside Hero Bento Card -->
+                      <div
+                        v-if="activeBento.id === 'i-tips'"
+                        class="rounded-2xl bg-[#F5F5F7] border border-black/[0.05] p-4 grid grid-cols-3 gap-3 font-mono"
+                      >
+                        <div>
+                          <p class="text-[10px] uppercase tracking-wider text-[#6E6E73]">Line OEE</p>
+                          <p class="mt-0.5 text-lg font-bold text-[#1D1D1F] tabular-nums">89.4%</p>
+                        </div>
+                        <div>
+                          <p class="text-[10px] uppercase tracking-wider text-[#6E6E73]">Throughput</p>
+                          <p class="mt-0.5 text-lg font-bold text-[#2678C5] tabular-nums">54 JPH</p>
+                        </div>
+                        <div>
+                          <p class="text-[10px] uppercase tracking-wider text-[#6E6E73]">OPC-UA Poll</p>
+                          <p class="mt-0.5 text-lg font-bold text-[#1D1D1F] tabular-nums">12 ms</p>
+                        </div>
+                      </div>
+
+                      <div
+                        v-else-if="activeBento.id === 'i-vision'"
+                        class="rounded-2xl bg-[#F5F5F7] border border-black/[0.05] p-4 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]"
+                      >
+                        <span class="rounded-xl bg-white border border-black/[0.06] px-3 py-1.5 font-semibold text-[#1D1D1F]">
+                          01 GigE Cam
+                        </span>
+                        <span class="text-[#2678C5]" aria-hidden="true">→</span>
+                        <span class="rounded-xl bg-white border border-black/[0.06] px-3 py-1.5 font-semibold text-[#1D1D1F]">
+                          02 ROI Crop
+                        </span>
+                        <span class="text-[#2678C5]" aria-hidden="true">→</span>
+                        <span class="rounded-xl bg-[#2678C5]/10 border border-[#2678C5]/25 px-3 py-1.5 font-semibold text-[#2678C5]">
+                          03 AI Studio Model
+                        </span>
+                        <span class="text-[#2678C5]" aria-hidden="true">→</span>
+                        <span class="rounded-xl bg-white border border-black/[0.06] px-3 py-1.5 font-semibold text-[#1D1D1F]">
+                          04 PLC Alert
+                        </span>
+                      </div>
+
+                      <div
+                        v-else
+                        class="rounded-2xl bg-[#F5F5F7] border border-black/[0.05] p-4 space-y-2.5"
+                      >
+                        <div class="flex items-center justify-between gap-2">
+                          <span class="font-mono text-[10px] uppercase tracking-wider font-semibold text-[#6E6E73]">
+                            Live Multilingual Preview
+                          </span>
+                          <div class="inline-flex rounded-lg bg-white border border-black/[0.06] p-0.5 text-[11px] font-semibold">
+                            <button
+                              v-for="code in (['en', 'hi', 'ja'] as const)"
+                              :key="code"
+                              type="button"
+                              class="px-2.5 py-0.5 rounded-md transition-colors"
+                              :class="assistLang === code ? 'bg-[#2678C5] text-white' : 'text-[#6E6E73] hover:text-[#1D1D1F]'"
+                              @click="assistLang = code"
+                            >
+                              {{ ASSIST_SAMPLES[code].label }}
+                            </button>
+                          </div>
+                        </div>
+                        <p class="text-xs font-semibold text-[#1D1D1F]">
+                          “{{ ASSIST_SAMPLES[assistLang].q }}”
+                        </p>
+                        <p class="text-xs text-[#6E6E73] leading-relaxed">
+                          {{ ASSIST_SAMPLES[assistLang].a }}
+                        </p>
+                      </div>
+
+                      <!-- Spec Micro-Badges -->
+                      <div class="flex flex-wrap items-center gap-2 pt-0.5">
+                        <span
+                          v-for="badge in activeBento.heroBadges"
+                          :key="badge"
+                          class="rounded-full bg-[#F5F5F7] border border-black/[0.06] px-3 py-1 font-mono text-[10.5px] font-medium text-[#1D1D1F]"
+                        >
+                          {{ badge }}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+                  </article>
 
-    <!-- Mobile, Tablet & Reduced-Motion In-Place Cross-Fade Stage (< 1024px) -->
-    <div
-      ref="mobileSectionRef"
-      :class="useStickyDesktop ? 'lg:hidden' : 'block'"
-      class="relative z-10 py-20 md:py-24"
-    >
-      <div class="taikisha-container space-y-8">
-        <div class="max-w-2xl space-y-3">
-          <p data-choreo="kicker" class="section-kicker">OUR PRODUCTS</p>
-          <h2 class="font-display text-fluid-h2 font-bold text-[#0F172A]">
-            <span data-choreo="headline-primary" class="inline-block">Proprietary Industrial</span>
-            {{ ' ' }}
-            <span data-choreo="headline-accent" class="inline-block text-[#2678C5]">IoT Platforms</span>
-          </h2>
-          <p data-choreo="lead" class="text-fluid-lead text-[#475569]">
-            Select a platform below to preview its live architecture and on-premise workflow.
-          </p>
-        </div>
-
-        <!-- Soft-Rounded Interactive Step Cards for Mobile/Tablet -->
-        <div class="grid grid-cols-3 gap-2.5" role="tablist" aria-label="Select product">
-          <button
-            v-for="(mod, idx) in PRODUCT_MODULES"
-            :key="`mob-${mod.id}`"
-            type="button"
-            role="tab"
-            :aria-selected="mobileActiveId === mod.id"
-            class="rounded-2xl p-3 text-left transition-all border"
-            :class="
-              mobileActiveId === mod.id
-                ? 'bg-[#0F172A] text-white border-[#0F172A] shadow-md'
-                : 'bg-[#F8FAFC] text-[#0F172A] border-[#E2E8F0]'
-            "
-            @click="mobileActiveId = mod.id as ProductId"
-          >
-            <span
-              class="block font-mono text-[10px] font-semibold"
-              :style="{ color: mobileActiveId === mod.id ? '#7DD3FC' : mod.accent }"
-            >
-              0{{ idx + 1 }}
-            </span>
-            <span class="block font-display text-sm font-bold mt-0.5 truncate">{{ mod.name }}</span>
-          </button>
-        </div>
-
-        <Transition name="product-stage" mode="out-in">
-          <div :key="mobileActiveProduct.id" class="space-y-6">
-            <div class="space-y-4">
-              <div class="flex items-center gap-3">
-                <span
-                  class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
-                  :style="{
-                    backgroundColor: mobileActiveProduct.accentSoft,
-                    color: mobileActiveProduct.accent,
-                    border: `1px solid ${mobileActiveProduct.accent}28`,
-                  }"
-                  aria-hidden="true"
-                >
-                  <TechIcon :name="mobileActiveProduct.icon" size-class="w-5 h-5" />
-                </span>
-                <div>
-                  <span class="block font-mono text-[11px] font-semibold uppercase tracking-wider" :style="{ color: mobileActiveProduct.accent }">
-                    {{ mobileActiveProduct.shortTitle }}
-                  </span>
-                  <h3 class="font-display text-2xl font-bold text-[#0F172A]">
-                    {{ mobileActiveProduct.name }}
-                  </h3>
-                </div>
-              </div>
-
-              <p class="text-sm sm:text-base text-[#475569] leading-relaxed">
-                {{ mobileActiveProduct.summary }}
-              </p>
-
-              <ul class="space-y-2.5">
-                <li
-                  v-for="item in mobileActiveProduct.highlightItems"
-                  :key="item.text"
-                  class="flex items-start gap-3 text-sm text-[#334155]"
-                >
-                  <span
-                    class="mt-0.5 w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
-                    :style="{
-                      backgroundColor: mobileActiveProduct.accentSoft,
-                      color: mobileActiveProduct.accent,
-                    }"
-                    aria-hidden="true"
+                  <!-- 2 Secondary Capability Bento Cards (col-span-1 each) -->
+                  <article
+                    v-for="card in activeBento.secondary"
+                    :key="card.title"
+                    class="bento-spotlight relative rounded-[28px] bg-white border border-black/[0.06] p-7 shadow-[0_14px_38px_-24px_rgba(0,0,0,0.1)] flex flex-col justify-between gap-5 overflow-hidden"
+                    @mousemove="handleCardSpotlight"
                   >
-                    <TechIcon :name="item.icon" size-class="w-3.5 h-3.5" />
-                  </span>
-                  <span class="pt-0.5">{{ item.text }}</span>
-                </li>
-              </ul>
+                    <div class="relative z-10 space-y-3.5">
+                      <div class="flex items-center justify-between gap-3">
+                        <span class="w-10 h-10 rounded-2xl bg-[#F5F5F7] border border-black/[0.06] text-[#2678C5] flex items-center justify-center shrink-0">
+                          <TechIcon :name="card.icon" size-class="w-4 h-4" />
+                        </span>
+                        <span class="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6E6E73]">
+                          {{ card.eyebrow }}
+                        </span>
+                      </div>
 
-              <RouterLink
-                :to="mobileActiveProduct.routePath"
-                class="inline-flex items-center gap-2 font-display text-sm font-semibold"
-                :style="{ color: mobileActiveProduct.accent }"
-              >
-                <span>{{ mobileActiveProduct.exploreLabel }}</span>
-                <span aria-hidden="true">→</span>
-              </RouterLink>
-            </div>
+                      <h4 class="font-display text-lg font-bold text-[#1D1D1F] leading-snug">
+                        {{ card.title }}
+                      </h4>
 
-            <div class="spotlight-frame">
-              <div class="spotlight-frame-inner">
-                <TipsVisual v-if="mobileActiveProduct.id === 'i-tips'" />
-                <VisionVisual v-else-if="mobileActiveProduct.id === 'i-vision'" />
-                <AssistVisual v-else />
-              </div>
+                      <p class="text-sm leading-[1.6] text-[#6E6E73]">
+                        {{ card.body }}
+                      </p>
+                    </div>
+
+                    <div class="relative z-10 pt-3 border-t border-black/[0.06] font-mono text-[11px] font-semibold text-[#2678C5]">
+                      {{ card.metric }}
+                    </div>
+                  </article>
+                </div>
+              </Transition>
             </div>
           </div>
-        </Transition>
+        </div>
       </div>
     </div>
   </section>
 </template>
+
+<style scoped>
+/* Smooth 0.45s In-Place Cross-Fade + y: 20px Motion (Zero Snap, Zero Resting Transform) */
+.product-bento-enter-active,
+.product-bento-leave-active {
+  transition:
+    opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.product-bento-enter-from {
+  opacity: 0;
+  transform: translateY(20px);
+}
+
+.product-bento-leave-to {
+  opacity: 0;
+  transform: translateY(-14px);
+}
+
+.bento-spotlight::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 280ms ease;
+  background: radial-gradient(
+    360px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    rgba(38, 120, 197, 0.08),
+    transparent 70%
+  );
+}
+
+.bento-spotlight:hover::before {
+  opacity: 1;
+}
+</style>

@@ -60,8 +60,8 @@ export function initLenisScroll(): void {
     autoRaf: false,
     lerp: 0.08,
     smoothWheel: true,
-    wheelMultiplier: 0.95,
-    touchMultiplier: 1.35,
+    wheelMultiplier: 0.65,
+    touchMultiplier: 1.0,
   });
 
   lenis.on('scroll', ScrollTrigger.update);
@@ -79,11 +79,16 @@ export function initLenisScroll(): void {
 }
 
 export function destroyLenisScroll(): void {
+  if (resizeTimer !== null) {
+    window.clearTimeout(resizeTimer);
+    resizeTimer = null;
+  }
   if (tickerFn) {
     gsap.ticker.remove(tickerFn);
     tickerFn = null;
   }
   if (lenisInstance) {
+    lenisInstance.off('scroll', ScrollTrigger.update);
     lenisInstance.destroy();
     lenisInstance = null;
   }
