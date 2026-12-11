@@ -245,7 +245,7 @@ onUnmounted(() => {
       <div
         v-if="useStickyStage"
         ref="stickyStageRef"
-        class="w-full bg-[#F4F7FB] sticky top-0 h-[100svh] flex items-center overflow-x-clip"
+        class="w-full bg-[#F4F7FB] sticky top-0 h-[100svh] flex flex-col overflow-x-clip overflow-y-auto no-scrollbar"
         :style="{
           paddingTop: isShortLandscape
             ? 'calc(3.75rem + env(safe-area-inset-top, 0px))'
@@ -255,14 +255,14 @@ onUnmounted(() => {
             : 'max(0.75rem, env(safe-area-inset-bottom, 0px))',
         }"
       >
-        <div class="taikisha-container w-full relative z-10">
+        <div class="taikisha-container w-full my-auto relative z-10">
           <!-- SHORT LANDSCAPE PHONES (<= 540px height, landscape): Compact 1.1fr / 1fr Split Inside 100svh -->
           <div
             v-if="isShortLandscape"
-            class="grid grid-cols-[1.1fr_1fr] gap-3.5 items-center"
+            class="grid grid-cols-[1.15fr_1fr] gap-3.5 items-center"
           >
-            <!-- Left 1.1fr: Compact Visual Viewport (Clean Out-In Swap — Zero Visual Overlap) -->
-            <div class="relative w-full max-h-[70svh] overflow-y-auto no-scrollbar rounded-[20px]">
+            <!-- Left 1.15fr: Compact Visual Viewport (Clean Out-In Swap — Zero Visual Overlap) -->
+            <div class="relative w-full min-w-0 max-h-[76svh] overflow-y-auto no-scrollbar rounded-[20px]">
               <Transition name="product-stage-swap" mode="out-in">
                 <TipsScadaConsole v-if="activeProductId === 'i-tips'" key="land-tips" />
                 <ProductsMorph3D
@@ -348,17 +348,17 @@ onUnmounted(() => {
 
           <!-- PORTRAIT PHONES & NARROW TABLETS: 3D/Visual Frame on Top (clamp(230px, 38svh, 430px)) + Crisp Text/Controls Below -->
           <div v-else-if="!useTwoColumnLayout" class="flex flex-col gap-2.5 sm:gap-3.5">
-            <!-- Top Clickable Compact Segmented Tabs (44px tap targets) -->
-            <div class="flex items-center justify-between gap-2">
+            <!-- Top Clickable Compact Segmented Tabs (Zero Overflow on 320px Phones) -->
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <nav
                 aria-label="Product showcase tabs"
-                class="inline-flex items-center rounded-xl bg-white border border-slate-200 p-1 shadow-2xs gap-1"
+                class="inline-flex items-center rounded-xl bg-white border border-slate-200 p-1 shadow-2xs gap-0.5 min-[380px]:gap-1"
               >
                 <button
                   v-for="prod in stageProducts"
                   :key="`mob-tab-${prod.id}`"
                   type="button"
-                  class="min-h-[38px] px-3 py-1.5 rounded-lg font-display text-xs font-bold transition-all duration-200 whitespace-nowrap"
+                  class="min-h-[38px] px-2 min-[380px]:px-3 py-1.5 rounded-lg font-display text-[11px] min-[380px]:text-xs font-bold transition-all duration-200 whitespace-nowrap"
                   :style="
                     activeProductId === prod.id
                       ? { backgroundColor: prod.accent, color: '#FFFFFF' }
@@ -372,7 +372,7 @@ onUnmounted(() => {
               </nav>
 
               <div class="flex items-center gap-1.5 font-sans text-xs font-semibold text-[#475569] tabular-nums shrink-0">
-                <span class="w-10 h-1 rounded-full bg-[#CBD5E1] overflow-hidden inline-block" aria-hidden="true">
+                <span class="hidden min-[380px]:inline-block w-10 h-1 rounded-full bg-[#CBD5E1] overflow-hidden" aria-hidden="true">
                   <span
                     class="block h-full transition-all duration-150"
                     :style="{
@@ -447,7 +447,7 @@ onUnmounted(() => {
           <!-- TABLET LANDSCAPE / UNFOLDED FOLDABLES / LAPTOPS / DESKTOPS / 4K LEDS: Visual-First 4 / 8 Split -->
           <div v-else class="grid grid-cols-12 gap-6 lg:gap-8 xl:gap-12 items-center">
             <!-- LEFT 4 COLS: Minimal Step Index + Active Product Eyebrow, Title, 1 Sentence, 3 Chips, Explore More CTA -->
-            <div class="col-span-5 lg:col-span-4 flex flex-col gap-[clamp(0.85rem,2.4svh,1.75rem)]">
+            <div class="col-span-5 lg:col-span-4 min-w-0 flex flex-col gap-[clamp(0.85rem,2.4svh,1.75rem)]">
               <!-- Minimal Clickable 01 / 02 / 03 Index Strip -->
               <nav
                 aria-label="Product showcase index"
@@ -534,8 +534,8 @@ onUnmounted(() => {
               </div>
             </div>
 
-            <!-- RIGHT 8 COLS: Dedicated Out-In Product Stage (i-TIPS Console · i-Vision 3D · i-Assist Radial Neural Core) -->
-            <div class="col-span-7 lg:col-span-8 relative">
+            <!-- RIGHT 8 COLS: Dedicated Out-In Product Stage (i-TIPS Console · i-Vision 3D · i-Assist Workspace) -->
+            <div class="col-span-7 lg:col-span-8 min-w-0 relative">
               <Transition name="product-stage-swap" mode="out-in">
                 <TipsScadaConsole v-if="activeProductId === 'i-tips'" key="desk-tips" />
                 <ProductsMorph3D

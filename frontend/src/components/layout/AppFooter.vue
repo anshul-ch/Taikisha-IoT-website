@@ -27,7 +27,7 @@ async function jumpToHomeSection(sectionId: string): Promise<void> {
   <!-- Executive Graphite Dark (#0B111E) 4-Column Footer — Crisp White & #E2E8F0, Generous Right Padding for Scroll Ruler -->
   <footer
     data-lower-section="footer"
-    class="relative z-[20] bg-[#0B111E] text-[#E2E8F0]"
+    class="relative z-[20] bg-[#0B111E] text-[#E2E8F0] overflow-x-clip"
   >
     <div
       data-hairline-draw
@@ -123,7 +123,7 @@ async function jumpToHomeSection(sectionId: string): Promise<void> {
             <li>
               <a
                 :href="`mailto:${company.contactEmail}`"
-                class="font-semibold text-[#38BDF8] hover:text-[#FFFFFF] hover:underline underline-offset-4 transition-colors whitespace-nowrap"
+                class="font-semibold text-[#38BDF8] hover:text-[#FFFFFF] hover:underline underline-offset-4 transition-colors break-all sm:break-normal"
               >
                 {{ company.contactEmail }}
               </a>

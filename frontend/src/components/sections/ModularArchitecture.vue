@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, type CSSProperties } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import ModularBlueprintDiagram from '@/components/sections/ModularBlueprintDiagram.vue';
 import { pauseLenisScroll, resumeLenisScroll } from '@/composables/useLenisScroll';
 
@@ -16,6 +16,7 @@ interface PillarSpec {
   tagline: string;
   accent: string;
   accentSoft: string;
+  roleTextColor: string;
   protocolBadge: string;
   mcpRouteLabel: string;
   mcpCommand: string;
@@ -35,6 +36,7 @@ interface ShopHardwareSpec {
   subtitle: string;
   protocols: string;
   accent: string;
+  protocolTextColor: string;
   connectedPillars: PillarKey[];
 }
 
@@ -45,7 +47,8 @@ const PILLAR_SPECS: Record<PillarKey, PillarSpec> = {
     role: 'Industrial IoT & SCADA',
     tagline: 'Direct multi-PLC telemetry, SCADA HMI, EMS & PMS.',
     accent: '#2678C5',
-    accentSoft: 'rgba(38, 120, 197, 0.18)',
+    accentSoft: 'rgba(38, 120, 197, 0.22)',
+    roleTextColor: '#7DD3FC',
     protocolBadge: 'SCADA Telemetry',
     mcpRouteLabel: 'i-Assist ↔ i-TIPS',
     mcpCommand: 'Check Booth 2 OEE, Oven Z2 & Shift PMS output',
@@ -64,7 +67,8 @@ const PILLAR_SPECS: Record<PillarKey, PillarSpec> = {
     role: 'No-Code Visual AI',
     tagline: 'Multi-camera surface inspection & live pass/fail IO.',
     accent: '#7C3AED',
-    accentSoft: 'rgba(124, 58, 237, 0.18)',
+    accentSoft: 'rgba(124, 58, 237, 0.22)',
+    roleTextColor: '#C4B5FD',
     protocolBadge: 'Defect Alerts',
     mcpRouteLabel: 'i-Assist ↔ i-Vision',
     mcpCommand: 'Query Line 2 surface anomalies & Cam-04 confidence',
@@ -83,7 +87,8 @@ const PILLAR_SPECS: Record<PillarKey, PillarSpec> = {
     role: 'On-Premise MCP Host',
     tagline: 'Air-gapped multilingual LLM orchestrating every station.',
     accent: '#0D9488',
-    accentSoft: 'rgba(13, 148, 136, 0.2)',
+    accentSoft: 'rgba(13, 148, 136, 0.24)',
+    roleTextColor: '#5EEAD4',
     protocolBadge: 'MCP Core Host',
     mcpRouteLabel: 'i-Assist · Unified MCP Bus',
     mcpCommand: 'Orchestrate cross-plant SCADA, Vision, XR & Robotics tools',
@@ -102,7 +107,8 @@ const PILLAR_SPECS: Record<PillarKey, PillarSpec> = {
     role: 'Robotic Motion Control',
     tagline: '6-axis conveyor tracking & closed-loop pose sync.',
     accent: '#F59E0B',
-    accentSoft: 'rgba(245, 158, 11, 0.18)',
+    accentSoft: 'rgba(245, 158, 11, 0.22)',
+    roleTextColor: '#FCD34D',
     protocolBadge: 'Pose Commands',
     mcpRouteLabel: 'i-Assist ↔ Physical AI',
     mcpCommand: 'Sync Paint Line 01 conveyor pick-and-place offset',
@@ -121,7 +127,8 @@ const PILLAR_SPECS: Record<PillarKey, PillarSpec> = {
     role: 'Spatial Plant Twin',
     tagline: '1:1 CAD plant walkthroughs, guided maintenance & LOTO.',
     accent: '#06B6D4',
-    accentSoft: 'rgba(6, 182, 212, 0.18)',
+    accentSoft: 'rgba(6, 182, 212, 0.22)',
+    roleTextColor: '#67E8F9',
     protocolBadge: 'Spatial Sync',
     mcpRouteLabel: 'i-Assist ↔ XR',
     mcpCommand: 'Stream live Booth A1 telemetry into 1:1 Quest spatial twin',
@@ -138,14 +145,17 @@ const PILLAR_SPECS: Record<PillarKey, PillarSpec> = {
 
 const STANDALONE_ORDER: PillarKey[] = ['i-tips', 'i-vision', 'i-assist', 'xr', 'physical-ai'];
 const SATELLITE_ORDER: SatelliteKey[] = ['i-tips', 'i-vision', 'physical-ai', 'xr'];
+const LEFT_SATELLITES: SatelliteKey[] = ['i-tips', 'physical-ai'];
+const RIGHT_SATELLITES: SatelliteKey[] = ['i-vision', 'xr'];
 
 const SHOP_HARDWARE: ShopHardwareSpec[] = [
   {
     id: 'shop-plc',
-    title: 'PLCs · Siemens / Mitsubishi / Allen-Bradley',
+    title: 'PLCs · Siemens / Mitsubishi / AB',
     subtitle: 'Field Control & I/O Layer',
     protocols: 'OPC-UA · MC-TCP · EtherNet/IP',
-    accent: '#2678C5',
+    accent: '#38BDF8',
+    protocolTextColor: '#BAE6FD',
     connectedPillars: ['i-tips', 'physical-ai', 'i-assist'],
   },
   {
@@ -153,7 +163,8 @@ const SHOP_HARDWARE: ShopHardwareSpec[] = [
     title: 'On-Prem Edge GPUs',
     subtitle: 'Air-Gapped Compute Rack',
     protocols: 'Local LLM · TensorRT · 0 Cloud',
-    accent: '#0D9488',
+    accent: '#2DD4BF',
+    protocolTextColor: '#99F6E4',
     connectedPillars: ['i-assist', 'i-tips', 'i-vision', 'xr'],
   },
   {
@@ -161,15 +172,14 @@ const SHOP_HARDWARE: ShopHardwareSpec[] = [
     title: 'Conveyors & Sensors',
     subtitle: 'Shop-Floor Actuation & Vision Triggers',
     protocols: '1 kHz Encoders · Pass/Fail IO',
-    accent: '#F59E0B',
+    accent: '#FBBF24',
+    protocolTextColor: '#FDE68A',
     connectedPillars: ['physical-ai', 'i-vision', 'xr', 'i-assist'],
   },
 ];
 
 const viewportW = ref<number>(typeof window !== 'undefined' ? window.innerWidth : 1440);
-const viewportH = ref<number>(typeof window !== 'undefined' ? window.innerHeight : 900);
 const isMobileViewport = computed<boolean>(() => viewportW.value < 768);
-const isMobilePortrait = computed<boolean>(() => viewportH.value > viewportW.value);
 
 // Device-aware default: Mobile (< 768px) -> Standalone Mode; Tablet/Desktop/4K (>= 768px) -> MCP Host Mode
 const mode = ref<ArchitectureMode>(
@@ -198,7 +208,6 @@ const syncReducedMotion = () => {
 function syncViewportSize(): void {
   if (typeof window === 'undefined') return;
   viewportW.value = window.innerWidth;
-  viewportH.value = window.innerHeight;
   if (viewportW.value >= 768 && mobileBlueprintOpen.value) {
     closeMobileBlueprint();
     mode.value = 'integrated';
@@ -307,30 +316,6 @@ function handleCarouselScroll(): void {
   }
 }
 
-// Auto-landscape dimensions & precision fit scale for Mobile Full-Screen MCP Blueprint Modal
-const landscapeModalStyle = computed<CSSProperties>(() => {
-  if (isMobilePortrait.value) {
-    return {
-      width: `${viewportH.value}px`,
-      height: `${viewportW.value}px`,
-      transform: 'translate(-50%, -50%) rotate(90deg)',
-    };
-  }
-  return {
-    width: `${viewportW.value}px`,
-    height: `${viewportH.value}px`,
-    transform: 'translate(-50%, -50%)',
-  };
-});
-
-const landscapeBlueprintScale = computed<number>(() => {
-  const landW = Math.max(320, isMobilePortrait.value ? viewportH.value : viewportW.value);
-  const landH = Math.max(260, isMobilePortrait.value ? viewportW.value : viewportH.value);
-  const availW = Math.max(280, landW - 36);
-  const availH = Math.max(160, landH - 118);
-  return Math.min(1, availW / 1200, availH / 580);
-});
-
 function toggleInspectNode(node: PillarKey) {
   selectedTarget.value = selectedTarget.value === node ? 'all' : node;
 }
@@ -374,7 +359,7 @@ const activeStandaloneSpec = computed<PillarSpec>(() => PILLAR_SPECS[selectedSta
   <section
     id="architecture"
     data-unified-section="true"
-    class="scroll-mt-20 relative z-[35] bg-[#F8FAFC] border-t border-slate-200 py-12 md:py-24 text-[#0F172A] overflow-x-clip"
+    class="scroll-mt-20 relative z-[35] bg-[#F8FAFC] border-t border-slate-200 py-12 md:py-24 text-[#0F172A] overflow-x-clip font-sans antialiased"
     aria-label="Modular Architecture — MCP Host Mode and Standalone Deployment Blueprint"
   >
     <div class="taikisha-container space-y-6 md:space-y-8">
@@ -395,7 +380,7 @@ const activeStandaloneSpec = computed<PillarSpec>(() => PILLAR_SPECS[selectedSta
 
         <!-- Clean Top-Bar Mode Toggle: MCP Host Mode vs Standalone Mode -->
         <div
-          class="inline-flex self-start lg:self-end items-center rounded-xl bg-white border border-slate-200 p-1 shadow-xs"
+          class="inline-flex flex-wrap self-start lg:self-end items-center rounded-xl bg-white border border-slate-200 p-1 shadow-xs"
           role="tablist"
           aria-label="Deployment architecture mode"
         >
@@ -407,13 +392,13 @@ const activeStandaloneSpec = computed<PillarSpec>(() => PILLAR_SPECS[selectedSta
             :class="
               mode === 'integrated'
                 ? 'bg-[#0B1220] text-white shadow-sm'
-                : 'text-[#475569] hover:text-[#0F172A]'
+                : 'text-[#334155] hover:text-[#0F172A]'
             "
             @click="setMode('integrated')"
           >
             <span
               class="w-2 h-2 rounded-full transition-colors"
-              :class="mode === 'integrated' ? 'bg-[#2DD4BF]' : 'bg-slate-300'"
+              :class="mode === 'integrated' ? 'bg-[#2DD4BF]' : 'bg-slate-400'"
               aria-hidden="true"
             />
             MCP Host Mode
@@ -426,13 +411,13 @@ const activeStandaloneSpec = computed<PillarSpec>(() => PILLAR_SPECS[selectedSta
             :class="
               mode === 'standalone'
                 ? 'bg-[#2678C5] text-white shadow-sm'
-                : 'text-[#475569] hover:text-[#0F172A]'
+                : 'text-[#334155] hover:text-[#0F172A]'
             "
             @click="setMode('standalone')"
           >
             <span
               class="w-2 h-2 rounded-full transition-colors"
-              :class="mode === 'standalone' ? 'bg-white' : 'bg-slate-300'"
+              :class="mode === 'standalone' ? 'bg-white' : 'bg-slate-400'"
               aria-hidden="true"
             />
             Standalone Mode
@@ -443,7 +428,7 @@ const activeStandaloneSpec = computed<PillarSpec>(() => PILLAR_SPECS[selectedSta
       <!-- 2.5D Interactive Enterprise Architecture Studio Surface -->
       <div
         data-anim="stage"
-        class="arch-blueprint-shell relative w-full rounded-3xl bg-[#0B1220] border border-slate-800/90 shadow-[0_28px_72px_-28px_rgba(11,18,32,0.55)] overflow-hidden text-white"
+        class="arch-blueprint-shell relative w-full rounded-3xl bg-[#0B1220] border border-slate-800 shadow-[0_28px_72px_-28px_rgba(11,18,32,0.55)] overflow-hidden text-white font-sans antialiased"
       >
         <!-- Subtle Precision Blueprint Gridlines & Radial Studio Glow -->
         <div class="arch-grid-bg pointer-events-none absolute inset-0" aria-hidden="true" />
@@ -458,39 +443,39 @@ const activeStandaloneSpec = computed<PillarSpec>(() => PILLAR_SPECS[selectedSta
           aria-hidden="true"
         />
 
-        <!-- Top Blueprint Telemetry Chrome Bar (Compact on Mobile — Zero Blank Void) -->
+        <!-- Top Blueprint Telemetry Chrome Bar (Solid High-Contrast Dark Header) -->
         <div
-          class="relative z-10 flex flex-wrap items-center justify-between gap-2 px-3.5 sm:px-6 py-2.5 sm:py-3 border-b border-white/[0.08] bg-[#0F172A]/75 backdrop-blur-md"
+          class="relative z-10 flex flex-wrap items-center justify-between gap-2 px-3.5 sm:px-6 py-3 border-b border-white/15 bg-[#0E172A]"
         >
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
             <span
-              class="w-2 h-2 rounded-full shrink-0"
+              class="w-2.5 h-2.5 rounded-full shrink-0"
               :class="mode === 'integrated' ? 'bg-[#2DD4BF] shadow-[0_0_10px_#2DD4BF]' : 'bg-[#38BDF8] shadow-[0_0_10px_#38BDF8]'"
               aria-hidden="true"
             />
-            <span class="font-mono text-[10.5px] sm:text-xs font-semibold uppercase tracking-[0.11em] text-slate-200">
+            <span class="font-sans text-xs sm:text-[13px] font-semibold uppercase tracking-[0.08em] text-white">
               {{ mode === 'integrated' ? 'MCP Host Topology · Hub-and-Spoke Plant Bus' : 'Standalone Topology · 5 Independent Edge Islands' }}
             </span>
           </div>
 
-          <div class="flex items-center gap-2 text-[10.5px] sm:text-[11px] font-mono text-slate-300">
-            <span class="rounded-full bg-white/[0.06] border border-white/10 px-2.5 py-0.5 text-emerald-300 font-semibold">
+          <div class="flex flex-wrap items-center gap-2 text-xs font-sans text-[#E2E8F0]">
+            <span class="rounded-full bg-[#091122] border border-emerald-400/45 px-3 py-0.5 text-emerald-200 font-semibold">
               100% On-Premise
             </span>
-            <span class="hidden sm:inline-block rounded-full bg-white/[0.06] border border-white/10 px-2.5 py-0.5 text-slate-300">
+            <span class="hidden sm:inline-block rounded-full bg-[#091122] border border-white/15 px-3 py-0.5 text-[#E2E8F0] font-medium">
               {{ mode === 'integrated' ? 'Click any module to isolate pathways' : 'Zero mandatory bundling' }}
             </span>
           </div>
         </div>
 
         <!-- MAIN STAGE VIEWPORT (Smooth Transition Between MCP Host Mode & Standalone Mode) -->
-        <div class="relative z-10 p-3 sm:p-6 lg:p-7">
+        <div class="relative z-10 p-3.5 sm:p-6 lg:p-7">
           <Transition name="arch-mode-fade" mode="out-in">
             <!-- ============================================================ -->
             <!-- MODE 1: MCP HOST MODE (Hub-and-Spoke + Shop-Floor Infra Bus) -->
             <!-- ============================================================ -->
             <div v-if="mode === 'integrated'" key="integrated" class="space-y-4">
-              <!-- DESKTOP & TABLET LANDSCAPE (lg+): Precision 1200x580 Coordinate-Locked 2.5D Blueprint -->
+              <!-- DESKTOP & TABLET LANDSCAPE (lg+): Precision Edge-Locked 2.5D Blueprint -->
               <div class="hidden lg:block w-full max-w-[1440px] mx-auto">
                 <ModularBlueprintDiagram
                   id-prefix="desk"
@@ -501,7 +486,7 @@ const activeStandaloneSpec = computed<PillarSpec>(() => PILLAR_SPECS[selectedSta
                 />
               </div>
 
-              <!-- MOBILE & PORTRAIT TABLET (< lg): Crisp Stacked Hub-and-Spoke Architecture -->
+              <!-- TABLET PORTRAIT (< lg): Crisp Stacked Hub-and-Spoke Architecture -->
               <div class="lg:hidden space-y-3.5">
                 <!-- Center Core Hub Card -->
                 <button
@@ -511,32 +496,34 @@ const activeStandaloneSpec = computed<PillarSpec>(() => PILLAR_SPECS[selectedSta
                   @click="toggleInspectNode('i-assist')"
                 >
                   <div class="flex items-center gap-3">
-                    <div class="w-11 h-11 rounded-xl bg-[#0D9488]/25 border border-[#2DD4BF]/50 flex items-center justify-center shrink-0">
+                    <div class="w-11 h-11 rounded-xl bg-[#091122] border border-[#2DD4BF]/60 flex items-center justify-center shrink-0">
                       <svg class="w-6 h-6" viewBox="0 0 48 48" fill="none" aria-hidden="true">
                         <polygon points="24,4 42,14 42,34 24,44 6,34 6,14" fill="#0B1220" stroke="#2DD4BF" stroke-width="2.6" />
                         <circle cx="24" cy="24" r="5" fill="#2DD4BF" stroke="#FFFFFF" stroke-width="1.5" />
                       </svg>
                     </div>
                     <div>
-                      <div class="flex items-center gap-2">
-                        <h3 class="font-display text-base font-bold text-white">i-Assist · MCP Host</h3>
-                        <span class="rounded-full bg-[#0D9488]/20 border border-[#2DD4BF]/40 px-2 py-0.5 text-[10px] font-mono text-[#5EEAD4]">
-                          CORE
+                      <div class="flex flex-wrap items-center gap-2">
+                        <h3 class="font-display text-[17px] font-bold text-white leading-tight">i-Assist · MCP Host</h3>
+                        <span class="rounded-full bg-[#091122] border border-[#2DD4BF]/55 px-2.5 py-0.5 text-xs font-sans font-semibold text-teal-200">
+                          Core Hub
                         </span>
                       </div>
-                      <p class="text-xs text-slate-300">Unified On-Premise AI Orchestrator</p>
+                      <p class="mt-0.5 text-[13.5px] text-[#E2E8F0]">Unified On-Premise AI Orchestrator</p>
                     </div>
                   </div>
-                  <span class="self-start sm:self-center rounded-lg bg-[#0B1220]/90 border border-[#2DD4BF]/30 px-2.5 py-1 font-mono text-[10px] font-semibold text-[#5EEAD4]">
-                    Local LLM · MCP Protocol · 0 Cloud
+                  <span class="self-start sm:self-center rounded-lg bg-[#091122] border border-[#2DD4BF]/45 px-3 py-1.5 font-sans text-xs font-semibold text-teal-200">
+                    Local LLM · MCP · 0 Cloud
                   </span>
                 </button>
 
                 <!-- Clean Vertical Bus Connector -->
-                <div class="flex items-center justify-center gap-2 py-0.5 text-[10px] font-mono uppercase tracking-[0.12em] text-teal-300/80">
-                  <span class="h-px flex-1 bg-gradient-to-r from-transparent via-[#2DD4BF]/40 to-transparent" />
-                  <span>Bidirectional Local MCP Bus</span>
-                  <span class="h-px flex-1 bg-gradient-to-r from-transparent via-[#2DD4BF]/40 to-transparent" />
+                <div class="flex items-center justify-center gap-2.5 py-0.5 text-xs font-sans font-semibold uppercase tracking-[0.09em] text-teal-200">
+                  <span class="h-px flex-1 bg-gradient-to-r from-transparent via-[#2DD4BF]/55 to-transparent" />
+                  <span class="rounded-full bg-[#091122] border border-[#2DD4BF]/40 px-3 py-0.5">
+                    Bidirectional Local MCP Bus
+                  </span>
+                  <span class="h-px flex-1 bg-gradient-to-r from-transparent via-[#2DD4BF]/55 to-transparent" />
                 </div>
 
                 <!-- 4 Connected Pillars Grid -->
@@ -545,53 +532,57 @@ const activeStandaloneSpec = computed<PillarSpec>(() => PILLAR_SPECS[selectedSta
                     v-for="satKey in SATELLITE_ORDER"
                     :key="satKey"
                     type="button"
-                    class="arch-card text-left rounded-2xl p-3.5 space-y-2 transition-all duration-200 cursor-pointer"
+                    class="arch-card text-left rounded-2xl p-4 space-y-2 transition-all duration-200 cursor-pointer"
                     :style="{
-                      opacity: isPillarActive(satKey) ? 1 : 0.42,
-                      borderColor: isPillarFocused(satKey) ? PILLAR_SPECS[satKey].accent : 'rgba(255,255,255,0.1)',
+                      opacity: isPillarActive(satKey) ? 1 : 0.56,
+                      borderColor: isPillarFocused(satKey) ? PILLAR_SPECS[satKey].roleTextColor : 'rgba(148,163,184,0.28)',
                     }"
                     @click="toggleInspectNode(satKey)"
                   >
                     <div class="flex items-center justify-between gap-2">
-                      <div class="flex items-center gap-2">
+                      <div class="flex items-center gap-2 min-w-0">
                         <span
                           class="w-2.5 h-2.5 rounded-full shrink-0"
                           :style="{ backgroundColor: PILLAR_SPECS[satKey].accent }"
                         />
-                        <span class="font-display text-sm font-bold text-white">{{ PILLAR_SPECS[satKey].name }}</span>
+                        <span class="font-display text-base font-bold text-white">{{ PILLAR_SPECS[satKey].name }}</span>
                       </div>
                       <span
-                        class="rounded-full px-2 py-0.5 text-[10px] font-mono font-semibold border"
-                        :style="{
-                          backgroundColor: PILLAR_SPECS[satKey].accentSoft,
-                          borderColor: `${PILLAR_SPECS[satKey].accent}66`,
-                          color: '#F8FAFC',
-                        }"
+                        class="shrink-0 rounded-full bg-[#091122] px-2.5 py-0.5 text-xs font-sans font-semibold border text-white"
+                        :style="{ borderColor: `${PILLAR_SPECS[satKey].roleTextColor}88` }"
                       >
                         {{ PILLAR_SPECS[satKey].protocolBadge }}
                       </span>
                     </div>
-                    <p class="text-xs text-slate-300 leading-snug">{{ PILLAR_SPECS[satKey].tagline }}</p>
+                    <p
+                      class="text-xs font-sans font-semibold"
+                      :style="{ color: PILLAR_SPECS[satKey].roleTextColor }"
+                    >
+                      {{ PILLAR_SPECS[satKey].role }}
+                    </p>
+                    <p class="text-[13.5px] text-[#E2E8F0] leading-snug">{{ PILLAR_SPECS[satKey].tagline }}</p>
                   </button>
                 </div>
 
                 <!-- Structured Shop-Floor Infrastructure Bus -->
-                <div class="rounded-2xl bg-[#0F172A]/90 border border-white/10 p-3.5 space-y-2.5">
-                  <p class="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+                <div class="rounded-2xl bg-[#0E172A] border border-white/15 p-4 space-y-3">
+                  <p class="font-sans text-xs font-semibold uppercase tracking-[0.09em] text-[#CBD5E1]">
                     Shop-Floor Infrastructure Bus · Air-Gapped LAN
                   </p>
-                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <div
                       v-for="hw in SHOP_HARDWARE"
                       :key="hw.id"
-                      class="rounded-xl bg-[#0B1220]/90 border px-3 py-2 transition-opacity"
+                      class="rounded-xl bg-[#091122] border px-3.5 py-2.5 transition-opacity"
                       :style="{
-                        opacity: isShopActive(hw.id) ? 1 : 0.35,
-                        borderColor: isShopActive(hw.id) ? `${hw.accent}66` : 'rgba(255,255,255,0.08)',
+                        opacity: isShopActive(hw.id) ? 1 : 0.54,
+                        borderColor: isShopActive(hw.id) ? `${hw.accent}88` : 'rgba(148,163,184,0.2)',
                       }"
                     >
-                      <p class="font-display text-xs font-bold text-white leading-snug">{{ hw.title }}</p>
-                      <p class="font-mono text-[10px] text-slate-400 mt-0.5">{{ hw.protocols }}</p>
+                      <p class="font-display text-[13.5px] font-bold text-white leading-snug">{{ hw.title }}</p>
+                      <p class="font-sans text-xs font-medium mt-0.5" :style="{ color: hw.protocolTextColor }">
+                        {{ hw.protocols }}
+                      </p>
                     </div>
                   </div>
                 </div>
@@ -599,33 +590,30 @@ const activeStandaloneSpec = computed<PillarSpec>(() => PILLAR_SPECS[selectedSta
 
               <!-- DEDICATED DOCKED INSPECTION READOUT BAR (Never Floating Over Any Node) -->
               <div
-                class="rounded-2xl bg-[#0F172A]/95 border border-white/10 p-3.5 sm:p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4"
+                class="rounded-2xl bg-[#0E172A] border border-white/15 p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4"
               >
                 <div class="space-y-1.5 min-w-0">
-                  <div class="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+                  <div class="flex flex-wrap items-center gap-2 text-xs sm:text-[13px] font-sans">
                     <span
-                      class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-semibold text-white"
-                      :style="{
-                        backgroundColor: activeInspectionSpec.accentSoft,
-                        border: `1px solid ${activeInspectionSpec.accent}88`,
-                      }"
+                      class="inline-flex items-center gap-1.5 rounded-full bg-[#091122] px-3 py-0.5 font-semibold text-white"
+                      :style="{ border: `1px solid ${activeInspectionSpec.roleTextColor}88` }"
                     >
                       <span
-                        class="w-1.5 h-1.5 rounded-full"
+                        class="w-2 h-2 rounded-full"
                         :style="{ backgroundColor: activeInspectionSpec.accent }"
                       />
                       {{ selectedTarget === 'all' ? 'All MCP Pathways Active' : activeInspectionSpec.mcpRouteLabel }}
                     </span>
-                    <span class="text-slate-400">{{ activeInspectionSpec.protocolBadge }}</span>
-                    <span class="text-slate-600">•</span>
-                    <span class="text-emerald-300 font-semibold">{{ activeInspectionSpec.latencyLabel }}</span>
-                    <span class="hidden sm:inline text-slate-600">•</span>
-                    <span class="hidden sm:inline text-slate-400">
+                    <span class="text-[#CBD5E1] font-medium">{{ activeInspectionSpec.protocolBadge }}</span>
+                    <span class="text-slate-400" aria-hidden="true">•</span>
+                    <span class="text-emerald-200 font-semibold tabular-nums">{{ activeInspectionSpec.latencyLabel }}</span>
+                    <span class="hidden sm:inline text-slate-400" aria-hidden="true">•</span>
+                    <span class="hidden sm:inline text-[#CBD5E1]">
                       Sources: {{ activeShopLabels.join(' + ') }}
                     </span>
                   </div>
-                  <p class="font-mono text-xs sm:text-[13px] font-semibold text-white leading-snug">
-                    <span class="text-slate-400 font-normal mr-1.5">&gt;</span>
+                  <p class="font-sans text-[13.5px] sm:text-sm font-semibold text-white leading-snug">
+                    <span class="text-[#5EEAD4] font-bold mr-1.5" aria-hidden="true">&gt;</span>
                     {{ activeInspectionSpec.mcpResponse }}
                   </p>
                 </div>
@@ -634,11 +622,11 @@ const activeStandaloneSpec = computed<PillarSpec>(() => PILLAR_SPECS[selectedSta
                 <div class="flex flex-wrap items-center gap-1.5 shrink-0" role="group" aria-label="Isolate module pathway">
                   <button
                     type="button"
-                    class="min-h-[34px] px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold transition-colors cursor-pointer border"
+                    class="min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-sans font-semibold transition-colors cursor-pointer border"
                     :class="
                       selectedTarget === 'all'
                         ? 'bg-white text-[#0B1220] border-white'
-                        : 'bg-white/[0.04] text-slate-300 border-white/10 hover:bg-white/[0.1]'
+                        : 'bg-[#091122] text-[#E2E8F0] border-white/15 hover:border-white/40 hover:text-white'
                     "
                     @click="selectTarget('all')"
                   >
@@ -648,7 +636,7 @@ const activeStandaloneSpec = computed<PillarSpec>(() => PILLAR_SPECS[selectedSta
                     v-for="key in STANDALONE_ORDER"
                     :key="`filter-${key}`"
                     type="button"
-                    class="min-h-[34px] px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold transition-colors cursor-pointer border"
+                    class="min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-sans font-semibold transition-colors cursor-pointer border"
                     :style="
                       selectedTarget === key
                         ? {
@@ -661,7 +649,7 @@ const activeStandaloneSpec = computed<PillarSpec>(() => PILLAR_SPECS[selectedSta
                     :class="
                       selectedTarget === key
                         ? ''
-                        : 'bg-white/[0.04] text-slate-300 border-white/10 hover:bg-white/[0.1]'
+                        : 'bg-[#091122] text-[#E2E8F0] border-white/15 hover:border-white/40 hover:text-white'
                     "
                     @click="toggleInspectNode(key)"
                   >
@@ -674,10 +662,10 @@ const activeStandaloneSpec = computed<PillarSpec>(() => PILLAR_SPECS[selectedSta
             <!-- ========================================================================= -->
             <!-- MODE 2: STANDALONE MODE                                                   -->
             <!-- Mobile (< 768px): Compact Swipeable Snap Carousel + Dots & Prev/Next      -->
-            <!-- Tablet / Desktop (md+): Full 5-Column Independent Showcase                -->
+            <!-- Tablet / Desktop (md+): Responsive 2 / 3 / 5-Column Independent Showcase  -->
             <!-- ========================================================================= -->
-            <div v-else key="standalone" class="space-y-3 sm:space-y-4">
-              <!-- MOBILE (< 768px ONLY): Horizontal Swipeable Snap Carousel (Zero Top Void) -->
+            <div v-else key="standalone" class="space-y-3.5 sm:space-y-4">
+              <!-- MOBILE (< 768px ONLY): Horizontal Swipeable Snap Carousel -->
               <div class="md:hidden space-y-3">
                 <div
                   ref="standaloneCarouselRef"
@@ -689,12 +677,12 @@ const activeStandaloneSpec = computed<PillarSpec>(() => PILLAR_SPECS[selectedSta
                     v-for="(modKey, slideIdx) in STANDALONE_ORDER"
                     :key="`standalone-mob-${modKey}`"
                     type="button"
-                    class="arch-standalone-col group relative w-[88%] shrink-0 snap-center text-left rounded-2xl p-4 flex flex-col justify-between gap-3.5 transition-all duration-300 cursor-pointer overflow-hidden"
+                    class="arch-standalone-col group relative w-[88%] shrink-0 snap-center text-left rounded-2xl p-4 flex flex-col justify-between gap-3.5 transition-colors duration-200 cursor-pointer overflow-hidden"
                     :style="{
                       borderColor:
                         selectedStandalone === modKey
-                          ? PILLAR_SPECS[modKey].accent
-                          : 'rgba(255,255,255,0.12)',
+                          ? PILLAR_SPECS[modKey].roleTextColor
+                          : 'rgba(148,163,184,0.28)',
                       boxShadow:
                         selectedStandalone === modKey
                           ? `0 16px 34px -18px ${PILLAR_SPECS[modKey].accent}66`
@@ -711,11 +699,11 @@ const activeStandaloneSpec = computed<PillarSpec>(() => PILLAR_SPECS[selectedSta
                     <div class="space-y-2.5">
                       <div class="flex items-center justify-between gap-2">
                         <div
-                          class="w-9 h-9 rounded-xl flex items-center justify-center border shrink-0"
+                          class="w-10 h-10 rounded-xl flex items-center justify-center border shrink-0"
                           :style="{
                             backgroundColor: PILLAR_SPECS[modKey].accentSoft,
-                            borderColor: `${PILLAR_SPECS[modKey].accent}66`,
-                            color: PILLAR_SPECS[modKey].accent,
+                            borderColor: `${PILLAR_SPECS[modKey].roleTextColor}80`,
+                            color: PILLAR_SPECS[modKey].roleTextColor,
                           }"
                         >
                           <svg v-if="modKey === 'i-tips'" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -740,33 +728,33 @@ const activeStandaloneSpec = computed<PillarSpec>(() => PILLAR_SPECS[selectedSta
                             <circle cx="11.5" cy="9.5" r="1.75" />
                           </svg>
                         </div>
-                        <span class="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                        <span class="rounded-full bg-[#091122] border border-white/15 px-2.5 py-0.5 font-sans text-xs font-semibold text-[#CBD5E1] tabular-nums">
                           {{ slideIdx + 1 }} / 5 · Isolated
                         </span>
                       </div>
 
                       <div>
-                        <h3 class="font-display text-base font-bold text-white leading-tight">
+                        <h3 class="font-display text-[17px] font-bold text-white leading-tight">
                           {{ PILLAR_SPECS[modKey].name }}
                         </h3>
                         <p
-                          class="mt-0.5 font-mono text-[10.5px] font-semibold"
-                          :style="{ color: PILLAR_SPECS[modKey].accent }"
+                          class="mt-0.5 font-sans text-xs font-semibold"
+                          :style="{ color: PILLAR_SPECS[modKey].roleTextColor }"
                         >
                           {{ PILLAR_SPECS[modKey].role }}
                         </p>
-                        <p class="mt-1.5 text-xs text-slate-300 leading-relaxed">
+                        <p class="mt-2 text-[13.5px] text-[#E2E8F0] leading-relaxed">
                           {{ PILLAR_SPECS[modKey].standaloneScope }}
                         </p>
                       </div>
                     </div>
 
-                    <div class="rounded-xl bg-[#090F1C] border border-white/[0.08] p-2.5 space-y-2">
-                      <div class="flex items-center justify-between text-[10px] font-mono text-slate-400">
-                        <span>LOCAL LOOP</span>
-                        <span class="text-slate-200 font-semibold">{{ PILLAR_SPECS[modKey].standaloneMetric }}</span>
+                    <div class="rounded-xl bg-[#091122] border border-slate-700/80 p-3 space-y-2">
+                      <div class="flex items-center justify-between gap-2 text-xs font-sans">
+                        <span class="font-semibold uppercase tracking-wide text-[#CBD5E1]">Local Loop</span>
+                        <span class="text-white font-semibold tabular-nums">{{ PILLAR_SPECS[modKey].standaloneMetric }}</span>
                       </div>
-                      <div class="rounded-lg bg-white/[0.04] border border-white/[0.08] px-2.5 py-1.5 text-center font-mono text-[10.5px] font-semibold text-white">
+                      <div class="rounded-lg bg-[#111C33] border border-white/15 px-2.5 py-2 text-center font-sans text-xs font-semibold text-white">
                         {{ PILLAR_SPECS[modKey].standaloneLoopTop }}
                       </div>
                       <div class="flex justify-center">
@@ -775,18 +763,18 @@ const activeStandaloneSpec = computed<PillarSpec>(() => PILLAR_SPECS[selectedSta
                             :id="`loop-mob-down-${modKey}`"
                             d="M 34 2 L 34 42"
                             :stroke="PILLAR_SPECS[modKey].accent"
-                            stroke-opacity="0.55"
-                            stroke-width="1.8"
+                            stroke-opacity="0.65"
+                            stroke-width="2"
                             stroke-dasharray="3 3"
                           />
                           <path
                             :id="`loop-mob-up-${modKey}`"
                             d="M 62 42 L 62 2"
-                            :stroke="PILLAR_SPECS[modKey].accent"
-                            stroke-opacity="0.85"
-                            stroke-width="1.8"
+                            :stroke="PILLAR_SPECS[modKey].roleTextColor"
+                            stroke-opacity="0.9"
+                            stroke-width="2"
                           />
-                          <circle v-if="!reducedMotion" r="3" :fill="PILLAR_SPECS[modKey].accent">
+                          <circle v-if="!reducedMotion" r="3" :fill="PILLAR_SPECS[modKey].roleTextColor">
                             <animateMotion dur="1.7s" repeatCount="indefinite">
                               <mpath :href="`#loop-mob-down-${modKey}`" />
                             </animateMotion>
@@ -798,21 +786,17 @@ const activeStandaloneSpec = computed<PillarSpec>(() => PILLAR_SPECS[selectedSta
                           </circle>
                         </svg>
                       </div>
-                      <div class="rounded-lg bg-white/[0.03] border border-white/[0.07] px-2.5 py-1.5 text-center font-mono text-[10px] text-slate-300">
+                      <div class="rounded-lg bg-[#0E172A] border border-white/15 px-2.5 py-2 text-center font-sans text-xs font-medium text-[#E2E8F0]">
                         {{ PILLAR_SPECS[modKey].standaloneLoopBottom }}
                       </div>
                     </div>
 
                     <div class="flex items-center justify-between gap-2">
                       <span
-                        class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-mono font-semibold border"
-                        :style="{
-                          backgroundColor: PILLAR_SPECS[modKey].accentSoft,
-                          borderColor: `${PILLAR_SPECS[modKey].accent}55`,
-                          color: '#F8FAFC',
-                        }"
+                        class="inline-flex items-center gap-1.5 rounded-full bg-[#091122] px-3 py-1 text-xs font-sans font-semibold border text-white"
+                        :style="{ borderColor: `${PILLAR_SPECS[modKey].roleTextColor}80` }"
                       >
-                        <span class="w-1.5 h-1.5 rounded-full" :style="{ backgroundColor: PILLAR_SPECS[modKey].accent }" />
+                        <span class="w-2 h-2 rounded-full" :style="{ backgroundColor: PILLAR_SPECS[modKey].accent }" />
                         Deploy Independently
                       </span>
                     </div>
@@ -823,7 +807,7 @@ const activeStandaloneSpec = computed<PillarSpec>(() => PILLAR_SPECS[selectedSta
                 <div class="flex items-center justify-between gap-2 px-1">
                   <button
                     type="button"
-                    class="min-h-[44px] min-w-[44px] rounded-xl bg-white/[0.07] hover:bg-white/[0.14] border border-white/15 text-white flex items-center justify-center transition-colors cursor-pointer"
+                    class="min-h-[44px] min-w-[44px] rounded-xl bg-[#0E172A] hover:bg-[#1E293B] border border-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
                     aria-label="Previous standalone system"
                     @click="stepCarousel(-1)"
                   >
@@ -840,9 +824,9 @@ const activeStandaloneSpec = computed<PillarSpec>(() => PILLAR_SPECS[selectedSta
                       :aria-label="`Show ${PILLAR_SPECS[modKey].name}`"
                       class="h-2.5 rounded-full transition-all duration-200 cursor-pointer"
                       :style="{
-                        width: activeCarouselIndex === idx ? '24px' : '10px',
+                        width: activeCarouselIndex === idx ? '26px' : '10px',
                         backgroundColor:
-                          activeCarouselIndex === idx ? PILLAR_SPECS[modKey].accent : 'rgba(148,163,184,0.38)',
+                          activeCarouselIndex === idx ? PILLAR_SPECS[modKey].roleTextColor : 'rgba(148,163,184,0.45)',
                       }"
                       @click="goToCarouselSlide(idx)"
                     />
@@ -850,7 +834,7 @@ const activeStandaloneSpec = computed<PillarSpec>(() => PILLAR_SPECS[selectedSta
 
                   <button
                     type="button"
-                    class="min-h-[44px] min-w-[44px] rounded-xl bg-white/[0.07] hover:bg-white/[0.14] border border-white/15 text-white flex items-center justify-center transition-colors cursor-pointer"
+                    class="min-h-[44px] min-w-[44px] rounded-xl bg-[#0E172A] hover:bg-[#1E293B] border border-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
                     aria-label="Next standalone system"
                     @click="stepCarousel(1)"
                   >
@@ -859,18 +843,18 @@ const activeStandaloneSpec = computed<PillarSpec>(() => PILLAR_SPECS[selectedSta
                 </div>
               </div>
 
-              <!-- DESKTOP & TABLET (md+): Full 5-Column Independent Showcase -->
-              <div class="hidden md:grid md:grid-cols-2 lg:grid-cols-5 gap-3.5 xl:gap-4">
+              <!-- TABLET & DESKTOP (md+): Spacious 2 -> 3 -> 5-Column Independent Showcase -->
+              <div class="hidden md:grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3.5 xl:gap-4">
                 <button
                   v-for="modKey in STANDALONE_ORDER"
                   :key="`standalone-${modKey}`"
                   type="button"
-                  class="arch-standalone-col group relative text-left rounded-2xl p-4 flex flex-col justify-between gap-4 transition-all duration-300 cursor-pointer overflow-hidden"
+                  class="arch-standalone-col group relative text-left rounded-2xl p-4 flex flex-col justify-between gap-4 transition-colors duration-200 cursor-pointer overflow-hidden"
                   :style="{
                     borderColor:
                       selectedStandalone === modKey
-                        ? PILLAR_SPECS[modKey].accent
-                        : 'rgba(255,255,255,0.1)',
+                        ? PILLAR_SPECS[modKey].roleTextColor
+                        : 'rgba(148,163,184,0.26)',
                     boxShadow:
                       selectedStandalone === modKey
                         ? `0 18px 40px -18px ${PILLAR_SPECS[modKey].accent}66`
@@ -892,11 +876,10 @@ const activeStandaloneSpec = computed<PillarSpec>(() => PILLAR_SPECS[selectedSta
                         class="w-10 h-10 rounded-xl flex items-center justify-center border shrink-0"
                         :style="{
                           backgroundColor: PILLAR_SPECS[modKey].accentSoft,
-                          borderColor: `${PILLAR_SPECS[modKey].accent}66`,
-                          color: PILLAR_SPECS[modKey].accent,
+                          borderColor: `${PILLAR_SPECS[modKey].roleTextColor}80`,
+                          color: PILLAR_SPECS[modKey].roleTextColor,
                         }"
                       >
-                        <!-- Crisp Pillar Hardware Icon -->
                         <svg v-if="modKey === 'i-tips'" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                           <rect x="2.5" y="3.5" width="19" height="13" rx="2" />
                           <path d="M6 12.5l3-3 2.5 2 4.5-4.5 2 2" stroke-linecap="round" stroke-linejoin="round" />
@@ -919,58 +902,58 @@ const activeStandaloneSpec = computed<PillarSpec>(() => PILLAR_SPECS[selectedSta
                           <circle cx="11.5" cy="9.5" r="1.75" />
                         </svg>
                       </div>
-                      <span class="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                      <span class="rounded-full bg-[#091122] border border-white/15 px-2.5 py-0.5 font-sans text-xs font-semibold text-[#CBD5E1]">
                         Isolated
                       </span>
                     </div>
 
                     <div>
-                      <h3 class="font-display text-base xl:text-lg font-bold text-white leading-tight">
+                      <h3 class="font-display text-[17px] xl:text-[18px] font-bold text-white leading-tight">
                         {{ PILLAR_SPECS[modKey].name }}
                       </h3>
                       <p
-                        class="mt-0.5 font-mono text-[10.5px] font-semibold"
-                        :style="{ color: PILLAR_SPECS[modKey].accent }"
+                        class="mt-0.5 font-sans text-xs font-semibold"
+                        :style="{ color: PILLAR_SPECS[modKey].roleTextColor }"
                       >
                         {{ PILLAR_SPECS[modKey].role }}
                       </p>
-                      <p class="mt-2 text-xs text-slate-300 leading-relaxed">
+                      <p class="mt-2 text-[13px] xl:text-[13.5px] font-sans text-[#E2E8F0] leading-relaxed">
                         {{ PILLAR_SPECS[modKey].standaloneScope }}
                       </p>
                     </div>
                   </div>
 
                   <!-- Self-Contained Local Edge Compute / Sensor Loop Animation -->
-                  <div class="rounded-xl bg-[#090F1C] border border-white/[0.08] p-3 space-y-2">
-                    <div class="flex items-center justify-between text-[10px] font-mono text-slate-400">
-                      <span>LOCAL LOOP</span>
-                      <span class="text-slate-200 font-semibold">{{ PILLAR_SPECS[modKey].standaloneMetric }}</span>
+                  <div class="rounded-xl bg-[#091122] border border-slate-700/80 p-3 space-y-2">
+                    <div class="flex items-center justify-between gap-1.5 text-xs font-sans">
+                      <span class="font-semibold uppercase tracking-wide text-[#CBD5E1]">Loop</span>
+                      <span class="text-white font-semibold tabular-nums text-right">{{ PILLAR_SPECS[modKey].standaloneMetric }}</span>
                     </div>
 
                     <!-- Top Node inside card -->
-                    <div class="rounded-lg bg-white/[0.04] border border-white/[0.08] px-2.5 py-1.5 text-center font-mono text-[10.5px] font-semibold text-white">
+                    <div class="rounded-lg bg-[#111C33] border border-white/15 px-2.5 py-2 text-center font-sans text-xs font-semibold text-white">
                       {{ PILLAR_SPECS[modKey].standaloneLoopTop }}
                     </div>
 
                     <!-- Animated Vertical Local Loop SVG (Zero Cross-Column Links) -->
                     <div class="flex justify-center py-0.5">
-                      <svg class="w-24 h-11" viewBox="0 0 96 44" fill="none" aria-hidden="true">
+                      <svg class="w-24 h-10" viewBox="0 0 96 44" fill="none" aria-hidden="true">
                         <path
                           :id="`loop-down-${modKey}`"
                           d="M 34 2 L 34 42"
                           :stroke="PILLAR_SPECS[modKey].accent"
-                          stroke-opacity="0.55"
-                          stroke-width="1.8"
+                          stroke-opacity="0.65"
+                          stroke-width="2"
                           stroke-dasharray="3 3"
                         />
                         <path
                           :id="`loop-up-${modKey}`"
                           d="M 62 42 L 62 2"
-                          :stroke="PILLAR_SPECS[modKey].accent"
-                          stroke-opacity="0.85"
-                          stroke-width="1.8"
+                          :stroke="PILLAR_SPECS[modKey].roleTextColor"
+                          stroke-opacity="0.9"
+                          stroke-width="2"
                         />
-                        <circle v-if="!reducedMotion" r="3" :fill="PILLAR_SPECS[modKey].accent">
+                        <circle v-if="!reducedMotion" r="3" :fill="PILLAR_SPECS[modKey].roleTextColor">
                           <animateMotion dur="1.7s" repeatCount="indefinite">
                             <mpath :href="`#loop-down-${modKey}`" />
                           </animateMotion>
@@ -984,23 +967,19 @@ const activeStandaloneSpec = computed<PillarSpec>(() => PILLAR_SPECS[selectedSta
                     </div>
 
                     <!-- Dedicated Local Hardware Bottom Node -->
-                    <div class="rounded-lg bg-white/[0.03] border border-white/[0.07] px-2.5 py-1.5 text-center font-mono text-[10px] text-slate-300">
+                    <div class="rounded-lg bg-[#0E172A] border border-white/15 px-2.5 py-2 text-center font-sans text-xs font-medium text-[#E2E8F0]">
                       {{ PILLAR_SPECS[modKey].standaloneLoopBottom }}
                     </div>
                   </div>
 
                   <!-- Bottom Deploy Independently Status Pill -->
-                  <div class="pt-1 flex items-center justify-between gap-2">
+                  <div class="pt-0.5 flex items-center justify-between gap-2">
                     <span
-                      class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-mono font-semibold border"
-                      :style="{
-                        backgroundColor: PILLAR_SPECS[modKey].accentSoft,
-                        borderColor: `${PILLAR_SPECS[modKey].accent}55`,
-                        color: '#F8FAFC',
-                      }"
+                      class="inline-flex items-center gap-1.5 rounded-full bg-[#091122] px-3 py-1 text-xs font-sans font-semibold border text-white"
+                      :style="{ borderColor: `${PILLAR_SPECS[modKey].roleTextColor}80` }"
                     >
                       <span
-                        class="w-1.5 h-1.5 rounded-full"
+                        class="w-2 h-2 rounded-full shrink-0"
                         :style="{ backgroundColor: PILLAR_SPECS[modKey].accent }"
                       />
                       Deploy Independently
@@ -1011,17 +990,17 @@ const activeStandaloneSpec = computed<PillarSpec>(() => PILLAR_SPECS[selectedSta
 
               <!-- Clean Standalone Inspection Footer Strip -->
               <div
-                class="rounded-2xl bg-[#0F172A]/95 border border-white/10 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                class="rounded-2xl bg-[#0E172A] border border-white/15 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5"
               >
-                <div class="space-y-0.5">
-                  <div class="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+                <div class="space-y-1">
+                  <div class="flex flex-wrap items-center gap-2 text-xs sm:text-[13px] font-sans">
                     <span class="font-bold text-white">{{ activeStandaloneSpec.name }} Standalone</span>
-                    <span class="text-slate-600">•</span>
-                    <span class="text-slate-300">Hardware: {{ activeStandaloneSpec.standaloneHardware }}</span>
-                    <span class="text-slate-600">•</span>
-                    <span class="text-emerald-300 font-semibold">No Hub Required</span>
+                    <span class="text-slate-400" aria-hidden="true">•</span>
+                    <span class="text-[#E2E8F0]">Hardware: {{ activeStandaloneSpec.standaloneHardware }}</span>
+                    <span class="text-slate-400" aria-hidden="true">•</span>
+                    <span class="text-emerald-200 font-semibold">No Hub Required</span>
                   </div>
-                  <p class="text-xs sm:text-[13px] text-slate-300">
+                  <p class="text-[13px] sm:text-sm text-[#E2E8F0] leading-snug">
                     Runs fully air-gapped on your plant floor today—connect into the i-Assist MCP Host bus anytime without re-platforming.
                   </p>
                 </div>
@@ -1040,123 +1019,220 @@ const activeStandaloneSpec = computed<PillarSpec>(() => PILLAR_SPECS[selectedSta
       </div>
     </div>
 
-    <!-- ============================================================================== -->
-    <!-- MOBILE (< 768px) FULL-SCREEN LANDSCAPE-ORIENTED MCP HOST BLUEPRINT MODAL       -->
-    <!-- ============================================================================== -->
+    <!-- ================================================================================ -->
+    <!-- MOBILE (< 768px) FULL-SCREEN NATIVE-DPR MCP HOST BLUEPRINT MODAL (ZERO SCALING!) -->
+    <!-- ================================================================================ -->
     <Teleport to="body">
       <Transition name="arch-mode-fade">
         <div
           v-if="mobileBlueprintOpen"
-          class="fixed inset-0 z-[120] bg-[#0B1220] text-white overflow-hidden"
+          class="fixed inset-0 z-[120] bg-[#0B1220] text-white flex flex-col font-sans antialiased overflow-hidden"
           role="dialog"
           aria-modal="true"
-          aria-label="Full-Screen Landscape MCP Host Architecture Blueprint"
+          aria-label="Full-Screen MCP Host Architecture Blueprint"
         >
-          <!-- Auto-Rotated Landscape Surface (90deg on Portrait Phones, Native on Landscape) -->
+          <!-- Subtle Precision Gridlines -->
+          <div class="arch-grid-bg pointer-events-none absolute inset-0" aria-hidden="true" />
+
+          <!-- Safe-Area Top Header + Crisp Exit Pill -->
           <div
-            class="fixed left-1/2 top-1/2 flex flex-col justify-between bg-[#0B1220] overflow-hidden"
-            :style="landscapeModalStyle"
+            class="relative z-20 shrink-0 flex items-center justify-between gap-2 px-4 py-2.5 bg-[#0E172A] border-b border-white/15"
+            style="padding-top: max(0.625rem, env(safe-area-inset-top, 0px));"
           >
-            <!-- Subtle Precision Gridlines -->
-            <div class="arch-grid-bg pointer-events-none absolute inset-0" aria-hidden="true" />
-
-            <!-- Compact Landscape Top Header + High-Contrast Safe-Area Exit Button -->
-            <div
-              class="relative z-20 shrink-0 flex items-center justify-between gap-2 px-4 py-2 bg-[#0F172A]/90 border-b border-white/10 backdrop-blur-md"
-              style="padding-left: max(1rem, env(safe-area-inset-top, 0px)); padding-right: max(1rem, env(safe-area-inset-bottom, 0px));"
-            >
-              <div class="flex items-center gap-2 min-w-0">
-                <span class="w-2 h-2 rounded-full bg-[#2DD4BF] shadow-[0_0_8px_#2DD4BF] shrink-0" aria-hidden="true" />
-                <span class="font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-white truncate">
-                  MCP Host Mode · Full Plant Blueprint
-                </span>
-                <span class="hidden sm:inline-block rounded-full bg-white/10 border border-white/15 px-2 py-0.5 text-[10px] font-mono text-emerald-300 shrink-0">
-                  100% On-Premise
-                </span>
-              </div>
-
-              <button
-                type="button"
-                class="min-h-[40px] px-3.5 rounded-full bg-[#0B1220]/95 hover:bg-[#2678C5] border border-white/40 hover:border-[#38BDF8] text-white font-sans text-xs font-semibold inline-flex items-center gap-1.5 shadow-lg transition-colors cursor-pointer shrink-0"
-                aria-label="Exit Full-Screen MCP Blueprint"
-                @click="closeMobileBlueprint"
-              >
-                <span>Exit</span>
-                <span aria-hidden="true" class="text-sm leading-none">✕</span>
-              </button>
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#2DD4BF] shadow-[0_0_8px_#2DD4BF] shrink-0" aria-hidden="true" />
+              <span class="font-sans text-[13px] font-bold tracking-tight text-white truncate">
+                MCP Host · Full Plant Blueprint
+              </span>
+              <span class="hidden min-[440px]:inline-block rounded-full bg-[#091122] border border-emerald-400/45 px-2.5 py-0.5 text-xs font-semibold text-emerald-200 shrink-0">
+                100% On-Premise
+              </span>
             </div>
 
-            <!-- Centered Pixel-Scaled Complete 1200x580 Hub-and-Spoke Diagram -->
-            <div class="relative z-10 flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden px-3 py-1">
-              <div
-                class="relative shrink-0"
-                :style="{
-                  width: `${Math.round(1200 * landscapeBlueprintScale)}px`,
-                  height: `${Math.round(580 * landscapeBlueprintScale)}px`,
-                }"
-              >
-                <div
-                  class="origin-top-left"
+            <button
+              type="button"
+              class="min-h-[40px] px-3.5 rounded-full bg-[#091122] hover:bg-[#2678C5] border border-white/40 hover:border-[#38BDF8] text-white font-sans text-xs font-semibold inline-flex items-center gap-1.5 shadow-lg transition-colors cursor-pointer shrink-0"
+              aria-label="Exit Full-Screen MCP Blueprint"
+              @click="closeMobileBlueprint"
+            >
+              <span>Exit</span>
+              <span aria-hidden="true" class="text-sm leading-none">✕</span>
+            </button>
+          </div>
+
+          <!-- Native-DPR Responsive Hub-and-Spoke Blueprint (Zero CSS Scale / Zero Blur) -->
+          <div class="relative z-10 flex-1 min-h-0 overflow-y-auto px-3.5 py-3 space-y-3" style="-webkit-overflow-scrolling: touch;">
+            <!-- Landscape (>= 560px) 3-Column Hub-and-Spoke Schematic | Portrait (< 560px) Stacked Core + 2x2 Grid -->
+            <div class="grid grid-cols-1 min-[560px]:grid-cols-[1fr_minmax(185px,1.05fr)_1fr] gap-3 items-stretch">
+              <!-- Left Spokes (Desktop/Landscape Left Column; on Portrait rendered cleanly in grid below core via order) -->
+              <div class="order-2 min-[560px]:order-1 grid grid-cols-1 min-[380px]:grid-cols-2 min-[560px]:grid-cols-1 gap-2.5">
+                <button
+                  v-for="satKey in LEFT_SATELLITES"
+                  :key="`mob-left-${satKey}`"
+                  type="button"
+                  class="arch-card text-left rounded-2xl p-3.5 flex flex-col justify-between gap-2 transition-opacity cursor-pointer"
                   :style="{
-                    width: '1200px',
-                    height: '580px',
-                    transform: `scale(${landscapeBlueprintScale.toFixed(4)})`,
+                    opacity: isPillarActive(satKey) ? 1 : 0.56,
+                    borderColor: isPillarFocused(satKey) ? PILLAR_SPECS[satKey].roleTextColor : 'rgba(148,163,184,0.3)',
+                  }"
+                  @click="toggleInspectNode(satKey)"
+                >
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-display text-[15px] font-bold text-white">{{ PILLAR_SPECS[satKey].name }}</span>
+                    <span
+                      class="rounded-full bg-[#091122] border px-2 py-0.5 text-xs font-semibold text-white shrink-0"
+                      :style="{ borderColor: `${PILLAR_SPECS[satKey].roleTextColor}88` }"
+                    >
+                      {{ PILLAR_SPECS[satKey].protocolBadge }}
+                    </span>
+                  </div>
+                  <p class="text-xs font-semibold" :style="{ color: PILLAR_SPECS[satKey].roleTextColor }">
+                    {{ PILLAR_SPECS[satKey].role }}
+                  </p>
+                  <p class="text-[13px] text-[#E2E8F0] leading-snug">
+                    {{ PILLAR_SPECS[satKey].tagline }}
+                  </p>
+                </button>
+              </div>
+
+              <!-- Center Core Hub: i-Assist · MCP Host -->
+              <button
+                type="button"
+                class="order-1 min-[560px]:order-2 arch-card arch-core-card text-center rounded-2xl p-4 flex flex-col items-center justify-between gap-2.5 cursor-pointer"
+                :class="isPillarFocused('i-assist') ? 'ring-2 ring-[#2DD4BF]' : ''"
+                @click="toggleInspectNode('i-assist')"
+              >
+                <div class="w-full flex items-center justify-between gap-2">
+                  <span class="inline-flex items-center gap-1.5 rounded-full bg-[#091122] border border-[#2DD4BF]/55 px-2.5 py-0.5 text-xs font-semibold text-teal-200">
+                    <span class="w-1.5 h-1.5 rounded-full bg-[#2DD4BF]" />
+                    MCP Host
+                  </span>
+                  <span class="text-xs font-semibold uppercase tracking-wide text-[#CBD5E1]">Core</span>
+                </div>
+
+                <div class="flex flex-col items-center py-1">
+                  <div class="w-11 h-11 rounded-2xl bg-[#091122] border border-[#2DD4BF]/60 flex items-center justify-center mb-2">
+                    <svg class="w-6 h-6" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                      <polygon points="24,4 42,14 42,34 24,44 6,34 6,14" fill="#0B1220" stroke="#2DD4BF" stroke-width="2.4" />
+                      <circle cx="24" cy="24" r="5" fill="#2DD4BF" stroke="#FFFFFF" stroke-width="1.5" />
+                    </svg>
+                  </div>
+                  <h3 class="font-display text-base font-bold text-white leading-tight">
+                    i-Assist · MCP Host
+                  </h3>
+                  <p class="mt-0.5 text-[13px] text-[#E2E8F0] leading-snug">
+                    Unified Local AI Orchestrator
+                  </p>
+                </div>
+
+                <div class="w-full rounded-xl bg-[#091122] border border-[#2DD4BF]/45 px-2.5 py-1.5 text-xs font-semibold text-teal-200">
+                  Local LLM · MCP · 0 Cloud
+                </div>
+              </button>
+
+              <!-- Right Spokes -->
+              <div class="order-3 grid grid-cols-1 min-[380px]:grid-cols-2 min-[560px]:grid-cols-1 gap-2.5">
+                <button
+                  v-for="satKey in RIGHT_SATELLITES"
+                  :key="`mob-right-${satKey}`"
+                  type="button"
+                  class="arch-card text-left rounded-2xl p-3.5 flex flex-col justify-between gap-2 transition-opacity cursor-pointer"
+                  :style="{
+                    opacity: isPillarActive(satKey) ? 1 : 0.56,
+                    borderColor: isPillarFocused(satKey) ? PILLAR_SPECS[satKey].roleTextColor : 'rgba(148,163,184,0.3)',
+                  }"
+                  @click="toggleInspectNode(satKey)"
+                >
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-display text-[15px] font-bold text-white">{{ PILLAR_SPECS[satKey].name }}</span>
+                    <span
+                      class="rounded-full bg-[#091122] border px-2 py-0.5 text-xs font-semibold text-white shrink-0"
+                      :style="{ borderColor: `${PILLAR_SPECS[satKey].roleTextColor}88` }"
+                    >
+                      {{ PILLAR_SPECS[satKey].protocolBadge }}
+                    </span>
+                  </div>
+                  <p class="text-xs font-semibold" :style="{ color: PILLAR_SPECS[satKey].roleTextColor }">
+                    {{ PILLAR_SPECS[satKey].role }}
+                  </p>
+                  <p class="text-[13px] text-[#E2E8F0] leading-snug">
+                    {{ PILLAR_SPECS[satKey].tagline }}
+                  </p>
+                </button>
+              </div>
+            </div>
+
+            <!-- Shop-Floor Infrastructure Bus Strip -->
+            <div class="rounded-2xl bg-[#0E172A] border border-white/15 p-3.5 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-semibold uppercase tracking-wide text-[#CBD5E1]">
+                  OT Shop-Floor Bus · Air-Gapped Plant LAN
+                </span>
+                <span class="text-xs font-semibold text-teal-200">
+                  Direct Local Telemetry
+                </span>
+              </div>
+              <div class="grid grid-cols-1 min-[500px]:grid-cols-3 gap-2">
+                <div
+                  v-for="hw in SHOP_HARDWARE"
+                  :key="`mob-hw-${hw.id}`"
+                  class="rounded-xl bg-[#091122] border px-3 py-2.5 transition-opacity"
+                  :style="{
+                    opacity: isShopActive(hw.id) ? 1 : 0.54,
+                    borderColor: isShopActive(hw.id) ? `${hw.accent}88` : 'rgba(148,163,184,0.2)',
                   }"
                 >
-                  <ModularBlueprintDiagram
-                    id-prefix="mob-fs"
-                    :selected-target="selectedTarget"
-                    :reduced-motion="reducedMotion"
-                    :shop-sources-map="SHOP_SOURCES_MAP"
-                    @toggle-node="toggleInspectNode"
-                  />
+                  <p class="font-display text-[13px] font-bold text-white leading-snug">{{ hw.title }}</p>
+                  <p class="mt-0.5 text-xs font-medium" :style="{ color: hw.protocolTextColor }">
+                    {{ hw.protocols }}
+                  </p>
                 </div>
               </div>
             </div>
+          </div>
 
-            <!-- Compact Landscape Footer Readout & Quick Pillar Isolator -->
-            <div
-              class="relative z-20 shrink-0 flex items-center justify-between gap-2 px-4 py-1.5 bg-[#0F172A]/95 border-t border-white/10"
-              style="padding-left: max(1rem, env(safe-area-inset-top, 0px)); padding-right: max(1rem, env(safe-area-inset-bottom, 0px));"
-            >
-              <p class="font-mono text-[10.5px] text-slate-200 truncate min-w-0">
-                <span class="text-[#2DD4BF] font-bold mr-1">&gt;</span>
-                {{ activeInspectionSpec.mcpResponse }}
-              </p>
+          <!-- Safe-Area Footer Readout & Quick Pillar Isolator -->
+          <div
+            class="relative z-20 shrink-0 flex flex-col gap-2 px-4 py-2.5 bg-[#0E172A] border-t border-white/15"
+            style="padding-bottom: max(0.625rem, env(safe-area-inset-bottom, 0px));"
+          >
+            <p class="font-sans text-xs sm:text-[13px] font-semibold text-white leading-snug">
+              <span class="text-[#5EEAD4] font-bold mr-1" aria-hidden="true">&gt;</span>
+              {{ activeInspectionSpec.mcpResponse }}
+            </p>
 
-              <div class="flex items-center gap-1 shrink-0" role="group" aria-label="Filter blueprint pathways">
-                <button
-                  type="button"
-                  class="min-h-[30px] px-2 rounded-md text-[10px] font-mono font-semibold border cursor-pointer"
-                  :class="
-                    selectedTarget === 'all'
-                      ? 'bg-white text-[#0B1220] border-white'
-                      : 'bg-white/[0.06] text-slate-300 border-white/15'
-                  "
-                  @click="selectTarget('all')"
-                >
-                  All
-                </button>
-                <button
-                  v-for="key in STANDALONE_ORDER"
-                  :key="`fs-filter-${key}`"
-                  type="button"
-                  class="min-h-[30px] px-2 rounded-md text-[10px] font-mono font-semibold border cursor-pointer"
-                  :style="
-                    selectedTarget === key
-                      ? {
-                          backgroundColor: PILLAR_SPECS[key].accent,
-                          borderColor: PILLAR_SPECS[key].accent,
-                          color: '#FFFFFF',
-                        }
-                      : undefined
-                  "
-                  :class="selectedTarget === key ? '' : 'bg-white/[0.06] text-slate-300 border-white/15'"
-                  @click="toggleInspectNode(key)"
-                >
-                  {{ PILLAR_SPECS[key].name }}
-                </button>
-              </div>
+            <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter blueprint pathways">
+              <button
+                type="button"
+                class="min-h-[34px] px-2.5 rounded-lg text-xs font-sans font-semibold border cursor-pointer"
+                :class="
+                  selectedTarget === 'all'
+                    ? 'bg-white text-[#0B1220] border-white'
+                    : 'bg-[#091122] text-[#E2E8F0] border-white/20'
+                "
+                @click="selectTarget('all')"
+              >
+                All
+              </button>
+              <button
+                v-for="key in STANDALONE_ORDER"
+                :key="`fs-filter-${key}`"
+                type="button"
+                class="min-h-[34px] px-2.5 rounded-lg text-xs font-sans font-semibold border cursor-pointer"
+                :style="
+                  selectedTarget === key
+                    ? {
+                        backgroundColor: PILLAR_SPECS[key].accent,
+                        borderColor: PILLAR_SPECS[key].accent,
+                        color: '#FFFFFF',
+                      }
+                    : undefined
+                "
+                :class="selectedTarget === key ? '' : 'bg-[#091122] text-[#E2E8F0] border-white/20'"
+                @click="toggleInspectNode(key)"
+              >
+                {{ PILLAR_SPECS[key].name }}
+              </button>
             </div>
           </div>
         </div>
@@ -1175,80 +1251,44 @@ const activeStandaloneSpec = computed<PillarSpec>(() => PILLAR_SPECS[selectedSta
 }
 
 .arch-card {
-  background: linear-gradient(160deg, rgba(22, 33, 56, 0.94) 0%, rgba(13, 21, 38, 0.96) 100%);
-  border: 1px solid rgba(148, 163, 184, 0.16);
+  background: linear-gradient(160deg, rgba(17, 27, 48, 0.98) 0%, rgba(10, 17, 32, 0.99) 100%);
+  border: 1px solid rgba(148, 163, 184, 0.24);
   box-shadow:
-    0 14px 32px -14px rgba(2, 6, 23, 0.8),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(12px);
-}
-
-.arch-card:hover {
-  transform: translateY(-2px);
+    0 14px 32px -14px rgba(2, 6, 23, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
 .arch-core-card {
-  background: linear-gradient(155deg, rgba(14, 38, 48, 0.96) 0%, rgba(12, 23, 42, 0.98) 58%, rgba(16, 33, 58, 0.96) 100%);
-  border: 1px solid rgba(45, 212, 191, 0.42);
+  background: linear-gradient(155deg, rgba(13, 38, 49, 0.99) 0%, rgba(10, 20, 38, 0.99) 58%, rgba(15, 31, 56, 0.99) 100%);
+  border: 1px solid rgba(45, 212, 191, 0.55);
   box-shadow:
-    0 20px 44px -14px rgba(13, 148, 136, 0.32),
-    inset 0 1px 0 rgba(94, 234, 212, 0.22);
+    0 20px 44px -14px rgba(13, 148, 136, 0.36),
+    inset 0 1px 0 rgba(94, 234, 212, 0.25);
 }
 
 .arch-hw-card {
-  background: linear-gradient(180deg, rgba(19, 29, 49, 0.92) 0%, rgba(12, 19, 34, 0.96) 100%);
-  border: 1px solid rgba(148, 163, 184, 0.14);
+  background: linear-gradient(180deg, rgba(17, 27, 48, 0.98) 0%, rgba(10, 17, 32, 0.99) 100%);
+  border: 1px solid rgba(148, 163, 184, 0.24);
   box-shadow:
-    0 10px 24px -12px rgba(2, 6, 23, 0.75),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    0 10px 24px -12px rgba(2, 6, 23, 0.8),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .arch-standalone-col {
-  background: linear-gradient(170deg, rgba(21, 31, 52, 0.95) 0%, rgba(12, 19, 35, 0.97) 100%);
-  border: 1px solid rgba(148, 163, 184, 0.14);
+  background: linear-gradient(170deg, rgba(17, 27, 48, 0.98) 0%, rgba(10, 17, 32, 0.99) 100%);
+  border: 1px solid rgba(148, 163, 184, 0.24);
   box-shadow:
-    0 14px 30px -16px rgba(2, 6, 23, 0.8),
-    inset 0 1px 0 rgba(255, 255, 255, 0.07);
-}
-
-.arch-standalone-col:hover {
-  transform: translateY(-3px);
-}
-
-.arch-pulse-ring {
-  animation: arch-core-pulse 3.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-}
-
-.arch-pulse-ring-delayed {
-  animation-delay: 1.7s;
-}
-
-.arch-pulse-paused {
-  animation: none;
-}
-
-@keyframes arch-core-pulse {
-  0% {
-    opacity: 0.55;
-    transform: translate(-50%, -50%) scale(0.76);
-  }
-  70% {
-    opacity: 0.12;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(1.36);
-  }
+    0 14px 30px -16px rgba(2, 6, 23, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .arch-mode-fade-enter-active,
 .arch-mode-fade-leave-active {
-  transition: opacity 0.26s ease, transform 0.26s ease;
+  transition: opacity 0.24s ease;
 }
 
 .arch-mode-fade-enter-from,
 .arch-mode-fade-leave-to {
   opacity: 0;
-  transform: translateY(6px);
 }
 </style>

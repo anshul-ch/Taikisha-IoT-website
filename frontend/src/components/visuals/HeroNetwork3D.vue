@@ -50,8 +50,8 @@ const PILLARS: ConstellationPillar[] = [
     shortLabel: 'i-Vision',
     hudTag: '02 · i-Vision',
     subtitle: 'Visual AI Studio',
-    colorHex: '#6366F1',
-    colorNum: 0x6366f1,
+    colorHex: '#7C3AED',
+    colorNum: 0x7c3aed,
     seedX: 1.4,
     seedY: 1.4,
     seedZ: -0.7,
@@ -67,8 +67,8 @@ const PILLARS: ConstellationPillar[] = [
     shortLabel: 'i-Assist',
     hudTag: '03 · i-Assist',
     subtitle: 'On-Premise AI',
-    colorHex: '#14B8A6',
-    colorNum: 0x14b8a6,
+    colorHex: '#10B981',
+    colorNum: 0x10b981,
     seedX: -0.35,
     seedY: -0.15,
     seedZ: 1.15,
@@ -84,8 +84,8 @@ const PILLARS: ConstellationPillar[] = [
     shortLabel: 'XR',
     hudTag: '04 · XR',
     subtitle: 'Spatial Digital Twin',
-    colorHex: '#0EA5E9',
-    colorNum: 0x0ea5e9,
+    colorHex: '#06B6D4',
+    colorNum: 0x06b6d4,
     seedX: 2.25,
     seedY: -0.85,
     seedZ: 0.55,
@@ -101,8 +101,8 @@ const PILLARS: ConstellationPillar[] = [
     shortLabel: 'Physical AI',
     hudTag: '05 · Physical AI',
     subtitle: 'Embodied Control',
-    colorHex: '#38BDF8',
-    colorNum: 0x38bdf8,
+    colorHex: '#F59E0B',
+    colorNum: 0xf59e0b,
     seedX: -1.75,
     seedY: -1.1,
     seedZ: -0.9,
@@ -120,6 +120,8 @@ const canvasMountRef = ref<HTMLDivElement | null>(null);
 const webglSupported = ref(true);
 const isDraggingActive = ref(false);
 const hoveredPillarIdx = ref<number | null>(null);
+const mobileTappedPillarIdx = ref<number | null>(null);
+let mobileTapClearTimer: number | null = null;
 const hoveredTagPos = reactive({ x: 64, y: 38 });
 
 // Sensor Wave Mesh Grid
@@ -314,32 +316,53 @@ function createPillarAppIconTexture(spec: ConstellationPillar): THREE.CanvasText
     const cx = size / 2;
     const cy = size / 2;
 
-    const glow = ctx.createRadialGradient(cx, cy, 48, cx, cy, 124);
-    glow.addColorStop(0, `${spec.colorHex}58`);
-    glow.addColorStop(0.62, `${spec.colorHex}1C`);
+    const glow = ctx.createRadialGradient(cx, cy, 42, cx, cy, 126);
+    glow.addColorStop(0, `${spec.colorHex}A6`);
+    glow.addColorStop(0.55, `${spec.colorHex}42`);
     glow.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.arc(cx, cy, 124, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 126, 0, Math.PI * 2);
     ctx.fill();
 
     const r = 84;
     const bgGrad = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
-    bgGrad.addColorStop(0, '#13213D');
-    bgGrad.addColorStop(1, '#08101E');
+    bgGrad.addColorStop(0, '#1B2F52');
+    bgGrad.addColorStop(0.55, '#111E38');
+    bgGrad.addColorStop(1, '#091224');
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
     ctx.fillStyle = bgGrad;
     ctx.fill();
 
-    ctx.lineWidth = 4.5;
-    ctx.strokeStyle = spec.colorHex;
-    ctx.stroke();
-
+    // Subtle top optical specular highlight inside medallion
+    ctx.save();
     ctx.beginPath();
-    ctx.arc(cx, cy, r - 8, 0, Math.PI * 2);
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+    ctx.arc(cx, cy, r - 3, 0, Math.PI * 2);
+    ctx.clip();
+    const sheen = ctx.createLinearGradient(cx, cy - r, cx, cy + 6);
+    sheen.addColorStop(0, 'rgba(255, 255, 255, 0.24)');
+    sheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(cx - r, cy - r, r * 2, r + 6);
+    ctx.restore();
+
+    // High-contrast glowing pillar accent outer rim
+    ctx.save();
+    ctx.shadowColor = spec.colorHex;
+    ctx.shadowBlur = 14;
+    ctx.lineWidth = 5.5;
+    ctx.strokeStyle = spec.colorHex;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Crisp inner specular rim highlight
+    ctx.beginPath();
+    ctx.arc(cx, cy, r - 7, 0, Math.PI * 2);
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.34)';
     ctx.stroke();
 
     ctx.save();
@@ -350,7 +373,7 @@ function createPillarAppIconTexture(spec: ConstellationPillar): THREE.CanvasText
     ctx.lineJoin = 'round';
 
     if (spec.id === 'i-tips') {
-      ctx.lineWidth = 5;
+      ctx.lineWidth = 5.5;
       ctx.strokeStyle = '#38BDF8';
       ctx.beginPath();
       ctx.moveTo(-36, 4);
@@ -371,8 +394,8 @@ function createPillarAppIconTexture(spec: ConstellationPillar): THREE.CanvasText
     } else if (spec.id === 'i-vision') {
       const s = 30;
       const b = 12;
-      ctx.lineWidth = 4.5;
-      ctx.strokeStyle = '#A5B4FC';
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#C4B5FD';
       ctx.beginPath();
       ctx.moveTo(-s, -s + b); ctx.lineTo(-s, -s); ctx.lineTo(-s + b, -s);
       ctx.moveTo(s - b, -s); ctx.lineTo(s, -s); ctx.lineTo(s, -s + b);
@@ -381,46 +404,63 @@ function createPillarAppIconTexture(spec: ConstellationPillar): THREE.CanvasText
       ctx.stroke();
 
       ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 4.5;
+      ctx.lineWidth = 4.8;
       ctx.beginPath();
       ctx.arc(0, 0, 18, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.fillStyle = '#818CF8';
+      ctx.fillStyle = '#A78BFA';
       ctx.beginPath();
-      ctx.arc(0, 0, 8, 0, Math.PI * 2);
+      ctx.arc(0, 0, 8.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#FFFFFF';
       ctx.beginPath();
-      ctx.arc(-3, -3, 2.6, 0, Math.PI * 2);
+      ctx.arc(-3, -3, 2.8, 0, Math.PI * 2);
       ctx.fill();
     } else if (spec.id === 'i-assist') {
-      // Local Edge-AI compute node glyph
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = '#2DD4BF';
+      // Crisp Emerald Hexagonal AI Core glyph
+      ctx.lineWidth = 4.5;
+      ctx.strokeStyle = '#34D399';
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.22)';
       ctx.beginPath();
-      ctx.roundRect(-28, -22, 56, 44, 10);
-      ctx.stroke();
-      ctx.fillStyle = 'rgba(20, 184, 166, 0.16)';
+      for (let i = 0; i < 6; i += 1) {
+        const ang = (Math.PI / 3) * i - Math.PI / 2;
+        const hx = Math.cos(ang) * 28;
+        const hy = Math.sin(ang) * 28;
+        if (i === 0) ctx.moveTo(hx, hy);
+        else ctx.lineTo(hx, hy);
+      }
+      ctx.closePath();
       ctx.fill();
+      ctx.stroke();
 
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(-17, -6, 8, 18);
-      ctx.fillStyle = '#2DD4BF';
-      ctx.fillRect(-4, -14, 8, 26);
-      ctx.fillStyle = '#38BDF8';
-      ctx.fillRect(9, -10, 8, 22);
+      ctx.strokeStyle = '#A7F3D0';
+      ctx.lineWidth = 2.6;
+      for (let i = 0; i < 6; i += 1) {
+        const ang = (Math.PI / 3) * i - Math.PI / 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(ang) * 16, Math.sin(ang) * 16);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#6EE7B7';
+      ctx.beginPath();
+      ctx.arc(0, 0, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
     } else if (spec.id === 'xr') {
       ctx.lineWidth = 5;
-      ctx.strokeStyle = '#38BDF8';
+      ctx.strokeStyle = '#22D3EE';
       ctx.beginPath();
       ctx.roundRect(-38, -20, 76, 42, 16);
       ctx.stroke();
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+      ctx.fillStyle = 'rgba(6, 182, 212, 0.22)';
       ctx.fill();
 
       ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 4.2;
       ctx.beginPath();
       ctx.arc(-16, 1, 11.5, 0, Math.PI * 2);
       ctx.stroke();
@@ -428,15 +468,15 @@ function createPillarAppIconTexture(spec: ConstellationPillar): THREE.CanvasText
       ctx.arc(16, 1, 11.5, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.fillStyle = '#7DD3FC';
+      ctx.fillStyle = '#67E8F9';
       ctx.beginPath();
-      ctx.arc(-16, 1, 4, 0, Math.PI * 2);
-      ctx.arc(16, 1, 4, 0, Math.PI * 2);
+      ctx.arc(-16, 1, 4.4, 0, Math.PI * 2);
+      ctx.arc(16, 1, 4.4, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 3.2;
       ctx.setLineDash([5, 5]);
-      ctx.strokeStyle = '#7DD3FC';
+      ctx.strokeStyle = '#FCD34D';
       ctx.beginPath();
       ctx.arc(0, 12, 34, Math.PI * 1.12, Math.PI * 1.88);
       ctx.stroke();
@@ -451,26 +491,31 @@ function createPillarAppIconTexture(spec: ConstellationPillar): THREE.CanvasText
       ctx.lineTo(28, 2);
       ctx.stroke();
 
-      ctx.fillStyle = '#38BDF8';
+      ctx.fillStyle = '#F59E0B';
       ctx.fillRect(-34, 22, 22, 8);
       for (const [jx, jy] of [[-10, -4], [18, -14]] as Array<[number, number]>) {
         ctx.beginPath();
-        ctx.arc(jx, jy, 6.5, 0, Math.PI * 2);
-        ctx.fillStyle = '#38BDF8';
+        ctx.arc(jx, jy, 6.8, 0, Math.PI * 2);
+        ctx.fillStyle = '#FBBF24';
         ctx.fill();
         ctx.beginPath();
-        ctx.arc(jx, jy, 2.8, 0, Math.PI * 2);
+        ctx.arc(jx, jy, 3, 0, Math.PI * 2);
         ctx.fillStyle = '#FFFFFF';
         ctx.fill();
       }
     }
     ctx.restore();
 
-    ctx.fillStyle = '#F8FAFC';
-    ctx.font = '700 22px "Plus Jakarta Sans", system-ui, sans-serif';
+    // High-contrast crisp label with subtle shadow for instant legibility
+    ctx.save();
+    ctx.shadowColor = 'rgba(2, 6, 23, 0.92)';
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '700 24px "Plus Jakarta Sans", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(spec.shortLabel, cx, cy + 50);
+    ctx.restore();
   }
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -619,6 +664,16 @@ function onPointerUp(e: PointerEvent): void {
     }
     if (nearestIdx >= 0 && pillarNodes[nearestIdx]) {
       pillarNodes[nearestIdx].clickWave = 1.0;
+      if (isCompactViewport) {
+        mobileTappedPillarIdx.value = nearestIdx;
+        if (mobileTapClearTimer !== null) {
+          window.clearTimeout(mobileTapClearTimer);
+        }
+        mobileTapClearTimer = window.setTimeout(() => {
+          mobileTappedPillarIdx.value = null;
+          mobileTapClearTimer = null;
+        }, 2800);
+      }
     }
   }
 }
@@ -653,13 +708,13 @@ function applyResponsiveNetworkLayout(width: number): void {
   if (!networkGroup || !waveGroup) return;
 
   if (isMobilePhone) {
-    // Reposition 3D pillar badges cleanly into upper-right peripheral arc & deeper Z so text stays unobstructed on phones
-    networkGroup.position.set(1.25, 2.55, -3.4);
-    waveGroup.position.set(0.0, -3.15, -2.0);
+    // Frame the vibrant 5-pillar 3D constellation prominently in the lower-center open mobile stage below Hero CTA buttons
+    networkGroup.position.set(0.0, -1.55, 0.35);
+    waveGroup.position.set(0.0, -3.35, -1.5);
   } else if (isCompactViewport) {
-    // Balanced tablet background distribution
-    networkGroup.position.set(1.35, 1.05, -2.1);
-    waveGroup.position.set(0.0, -2.55, -1.4);
+    // Balanced tablet distribution with bright full-luminance icons
+    networkGroup.position.set(1.25, 0.55, -1.2);
+    waveGroup.position.set(0.0, -2.65, -1.25);
   } else {
     // Wide 3D spatial depth across the right-center Hero expanse (clear of headline)
     networkGroup.position.set(3.4, 1.35, -0.95);
@@ -1178,11 +1233,11 @@ function updateScene(t: number, dt: number): void {
 
   // 5. Wide 3D-Depth Floating Drift + Soft Repulsion + Magnetic Nearest-Icon Illumination
   const activeHover = hoveredPillarIdx.value;
-  const boundX = isMobilePhone ? 3.2 : isCompactViewport ? 3.8 : 5.2;
-  const boundY = isMobilePhone ? 1.45 : isCompactViewport ? 2.75 : 2.95;
-  const boundZ = isMobilePhone ? 2.0 : isCompactViewport ? 2.6 : 3.2;
-  const minSeparation = isMobilePhone ? 2.25 : isCompactViewport ? 2.65 : 3.35;
-  const baseIconSize = isMobilePhone ? 0.94 : isCompactViewport ? 1.24 : 1.38;
+  const boundX = isMobilePhone ? 2.65 : isCompactViewport ? 3.8 : 5.2;
+  const boundY = isMobilePhone ? 1.32 : isCompactViewport ? 2.55 : 2.95;
+  const boundZ = isMobilePhone ? 1.35 : isCompactViewport ? 2.4 : 3.2;
+  const minSeparation = isMobilePhone ? 1.88 : isCompactViewport ? 2.65 : 3.35;
+  const baseIconSize = isMobilePhone ? 1.54 : isCompactViewport ? 1.34 : 1.38;
 
   // Identify magnetically nearest pillar to pointer
   magneticPillarIdx = -1;
@@ -1278,19 +1333,28 @@ function updateScene(t: number, dt: number): void {
     const depthOrder = Math.round(depthNorm * 14);
     node.iconSprite.renderOrder = 20 + depthOrder;
     node.haloSprite.renderOrder = 10 + depthOrder;
-    const mobileDimFactor = isMobilePhone ? 0.34 : 1.0;
-    const baseNodeOpacity = isFocused
-      ? 1.0
-      : Math.min(1, 0.62 + depthNorm * 0.36 + node.proximityBoost * 0.18);
-    (node.iconSprite.material as THREE.SpriteMaterial).opacity = baseNodeOpacity * mobileDimFactor;
+    const isMobileSelected = isMobilePhone && mobileTappedPillarIdx.value === i;
+    const mobilePulse = isMobilePhone ? Math.sin(t * 2.05 + i * 1.25) * 0.09 : 0;
+    const baseNodeOpacity =
+      isFocused || isMobileSelected
+        ? 1.0
+        : isMobilePhone
+          ? Math.min(1, 0.9 + depthNorm * 0.1 + node.clickWave * 0.1)
+          : Math.min(1, 0.72 + depthNorm * 0.28 + node.proximityBoost * 0.18);
+    (node.iconSprite.material as THREE.SpriteMaterial).opacity = baseNodeOpacity;
 
     const targetHalo =
-      (isFocused ? 2.75 : 1.85 + node.proximityBoost * 0.6 + node.clickWave * 1.1) * depthScale;
+      (isFocused || isMobileSelected
+        ? 2.85
+        : (isMobilePhone ? 2.25 : 1.9) + node.proximityBoost * 0.6 + node.clickWave * 1.15) *
+      depthScale;
     node.haloScale += (targetHalo - node.haloScale) * (1 - Math.exp(-dt * 8));
     node.haloSprite.scale.set(node.haloScale, node.haloScale, 1);
-    (node.haloSprite.material as THREE.SpriteMaterial).opacity =
-      Math.min(0.95, (isFocused ? 0.82 : 0.46) + node.clickWave * 0.35) *
-      (isMobilePhone ? 0.28 : 1.0);
+    (node.haloSprite.material as THREE.SpriteMaterial).opacity = Math.min(
+      0.98,
+      (isFocused || isMobileSelected ? 0.92 : isMobilePhone ? 0.72 + mobilePulse : 0.52) +
+        node.clickWave * 0.35,
+    );
 
     // Expanding luminous pulse wave ring on click/tap
     if (camera) {
@@ -1380,16 +1444,15 @@ function updateScene(t: number, dt: number): void {
       }
       posAttr.needsUpdate = true;
       colAttr.needsUpdate = true;
-      arc.mat.opacity = Math.min(0.9, arc.strength * 0.82) * (isMobilePhone ? 0.32 : 1.0);
+      arc.mat.opacity = Math.min(0.94, arc.strength * (isMobilePhone ? 0.9 : 0.85));
 
       // Traveling luminous energy packet along the curved arc
       const uPulse = (t * (0.34 + (k % 3) * 0.08) + k * 0.19) % 1;
       arc.curve.getPoint(uPulse, arcSamplePt);
       arc.pulse.position.copy(arcSamplePt);
-      const pulseScale = 0.24 + Math.sin(uPulse * Math.PI) * 0.18;
+      const pulseScale = (isMobilePhone ? 0.3 : 0.24) + Math.sin(uPulse * Math.PI) * 0.18;
       arc.pulse.scale.set(pulseScale, pulseScale, 1);
-      (arc.pulse.material as THREE.SpriteMaterial).opacity =
-        arc.strength * 0.92 * (isMobilePhone ? 0.32 : 1.0);
+      (arc.pulse.material as THREE.SpriteMaterial).opacity = Math.min(1, arc.strength * 0.96);
     } else {
       arc.line.visible = false;
       (arc.pulse.material as THREE.SpriteMaterial).opacity = 0;
@@ -1678,6 +1741,10 @@ onMounted(() => {
 
 onUnmounted(() => {
   componentUnmounted = true;
+  if (mobileTapClearTimer !== null) {
+    window.clearTimeout(mobileTapClearTimer);
+    mobileTapClearTimer = null;
+  }
   if (typeof window !== 'undefined') {
     window.removeEventListener('pointerup', onPointerUp);
   }
@@ -1756,6 +1823,39 @@ onUnmounted(() => {
         <p class="mt-0.5 font-sans text-[13px] font-normal uppercase tracking-[0.06em] text-[#E2E8F0] pl-4 whitespace-nowrap">
           {{ PILLARS[hoveredPillarIdx].subtitle }}
         </p>
+      </div>
+    </Transition>
+
+    <!-- Mobile / Tablet Tap Feedback Pill (Shows Tapped 3D Pillar Cleanly at Bottom) -->
+    <Transition
+      enter-active-class="transition duration-200 ease-out"
+      enter-from-class="opacity-0 translate-y-2"
+      enter-to-class="opacity-100 translate-y-0"
+      leave-active-class="transition duration-150 ease-in"
+      leave-from-class="opacity-100 translate-y-0"
+      leave-to-class="opacity-0 translate-y-2"
+    >
+      <div
+        v-if="mobileTappedPillarIdx !== null"
+        class="lg:hidden pointer-events-none absolute inset-x-4 bottom-4 z-20 flex justify-center"
+      >
+        <div class="inline-flex items-center gap-2.5 rounded-full bg-[#0F172A]/92 border border-white/25 px-4 py-2 shadow-[0_12px_30px_-8px_rgba(0,0,0,0.85)] backdrop-blur-md">
+          <span
+            class="w-2.5 h-2.5 rounded-full shrink-0"
+            :style="{
+              backgroundColor: PILLARS[mobileTappedPillarIdx].colorHex,
+              boxShadow: `0 0 10px ${PILLARS[mobileTappedPillarIdx].colorHex}`,
+            }"
+            aria-hidden="true"
+          />
+          <span class="font-sans text-xs font-bold uppercase tracking-[0.06em] text-white whitespace-nowrap">
+            {{ PILLARS[mobileTappedPillarIdx].hudTag }}
+          </span>
+          <span class="text-slate-400 text-xs" aria-hidden="true">·</span>
+          <span class="font-sans text-xs font-medium text-slate-200 whitespace-nowrap">
+            {{ PILLARS[mobileTappedPillarIdx].subtitle }}
+          </span>
+        </div>
       </div>
     </Transition>
 

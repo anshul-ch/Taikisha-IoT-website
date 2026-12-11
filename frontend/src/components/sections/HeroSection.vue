@@ -79,28 +79,28 @@ onUnmounted(() => {
     id="hero"
     ref="heroRef"
     data-showcase-chapter="hero"
-    class="relative z-[10] min-h-[100svh] flex items-center bg-[#0B111E] text-[#FFFFFF] overflow-x-clip"
+    class="relative z-[10] min-h-[100svh] flex flex-col justify-start lg:flex-row lg:items-center bg-[#0B111E] text-[#FFFFFF] overflow-x-clip"
     style="padding-top: calc(4.25rem + env(safe-area-inset-top, 0px)); padding-bottom: max(1.25rem, env(safe-area-inset-bottom, 0px));"
   >
-    <!-- Full-Bleed Edge-to-Edge 3D Interactive Wave Mesh + Expansive Curved-Arc 5-Pillar Network (Mobile & Desktop) -->
+    <!-- Full-Bleed Edge-to-Edge 3D Interactive Wave Mesh + Bright Luminous 5-Pillar Network (Mobile & Desktop) -->
     <div class="absolute inset-0 w-full h-full z-[1]">
       <HeroNetwork3D />
     </div>
 
-    <!-- Mobile / Tablet (< 1024px) Readability Scrim (Strong Contrast Behind Copy, Zero Boxed Borders) -->
+    <!-- Localized Upper-Text Scrim on Mobile/Tablet (Keeps Headline Razor-Sharp While Leaving Lower 3D Icons 100% Bright & Luminous) -->
     <div
-      class="pointer-events-none lg:hidden absolute inset-0 z-[2]"
-      style="background: radial-gradient(ellipse 95% 65% at 35% 48%, rgba(11, 17, 30, 0.86) 0%, rgba(11, 17, 30, 0.68) 62%, rgba(11, 17, 30, 0.48) 100%);"
+      class="pointer-events-none lg:hidden absolute inset-x-0 top-0 h-[58%] z-[2]"
+      style="background: linear-gradient(180deg, rgba(11, 17, 30, 0.82) 0%, rgba(11, 17, 30, 0.64) 62%, rgba(11, 17, 30, 0.16) 86%, rgba(11, 17, 30, 0) 100%);"
       aria-hidden="true"
     />
 
     <!-- Editorial Lockup Floating Cleanly Over Full-Bleed Interactive 3D Stage -->
-    <div class="pointer-events-none relative z-10 taikisha-container px-5 sm:px-8 py-[clamp(1.25rem,4.5svh,5rem)]">
+    <div class="pointer-events-none relative z-10 taikisha-container px-5 sm:px-8 pt-[clamp(1.25rem,3.5svh,2.5rem)] pb-4 lg:py-[clamp(2rem,5svh,5rem)]">
       <div class="grid grid-cols-1 lg:grid-cols-12 items-center">
         <div class="lg:col-span-6 xl:col-span-6 space-y-[clamp(0.75rem,2.2svh,1.65rem)]">
           <div
             ref="eyebrowRef"
-            class="inline-flex items-center gap-2 rounded-full bg-[#101827]/90 border border-white/20 px-3 py-1.5 sm:px-4 sm:py-2 backdrop-blur-xs"
+            class="inline-flex max-w-full items-center gap-2 rounded-full bg-[#101827]/90 border border-white/20 px-3 py-1.5 sm:px-4 sm:py-2 backdrop-blur-xs"
           >
             <span class="w-2 h-2 rounded-full bg-[#38BDF8]" aria-hidden="true" />
             <span class="font-sans text-xs sm:text-sm font-medium uppercase tracking-[0.14em] text-[#F1F5F9]">
