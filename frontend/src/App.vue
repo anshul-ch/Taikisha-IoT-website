@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, provide, ref } from 'vue';
+import { onBeforeMount, onMounted, onUnmounted, provide, ref } from 'vue';
 import { RouterView } from 'vue-router';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import AppHeader from '@/components/layout/AppHeader.vue';
@@ -10,8 +10,8 @@ import ToastNotice, { type ToastPayload } from '@/components/common/ToastNotice.
 import { loadSiteContent } from '@/composables/useSiteContent';
 import {
   destroyLenisScroll,
+  forceScrollToTopImmediate,
   initLenisScroll,
-  scrollToTarget,
   syncLenisWithViewport,
 } from '@/composables/useLenisScroll';
 
@@ -38,15 +38,42 @@ function dismissToast(): void {
 
 provide('showToast', showToast);
 
-onMounted(() => {
+const handleBeforeLeaveReset = (): void => {
   if ('scrollRestoration' in window.history) {
     window.history.scrollRestoration = 'manual';
   }
   window.scrollTo(0, 0);
+};
+
+const handlePageShow = (event: PageTransitionEvent): void => {
+  if (event.persisted) {
+    forceScrollToTopImmediate();
+    ScrollTrigger.refresh();
+  }
+};
+
+onBeforeMount(() => {
+  if (typeof window !== 'undefined') {
+    if ('scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual';
+    }
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+  }
+});
+
+onMounted(() => {
+  forceScrollToTopImmediate();
   initLenisScroll();
-  scrollToTarget(0, { offset: 0, immediate: true });
+  // Ensure Lenis starts at 0 before running ScrollTrigger.refresh()
+  forceScrollToTopImmediate();
+  ScrollTrigger.refresh();
   void loadSiteContent();
+
   window.addEventListener('resize', syncLenisWithViewport, { passive: true });
+  window.addEventListener('orientationchange', syncLenisWithViewport, { passive: true });
+  window.addEventListener('pagehide', handleBeforeLeaveReset);
+  window.addEventListener('beforeunload', handleBeforeLeaveReset);
+  window.addEventListener('pageshow', handlePageShow);
 
   if (typeof document !== 'undefined' && document.fonts?.ready) {
     void document.fonts.ready.then(() => {
@@ -57,6 +84,10 @@ onMounted(() => {
 
 onUnmounted(() => {
   window.removeEventListener('resize', syncLenisWithViewport);
+  window.removeEventListener('orientationchange', syncLenisWithViewport);
+  window.removeEventListener('pagehide', handleBeforeLeaveReset);
+  window.removeEventListener('beforeunload', handleBeforeLeaveReset);
+  window.removeEventListener('pageshow', handlePageShow);
   destroyLenisScroll();
   if (toastTimer !== null) {
     window.clearTimeout(toastTimer);
@@ -65,7 +96,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="relative min-h-screen flex flex-col bg-white text-[#0F172A]">
+  <div class="relative min-h-[100svh] flex flex-col bg-white text-[#0F172A] overflow-x-clip">
     <a href="#main-content" class="skip-to-content">Skip to main content</a>
 
     <AppHeader />

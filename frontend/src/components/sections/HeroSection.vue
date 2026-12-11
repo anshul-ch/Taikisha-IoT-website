@@ -74,12 +74,13 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <!-- Executive Graphite Dark Hero (#0B111E) — Full-Bleed Edge-to-Edge Interactive 3D Canvas on Both Mobile & Desktop -->
+  <!-- Executive Graphite Dark Hero (#0B111E) — Full-Bleed 100vw x 100svh Interactive 3D Stage (Phones to 4K LED Walls) -->
   <section
     id="hero"
     ref="heroRef"
     data-showcase-chapter="hero"
-    class="relative z-[10] min-h-[86svh] sm:min-h-[92svh] lg:min-h-[100svh] flex items-center bg-[#0B111E] text-[#FFFFFF] overflow-x-clip pt-20"
+    class="relative z-[10] min-h-[100svh] flex items-center bg-[#0B111E] text-[#FFFFFF] overflow-x-clip"
+    style="padding-top: calc(4.25rem + env(safe-area-inset-top, 0px)); padding-bottom: max(1.25rem, env(safe-area-inset-bottom, 0px));"
   >
     <!-- Full-Bleed Edge-to-Edge 3D Interactive Wave Mesh + Expansive Curved-Arc 5-Pillar Network (Mobile & Desktop) -->
     <div class="absolute inset-0 w-full h-full z-[1]">
@@ -94,9 +95,9 @@ onUnmounted(() => {
     />
 
     <!-- Editorial Lockup Floating Cleanly Over Full-Bleed Interactive 3D Stage -->
-    <div class="pointer-events-none relative z-10 w-full max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12 py-10 sm:py-14 lg:py-24">
+    <div class="pointer-events-none relative z-10 taikisha-container py-[clamp(1rem,4svh,5rem)]">
       <div class="grid grid-cols-1 lg:grid-cols-12 items-center">
-        <div class="lg:col-span-6 xl:col-span-6 space-y-5 sm:space-y-6">
+        <div class="lg:col-span-6 xl:col-span-6 space-y-[clamp(0.75rem,2.2svh,1.65rem)]">
           <div
             ref="eyebrowRef"
             class="inline-flex items-center gap-2 rounded-full bg-[#101827]/90 border border-white/20 px-3 py-1.5 sm:px-4 sm:py-2 backdrop-blur-xs"
@@ -117,15 +118,15 @@ onUnmounted(() => {
 
           <p
             ref="leadRef"
-            class="text-sm sm:text-base lg:text-lg leading-[1.6] font-normal text-[#E2E8F0] max-w-xl"
+            class="text-fluid-lead font-normal text-[#E2E8F0] max-w-xl"
           >
             {{ hero.subheadline }}
           </p>
 
-          <div ref="actionsRef" class="pointer-events-auto pt-1 sm:pt-2 flex flex-wrap items-center gap-2.5 sm:gap-4">
+          <div ref="actionsRef" class="pointer-events-auto pt-1 flex flex-wrap items-center gap-2.5 sm:gap-4">
             <button
               type="button"
-              class="btn-taikisha text-xs sm:text-sm"
+              class="btn-taikisha min-h-[44px] text-xs sm:text-sm"
               @click="explorePlatforms"
             >
               <ScrambleText text="Explore Platforms" />
@@ -134,7 +135,7 @@ onUnmounted(() => {
 
             <button
               type="button"
-              class="btn-taikisha-dark-outline text-xs sm:text-sm"
+              class="btn-taikisha-dark-outline min-h-[44px] text-xs sm:text-sm"
               @click="goToContact"
             >
               <ScrambleText text="Contact Us" />

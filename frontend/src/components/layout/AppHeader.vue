@@ -224,7 +224,8 @@ onUnmounted(() => {
 <template>
   <header
     ref="headerRef"
-    class="z-[90] w-full h-16 lg:h-20 transition-all duration-300"
+    class="z-[90] w-full transition-all duration-300 safe-area-top"
+    style="min-height: calc(4rem + env(safe-area-inset-top, 0px));"
     :class="[
       route.path === '/' ? 'fixed top-0 inset-x-0' : 'sticky top-0',
       isDarkHeader
@@ -239,7 +240,7 @@ onUnmounted(() => {
         : 'opacity-100 translate-y-0',
     ]"
   >
-    <div class="w-full px-4 sm:px-6 md:px-12 lg:px-16 h-full flex items-center justify-between gap-4">
+    <div class="w-full px-4 sm:px-6 md:px-12 lg:px-16 h-16 lg:h-20 flex items-center justify-between gap-4">
       <!-- Extreme Left: Adaptive Official Taikisha Logo (blue-white over dark / blue-black over light) -->
       <a
         href="#/"
@@ -453,7 +454,7 @@ onUnmounted(() => {
       <div class="flex lg:hidden items-center gap-3 ml-auto">
         <button
           type="button"
-          class="inline-flex items-center justify-center min-h-[42px] min-w-[42px] rounded-xl border transition-colors"
+          class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-xl border transition-colors"
           :class="
             isDarkHeader
               ? 'border-white/15 bg-white/10 text-[#F8FAFC] hover:bg-white/15'
@@ -505,14 +506,15 @@ onUnmounted(() => {
           @click.self="closeMobileDrawer"
         >
           <div
-            class="fixed top-16 left-4 right-4 z-[95] rounded-2xl bg-white shadow-2xl border border-slate-200 max-h-[75svh] overflow-y-auto p-4 flex flex-col gap-1.5"
+            class="fixed left-4 right-4 z-[95] rounded-2xl bg-white shadow-2xl border border-slate-200 max-h-[75svh] overflow-y-auto p-4 flex flex-col gap-1.5"
+            style="top: calc(4.25rem + env(safe-area-inset-top, 0px)); padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));"
             role="dialog"
             aria-modal="true"
             aria-label="Mobile Navigation"
           >
             <button
               type="button"
-              class="min-h-[40px] px-3 py-2 rounded-xl text-left text-sm font-semibold text-[#0F172A] hover:bg-[#F4F7FB] transition-colors"
+              class="min-h-[44px] px-3 py-2 rounded-xl text-left text-sm font-semibold text-[#0F172A] hover:bg-[#F4F7FB] transition-colors"
               @click="handleLogoClick"
             >
               Overview
@@ -521,7 +523,7 @@ onUnmounted(() => {
             <div class="rounded-xl border border-slate-200/90 bg-[#F8FAFC] p-1.5">
               <button
                 type="button"
-                class="w-full min-h-[38px] px-2.5 flex items-center justify-between text-left font-display text-sm font-bold text-[#0F172A]"
+                class="w-full min-h-[44px] px-2.5 flex items-center justify-between text-left font-display text-sm font-bold text-[#0F172A]"
                 :aria-expanded="mobileProductsExpanded"
                 @click="mobileProductsExpanded = !mobileProductsExpanded"
               >
@@ -542,7 +544,7 @@ onUnmounted(() => {
                   v-for="item in productsNavItems"
                   :key="item.id"
                   type="button"
-                  class="w-full px-2.5 py-2 rounded-lg text-left flex items-center gap-2.5 hover:bg-white transition-colors"
+                  class="w-full min-h-[44px] px-2.5 py-2 rounded-lg text-left flex items-center gap-2.5 hover:bg-white transition-colors"
                   @click="navigateToModule(item.id)"
                 >
                   <span
@@ -567,7 +569,7 @@ onUnmounted(() => {
             <div class="rounded-xl border border-slate-200/90 bg-[#F8FAFC] p-1.5">
               <button
                 type="button"
-                class="w-full min-h-[38px] px-2.5 flex items-center justify-between text-left font-display text-sm font-bold text-[#0F172A]"
+                class="w-full min-h-[44px] px-2.5 flex items-center justify-between text-left font-display text-sm font-bold text-[#0F172A]"
                 :aria-expanded="mobileResearchExpanded"
                 @click="mobileResearchExpanded = !mobileResearchExpanded"
               >
@@ -588,7 +590,7 @@ onUnmounted(() => {
                   v-for="item in researchNavItems"
                   :key="item.id"
                   type="button"
-                  class="w-full px-2.5 py-2 rounded-lg text-left flex items-center gap-2.5 hover:bg-white transition-colors"
+                  class="w-full min-h-[44px] px-2.5 py-2 rounded-lg text-left flex items-center gap-2.5 hover:bg-white transition-colors"
                   @click="navigateToModule(item.id)"
                 >
                   <span
@@ -612,7 +614,7 @@ onUnmounted(() => {
 
             <button
               type="button"
-              class="min-h-[40px] px-3 py-2 rounded-xl text-left text-sm font-semibold text-[#0F172A] hover:bg-[#F4F7FB] transition-colors"
+              class="min-h-[44px] px-3 py-2 rounded-xl text-left text-sm font-semibold text-[#0F172A] hover:bg-[#F4F7FB] transition-colors"
               @click="navigateToSection('architecture')"
             >
               Architecture
@@ -621,7 +623,7 @@ onUnmounted(() => {
             <div class="pt-2.5 mt-1 border-t border-slate-200">
               <button
                 type="button"
-                class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#2678C5] text-white text-xs sm:text-sm font-semibold px-3 py-2.5 shadow-sm hover:bg-[#1D62A3] transition-colors"
+                class="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#2678C5] text-white text-xs sm:text-sm font-semibold px-3 py-2.5 shadow-sm hover:bg-[#1D62A3] transition-colors"
                 @click="navigateToSection('contact')"
               >
                 <span>Contact Us</span>

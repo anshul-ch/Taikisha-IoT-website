@@ -18,6 +18,22 @@ import App from './App.vue';
 import router from './router';
 
 gsap.registerPlugin(ScrollTrigger);
+ScrollTrigger.config({ ignoreMobileResize: true });
+
+if (typeof window !== 'undefined') {
+  if ('scrollRestoration' in window.history) {
+    window.history.scrollRestoration = 'manual';
+  }
+  // Never auto-scroll to a stale section #hash fragment on full page reload
+  if (window.location.hash && !window.location.hash.startsWith('#/')) {
+    window.history.replaceState(
+      null,
+      '',
+      `${window.location.pathname}${window.location.search}`,
+    );
+  }
+  window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+}
 
 const app = createApp(App);
 

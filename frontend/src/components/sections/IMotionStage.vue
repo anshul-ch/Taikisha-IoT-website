@@ -8,7 +8,7 @@ import RevealText, { type RevealLineSpec } from '@/components/RevealText.vue';
 import ScrambleText from '@/components/common/ScrambleText.vue';
 import { useSiteContent } from '@/composables/useSiteContent';
 import { getStickyTrackScrollY, registerModuleAnchor } from '@/composables/useLenisScroll';
-import { isDesktopViewportNow, prefersReducedMotionNow } from '@/composables/useWebGLSupport';
+import { prefersReducedMotionNow } from '@/composables/useWebGLSupport';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -47,11 +47,24 @@ const motionHeadlineLines: RevealLineSpec[] = [
 ];
 
 const motionTrackRef = ref<HTMLElement | null>(null);
+const motionStickyRef = ref<HTMLElement | null>(null);
 const motionVisualRef = ref<InstanceType<typeof MotionVisual> | null>(null);
 const scrollProgress = ref(0);
 
-const useStickyDesktop = ref(
-  typeof window !== 'undefined' && isDesktopViewportNow() && !prefersReducedMotionNow(),
+const useStickyStage = ref(!prefersReducedMotionNow());
+const stageWidth = ref(typeof window !== 'undefined' ? window.innerWidth : 1440);
+const stageHeight = ref(typeof window !== 'undefined' ? window.innerHeight : 900);
+
+const stageAspect = computed(() =>
+  stageHeight.value > 0 ? stageWidth.value / stageHeight.value : 16 / 9,
+);
+const isShortLandscape = computed(
+  () => stageHeight.value <= 540 && stageWidth.value > stageHeight.value,
+);
+const useTwoColumnLayout = computed(
+  () =>
+    !isShortLandscape.value &&
+    (stageWidth.value >= 1024 || (stageWidth.value >= 740 && stageAspect.value >= 1.15)),
 );
 
 /**
@@ -59,16 +72,49 @@ const useStickyDesktop = ref(
  * throughout the sticky track so there is never an empty white void before Modular Architecture.
  */
 const motionStageOpacityStyle = computed<CSSProperties>(() => {
-  if (!useStickyDesktop.value) return {};
+  if (!useStickyStage.value) return {};
   return { opacity: '1' };
 });
 
-let mm: gsap.MatchMedia | null = null;
+let stickyTrigger: ScrollTrigger | null = null;
+let stageResizeObserver: ResizeObserver | null = null;
 const cleanups: Array<() => void> = [];
 
+function syncStageDimensions(): void {
+  const el = motionStickyRef.value;
+  if (el && el.clientWidth > 0 && el.clientHeight > 0) {
+    stageWidth.value = el.clientWidth;
+    stageHeight.value = el.clientHeight;
+  } else if (typeof window !== 'undefined') {
+    stageWidth.value = window.innerWidth;
+    stageHeight.value = window.innerHeight;
+  }
+}
+
 onMounted(() => {
+  syncStageDimensions();
+  if (typeof window !== 'undefined') {
+    window.addEventListener('resize', syncStageDimensions, { passive: true });
+    window.addEventListener('orientationchange', syncStageDimensions, { passive: true });
+    cleanups.push(() => {
+      window.removeEventListener('resize', syncStageDimensions);
+      window.removeEventListener('orientationchange', syncStageDimensions);
+    });
+  }
+
+  if (motionStickyRef.value && typeof ResizeObserver !== 'undefined') {
+    stageResizeObserver = new ResizeObserver(() => {
+      syncStageDimensions();
+    });
+    stageResizeObserver.observe(motionStickyRef.value);
+    cleanups.push(() => {
+      stageResizeObserver?.disconnect();
+      stageResizeObserver = null;
+    });
+  }
+
   const motionUnreg = registerModuleAnchor('physical-ai', () => {
-    if (useStickyDesktop.value && motionTrackRef.value && isDesktopViewportNow()) {
+    if (useStickyStage.value && motionTrackRef.value) {
       return getStickyTrackScrollY(motionTrackRef.value, 0.28);
     }
     return document.getElementById('physical-ai');
@@ -76,81 +122,164 @@ onMounted(() => {
   cleanups.push(motionUnreg);
 
   if (prefersReducedMotionNow() || !motionTrackRef.value) {
-    useStickyDesktop.value = false;
+    useStickyStage.value = false;
     return;
   }
 
-  mm = gsap.matchMedia();
-  mm.add('(min-width: 1024px)', () => {
-    const trackEl = motionTrackRef.value;
-    if (!trackEl) return;
+  useStickyStage.value = true;
+  const trackEl = motionTrackRef.value;
 
-    useStickyDesktop.value = true;
-    const proxy = { progress: 0 };
+  // Pure CSS position:sticky + scrubbed GSAP (pin: false, snap: false) across all viewports
+  stickyTrigger = ScrollTrigger.create({
+    trigger: trackEl,
+    start: 'top top',
+    end: 'bottom bottom',
+    scrub: 0.75,
+    pin: false,
+    invalidateOnRefresh: true,
+    onUpdate: (self) => {
+      scrollProgress.value = self.progress;
+    },
+  });
 
-    // Pure CSS position:sticky + scrubbed GSAP (pin: false, snap: false) across 220vh
-    const tl = gsap.timeline({
-      scrollTrigger: {
-        trigger: trackEl,
-        start: 'top top',
-        end: 'bottom bottom',
-        scrub: 0.75,
-        pin: false,
-        invalidateOnRefresh: true,
-      },
-      onUpdate: () => {
-        scrollProgress.value = proxy.progress;
-      },
-    });
-
-    tl.to(proxy, { progress: 1, duration: 1, ease: 'none' });
-
-    void nextTick(() => {
-      ScrollTrigger.refresh();
-    });
-
-    return () => {
-      tl.scrollTrigger?.kill();
-      tl.kill();
-      useStickyDesktop.value = false;
-      scrollProgress.value = 0;
-    };
+  void nextTick(() => {
+    syncStageDimensions();
+    ScrollTrigger.refresh();
   });
 });
 
 onUnmounted(() => {
-  mm?.revert();
+  stickyTrigger?.kill();
+  stickyTrigger = null;
   cleanups.forEach((fn) => fn());
   cleanups.length = 0;
 });
 </script>
 
 <template>
-  <!-- Dedicated Crisp White (#FFFFFF) Tightened 148vh Unobstructed Sticky Stage (Zero Blank Exit Void) -->
+  <!-- Dedicated Crisp White (#FFFFFF) Unobstructed Sticky Stage (100svh across Phones, Foldables, Tablets, Laptops & 4K LEDs) -->
   <div
     id="physical-ai"
     ref="motionTrackRef"
-    :data-unified-section="!useStickyDesktop ? 'true' : undefined"
-    class="scroll-mt-20 relative z-[45] bg-white border-t border-slate-200 text-[#0F172A]"
-    :class="useStickyDesktop ? 'lg:h-[148vh]' : 'py-10 md:py-24'"
+    :data-unified-section="!useStickyStage ? 'true' : undefined"
+    class="scroll-mt-20 relative z-[45] bg-white border-t border-slate-200 text-[#0F172A] overflow-x-clip"
+    :class="useStickyStage ? 'h-[135svh] lg:h-[148vh]' : 'py-10 md:py-24'"
   >
-    <!-- Desktop (>= 1024px): Sticky 8/4 Split Stage -->
+    <!-- Unified Sticky 100svh Stage -->
     <div
-      v-if="useStickyDesktop"
-      class="relative z-10 w-full bg-white lg:sticky lg:top-0 lg:min-h-screen lg:h-screen lg:flex lg:items-center lg:pt-16 lg:pb-4"
+      v-if="useStickyStage"
+      ref="motionStickyRef"
+      class="relative z-10 w-full bg-white sticky top-0 h-[100svh] min-h-[100svh] flex items-center overflow-x-clip"
+      :style="{
+        paddingTop: isShortLandscape
+          ? 'calc(3.75rem + env(safe-area-inset-top, 0px))'
+          : 'calc(4.25rem + env(safe-area-inset-top, 0px))',
+        paddingBottom: isShortLandscape
+          ? 'max(0.5rem, env(safe-area-inset-bottom, 0px))'
+          : 'max(0.75rem, env(safe-area-inset-bottom, 0px))',
+      }"
     >
       <div class="taikisha-container relative z-10 w-full" :style="motionStageOpacityStyle">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 xl:gap-12 items-center">
+        <!-- SHORT LANDSCAPE PHONES (<= 540px tall): Compact 1.1fr / 1fr Split -->
+        <div
+          v-if="isShortLandscape"
+          class="grid grid-cols-[1.1fr_1fr] gap-3.5 items-center"
+        >
+          <div class="relative rounded-2xl border border-slate-200 bg-[#F4F7FB] shadow-[0_18px_44px_-24px_rgba(15,23,42,0.14)] overflow-hidden">
+            <MotionVisual ref="motionVisualRef" :scroll-progress="scrollProgress" :compact-landscape="true" />
+          </div>
+
+          <div class="space-y-2 min-w-0">
+            <p class="font-sans text-[10px] font-semibold uppercase tracking-[0.13em] text-[#0284C7]">
+              02 · PHYSICAL AI
+            </p>
+            <h3 class="font-display text-fluid-h3 font-bold leading-[1.06] tracking-[-0.03em]">
+              <span class="text-[#64748B]">Physical AI — </span>
+              <span class="text-[#0F172A]">Embodied Control.</span>
+            </h3>
+            <p class="text-fluid-body text-[#334155] line-clamp-2">
+              {{ motionSentence }}
+            </p>
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              <span
+                v-for="chip in motionChips"
+                :key="`land-mot-${chip}`"
+                class="shrink-0 inline-flex items-center rounded-full bg-[#F4F7FB] border border-slate-200 px-2.5 py-1 font-sans text-[11px] font-medium text-[#0F172A] whitespace-nowrap"
+              >
+                <span class="w-1.5 h-1.5 rounded-full bg-[#0284C7] mr-1.5 shrink-0" aria-hidden="true" />
+                {{ chip }}
+              </span>
+            </div>
+            <div class="pt-0.5">
+              <RouterLink
+                :to="motionMod.routePath"
+                class="group inline-flex items-center justify-center gap-2 min-h-[38px] px-3 py-1.5 rounded-xl bg-[#0284C7] text-white text-xs font-semibold shadow-sm hover:bg-[#0369A1] transition-all duration-200"
+              >
+                <ScrambleText text="Explore More" />
+                <span class="inline-block transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true">→</span>
+              </RouterLink>
+            </div>
+          </div>
+        </div>
+
+        <!-- PORTRAIT PHONES & NARROW TABLETS: 3D Visual Frame on Top + Crisp Non-Overlapping Text/Controls Below -->
+        <div
+          v-else-if="!useTwoColumnLayout"
+          class="flex flex-col gap-3 sm:gap-4"
+        >
+          <div class="relative rounded-2xl border border-slate-200 bg-[#F4F7FB] shadow-[0_18px_44px_-24px_rgba(15,23,42,0.14)] overflow-hidden">
+            <MotionVisual ref="motionVisualRef" :scroll-progress="scrollProgress" />
+          </div>
+
+          <div class="space-y-2 sm:space-y-2.5">
+            <p class="font-sans text-[11px] sm:text-xs font-semibold uppercase tracking-[0.14em] text-[#0284C7]">
+              02 · PHYSICAL AI
+            </p>
+
+            <h3 class="font-display text-fluid-h3 font-bold leading-[1.08] tracking-[-0.03em]">
+              <span class="text-[#64748B]">Physical AI — </span>
+              <span class="text-[#0F172A]">Embodied Control.</span>
+            </h3>
+
+            <p class="text-fluid-body leading-snug text-[#334155] line-clamp-2">
+              {{ motionSentence }}
+            </p>
+
+            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar">
+              <span
+                v-for="chip in motionChips"
+                :key="`mob-mot-${chip}`"
+                class="shrink-0 inline-flex items-center rounded-full bg-[#F4F7FB] border border-slate-200 px-3 py-1.5 font-sans text-xs font-medium text-[#0F172A] whitespace-nowrap"
+              >
+                <span class="w-1.5 h-1.5 rounded-full bg-[#0284C7] mr-1.5 shrink-0" aria-hidden="true" />
+                {{ chip }}
+              </span>
+            </div>
+
+            <div class="pt-0.5">
+              <RouterLink
+                :to="motionMod.routePath"
+                class="group inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-[#0284C7] text-white text-xs sm:text-sm font-semibold shadow-sm hover:bg-[#0369A1] transition-all duration-200"
+              >
+                <ScrambleText text="Explore More" />
+                <span class="inline-block transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true">→</span>
+              </RouterLink>
+            </div>
+          </div>
+        </div>
+
+        <!-- TABLET LANDSCAPE / UNFOLDED FOLDABLES / LAPTOPS / DESKTOPS / 4K LEDS: 8 / 4 Split -->
+        <div v-else class="grid grid-cols-12 gap-6 lg:gap-8 xl:gap-12 items-center">
           <!-- Left 8 Cols: Clean Light #F4F7FB 3D Studio Viewport -->
-          <div class="lg:col-span-8">
+          <div class="col-span-7 lg:col-span-8">
             <div class="relative rounded-[24px] border border-slate-200 bg-[#F4F7FB] shadow-[0_22px_52px_-28px_rgba(15,23,42,0.16)] overflow-hidden">
               <MotionVisual ref="motionVisualRef" :scroll-progress="scrollProgress" />
             </div>
           </div>
 
           <!-- Right 4 Cols: Decluttered Eyebrow + Title + 1 Sentence + 3 Keyword Tags + Explore More CTA -->
-          <div class="lg:col-span-4 space-y-6">
-            <p class="font-sans text-sm font-medium uppercase tracking-[0.14em] text-[#0284C7]">
+          <div class="col-span-5 lg:col-span-4 space-y-[clamp(0.75rem,2.2svh,1.5rem)]">
+            <p class="font-sans text-xs sm:text-sm font-medium uppercase tracking-[0.14em] text-[#0284C7]">
               02 · PHYSICAL AI
             </p>
 
@@ -161,16 +290,16 @@ onUnmounted(() => {
               class="font-display text-fluid-h3 font-bold"
             />
 
-            <p class="text-sm sm:text-base lg:text-lg leading-[1.6] text-[#334155]">
+            <p class="text-fluid-body text-[#334155]">
               {{ motionSentence }}
             </p>
 
             <!-- 3 Minimal Keyword Chips -->
-            <div class="flex flex-wrap items-center gap-2.5 pt-1">
+            <div class="flex flex-wrap items-center gap-2 pt-0.5">
               <span
                 v-for="chip in motionChips"
                 :key="chip"
-                class="inline-flex items-center rounded-full bg-[#F4F7FB] border border-slate-200 px-3 py-1.5 sm:px-4 sm:py-2 font-sans text-xs sm:text-sm font-medium text-[#0F172A]"
+                class="inline-flex items-center rounded-full bg-[#F4F7FB] border border-slate-200 px-3 py-1.5 sm:px-3.5 sm:py-1.5 font-sans text-xs sm:text-sm font-medium text-[#0F172A]"
               >
                 <span class="w-2 h-2 rounded-full bg-[#0284C7] mr-2 shrink-0" aria-hidden="true" />
                 {{ chip }}
@@ -178,10 +307,10 @@ onUnmounted(() => {
             </div>
 
             <!-- Primary Explore More CTA -->
-            <div class="pt-2">
+            <div class="pt-1">
               <RouterLink
                 :to="motionMod.routePath"
-                class="group inline-flex items-center justify-center gap-2 min-h-[40px] sm:min-h-[46px] px-3 py-1.5 sm:px-5 sm:py-2 rounded-xl bg-[#0284C7] text-white text-xs sm:text-sm font-semibold shadow-sm hover:bg-[#0369A1] hover:-translate-y-0.5 transition-all duration-200"
+                class="group inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 sm:px-5 rounded-xl bg-[#0284C7] text-white text-xs sm:text-sm font-semibold shadow-sm hover:bg-[#0369A1] hover:-translate-y-0.5 transition-all duration-200"
               >
                 <ScrambleText text="Explore More" />
                 <span class="inline-block transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true">→</span>
@@ -192,7 +321,7 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <!-- Mobile / Tablet (< 1024px): Compact Viewport-Fitted Top-to-Bottom Order -->
+    <!-- Reduced-Motion Fallback Only -->
     <div v-else class="taikisha-container relative z-10 w-full space-y-4 sm:space-y-6">
       <div data-anim="heading" class="space-y-1.5 sm:space-y-2.5 max-w-2xl">
         <p class="font-sans text-xs sm:text-sm font-semibold uppercase tracking-[0.14em] text-[#0284C7]">
@@ -205,7 +334,7 @@ onUnmounted(() => {
         </h3>
       </div>
 
-      <p data-anim="desc" class="text-sm sm:text-base lg:text-lg leading-[1.55] text-[#334155] max-w-2xl">
+      <p data-anim="desc" class="text-fluid-body text-[#334155] max-w-2xl">
         {{ motionSentence }}
       </p>
 
@@ -217,7 +346,7 @@ onUnmounted(() => {
         <div class="flex items-center gap-2 overflow-x-auto no-scrollbar">
           <span
             v-for="chip in motionChips"
-            :key="`mob-mot-${chip}`"
+            :key="`rm-mot-${chip}`"
             class="shrink-0 inline-flex items-center rounded-full bg-[#F4F7FB] border border-slate-200 px-3 py-1.5 sm:px-4 sm:py-2 font-sans text-xs sm:text-sm font-medium text-[#0F172A] whitespace-nowrap"
           >
             <span class="w-1.5 h-1.5 rounded-full bg-[#0284C7] mr-1.5 shrink-0" aria-hidden="true" />
@@ -228,7 +357,7 @@ onUnmounted(() => {
         <div>
           <RouterLink
             :to="motionMod.routePath"
-            class="group inline-flex items-center justify-center gap-2 min-h-[40px] sm:min-h-[44px] px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-[#0284C7] text-white text-xs sm:text-sm font-semibold shadow-sm hover:bg-[#0369A1] transition-all duration-200"
+            class="group inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-[#0284C7] text-white text-xs sm:text-sm font-semibold shadow-sm hover:bg-[#0369A1] transition-all duration-200"
           >
             <ScrambleText text="Explore More" />
             <span class="inline-block transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true">→</span>

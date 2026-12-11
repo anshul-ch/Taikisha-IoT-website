@@ -44,12 +44,49 @@ export function isCoarsePointerNow(): boolean {
   return window.matchMedia('(pointer: coarse)').matches;
 }
 
+/**
+ * Detect primary touch devices (phones, foldables, tablets including "Desktop site" mode < 1280px)
+ * so native touch momentum scroll is preserved with zero wheel/touch hijacking.
+ */
+export function isPrimaryTouchDeviceNow(): boolean {
+  if (typeof window === 'undefined') {
+    return false;
+  }
+  const coarseNoHover =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+  const touchUnderDesktop =
+    typeof navigator !== 'undefined' &&
+    (navigator.maxTouchPoints || 0) > 0 &&
+    window.innerWidth < 1280;
+  return coarseNoHover || touchUnderDesktop;
+}
+
+export function isShortLandscapeViewportNow(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  return window.matchMedia('(max-height: 540px) and (orientation: landscape)').matches;
+}
+
+/**
+ * Cap WebGL pixel ratio strictly to [1, 2] across all devices — sharp on 3x–4x OLED phones
+ * and 4K exhibition LEDs without 3x–4x fragment fill-rate GPU overload.
+ */
 export function getRecommendedPixelRatio(): number {
   if (typeof window === 'undefined') {
     return 1;
   }
   const dpr = window.devicePixelRatio || 1;
-  return window.innerWidth < 1024 ? Math.min(dpr, 1.25) : Math.min(dpr, 2);
+  return Math.max(1, Math.min(dpr, 2));
+}
+
+export function getMaxTextureAnisotropy(renderer?: { capabilities?: { getMaxAnisotropy?: () => number } } | null): number {
+  const max = renderer?.capabilities?.getMaxAnisotropy?.();
+  if (typeof max === 'number' && Number.isFinite(max) && max > 0) {
+    return max;
+  }
+  return 8;
 }
 
 export function useWebGLSupport() {

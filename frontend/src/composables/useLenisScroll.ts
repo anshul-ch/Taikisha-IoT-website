@@ -2,7 +2,11 @@ import { ref } from 'vue';
 import Lenis from 'lenis';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { isCoarsePointerNow, isDesktopViewportNow, prefersReducedMotionNow } from './useWebGLSupport';
+import {
+  isDesktopViewportNow,
+  isPrimaryTouchDeviceNow,
+  prefersReducedMotionNow,
+} from './useWebGLSupport';
 
 gsap.registerPlugin(ScrollTrigger);
 ScrollTrigger.config({ ignoreMobileResize: true });
@@ -42,8 +46,20 @@ export function getStickyTrackScrollY(trackEl: HTMLElement, targetProgress: numb
 }
 
 function shouldEnableDesktopLenis(): boolean {
-  // Strictly desktop (>= 1024px) with fine pointer; phones & touch tablets use 100% native scroll
-  return isDesktopViewportNow() && !isCoarsePointerNow() && !prefersReducedMotionNow();
+  // Disable Lenis on primary touch devices (phones, foldables, tablets incl. "Desktop site" mode < 1280px)
+  // so touch momentum scroll stays 100% native while laptop/desktop mice & trackpads keep smooth scrolling.
+  return isDesktopViewportNow() && !isPrimaryTouchDeviceNow() && !prefersReducedMotionNow();
+}
+
+export function forceScrollToTopImmediate(): void {
+  if (typeof window === 'undefined') return;
+  if ('scrollRestoration' in window.history) {
+    window.history.scrollRestoration = 'manual';
+  }
+  if (lenisInstance) {
+    lenisInstance.scrollTo(0, { immediate: true });
+  }
+  window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
 }
 
 export function initLenisScroll(): void {
@@ -197,6 +213,7 @@ export function useLenisScroll() {
     pauseLenisScroll,
     resumeLenisScroll,
     syncLenisWithViewport,
+    forceScrollToTopImmediate,
     scrollToTarget,
     scrollToModule,
     registerModuleAnchor,

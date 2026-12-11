@@ -6,7 +6,9 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
   detectWebGLSupport,
+  getMaxTextureAnisotropy,
   getRecommendedPixelRatio,
+  isPrimaryTouchDeviceNow,
   prefersReducedMotionNow,
 } from '@/composables/useWebGLSupport';
 
@@ -171,6 +173,24 @@ const projectedLabels = reactive<ProjectedLabel[]>([
   { id: 'shop-conv', title: 'Conveyors', subtitle: '', accent: SHOP_PILLAR_CSS['shop-conv'], x: 74, y: 88, visible: false },
 ]);
 
+const activePathwayBadge = reactive({
+  x: 50,
+  y: 45,
+  visible: false,
+  label: 'MCP · Booth 2 OEE & Alarms',
+  accent: PILLAR_CSS['i-tips'],
+});
+
+// Touch-safe 3D camera controls (default scroll-safe pan-y on touch devices)
+const isTouchDevice = ref(isPrimaryTouchDeviceNow());
+const is3DInteractEnabled = ref(false);
+const CAMERA_VIEW_ANGLES = [
+  { label: 'Overview', yawOffset: 0 },
+  { label: 'Left 3/4', yawOffset: -0.34 },
+  { label: 'Right 3/4', yawOffset: 0.34 },
+] as const;
+const activeAngleIdx = ref(0);
+
 function selectMode(next: ArchitectureMode): void {
   mode.value = next;
   if (next === 'integrated') {
@@ -187,6 +207,24 @@ function selectCommand(idx: number): void {
 function selectStandalone(id: AllNodeKey): void {
   mode.value = 'standalone';
   activeStandaloneId.value = id;
+}
+
+function handleBadgeClick(id: ProjectedLabel['id']): void {
+  if (id === 'shop-plc' || id === 'shop-gpu' || id === 'shop-conv') {
+    const cmdIdx = MCP_COMMANDS.findIndex((c) => c.shopSources.includes(id));
+    if (cmdIdx >= 0) selectCommand(cmdIdx);
+    return;
+  }
+  if (mode.value === 'standalone') {
+    selectStandalone(id);
+    return;
+  }
+  if (id === 'i-assist') {
+    userPinnedCommand.value = false;
+    return;
+  }
+  const cmdIdx = MCP_COMMANDS.findIndex((c) => c.target === id);
+  if (cmdIdx >= 0) selectCommand(cmdIdx);
 }
 
 function isNodeHighlighted(id: ProjectedLabel['id']): boolean {
@@ -211,12 +249,13 @@ let resizeObserver: ResizeObserver | null = null;
 let intersectionObserver: IntersectionObserver | null = null;
 let rafId: number | null = null;
 let isVisible = true;
-let disposed = false;
+let sceneDisposed = true;
+let componentUnmounted = false;
 
-const INTEGRATED_TARGET = new THREE.Vector3(0, 0.32, 0.25);
-const STANDALONE_TARGET = new THREE.Vector3(0, 0.56, -0.08);
+const INTEGRATED_TARGET = new THREE.Vector3(0, 0.36, 0.55);
+const STANDALONE_TARGET = new THREE.Vector3(0, 0.62, -0.15);
 let resettingCamera = false;
-const targetCamPos = new THREE.Vector3(0, 6.85, 10.5);
+const targetCamPos = new THREE.Vector3(0, 9.2, 14.8);
 const targetLookAt = new THREE.Vector3().copy(INTEGRATED_TARGET);
 let activeModeTweens: gsap.core.Tween[] = [];
 
@@ -229,27 +268,73 @@ function getActiveCameraTarget(currentMode: ArchitectureMode = mode.value): THRE
   return currentMode === 'standalone' ? STANDALONE_TARGET : INTEGRATED_TARGET;
 }
 
+function computeResponsiveFov(aspect: number): number {
+  if (aspect < 0.85) return 44;
+  if (aspect < 1.15) return 39;
+  if (aspect > 2.05) return 32;
+  return 35;
+}
+
 function computeResponsiveCameraPos(
   aspect: number,
   width: number,
   currentMode: ArchitectureMode = mode.value,
+  angleIdx: number = activeAngleIdx.value,
 ): THREE.Vector3 {
-  const safeAspect = Math.max(0.75, aspect);
+  const safeAspect = Math.max(0.72, aspect);
   const mobileExtra = width < 640 ? 1.08 : 1;
+  const yaw = CAMERA_VIEW_ANGLES[angleIdx]?.yawOffset ?? 0;
+  const target = getActiveCameraTarget(currentMode);
+
+  let baseY = 9.2;
+  let baseZ = 14.8;
   if (currentMode === 'standalone') {
-    const k = Math.max(1, 1.54 / safeAspect) * mobileExtra;
-    return new THREE.Vector3(0, 5.45 * k, 12.85 * k);
+    const k = Math.max(0.95, 1.66 / safeAspect) * mobileExtra;
+    baseY = 6.6 * k;
+    baseZ = 17.8 * k;
+  } else {
+    const k = Math.max(0.95, 1.38 / safeAspect) * mobileExtra;
+    baseY = 9.2 * k;
+    baseZ = 14.8 * k;
   }
-  const k = Math.max(1, 1.38 / safeAspect) * mobileExtra;
-  return new THREE.Vector3(0, 6.85 * k, 10.5 * k);
+
+  return new THREE.Vector3(
+    target.x + Math.sin(yaw) * baseZ,
+    baseY,
+    target.z + Math.cos(yaw) * baseZ,
+  );
 }
 
-function resetCameraView(): void {
+function syncOrbitTouchPolicy(): void {
+  isTouchDevice.value = isPrimaryTouchDeviceNow();
+  if (!controls) return;
+  controls.enableRotate = !isTouchDevice.value || is3DInteractEnabled.value;
+}
+
+function toggle3DInteract(): void {
+  is3DInteractEnabled.value = !is3DInteractEnabled.value;
+  syncOrbitTouchPolicy();
+}
+
+function cycleCameraAngle(delta: -1 | 1): void {
+  activeAngleIdx.value =
+    (activeAngleIdx.value + delta + CAMERA_VIEW_ANGLES.length) % CAMERA_VIEW_ANGLES.length;
   if (!camera || !controls || !stageHostRef.value) return;
   killModeTweens();
   const w = Math.max(1, stageHostRef.value.clientWidth);
   const h = Math.max(1, stageHostRef.value.clientHeight);
-  targetCamPos.copy(computeResponsiveCameraPos(w / h, w, mode.value));
+  targetCamPos.copy(computeResponsiveCameraPos(w / h, w, mode.value, activeAngleIdx.value));
+  targetLookAt.copy(getActiveCameraTarget(mode.value));
+  resettingCamera = true;
+}
+
+function resetCameraView(): void {
+  activeAngleIdx.value = 0;
+  if (!camera || !controls || !stageHostRef.value) return;
+  killModeTweens();
+  const w = Math.max(1, stageHostRef.value.clientWidth);
+  const h = Math.max(1, stageHostRef.value.clientHeight);
+  targetCamPos.copy(computeResponsiveCameraPos(w / h, w, mode.value, 0));
   targetLookAt.copy(getActiveCameraTarget(mode.value));
   resettingCamera = true;
 }
@@ -479,10 +564,11 @@ function drawTipsHmiCanvas(ctx: CanvasRenderingContext2D, phase = 0): void {
 
 function createTipsScreenTexture(variant: 'trend' | 'hmi'): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 320;
+  canvas.width = 1024;
+  canvas.height = 640;
   const ctx = canvas.getContext('2d');
   if (ctx) {
+    ctx.setTransform(2, 0, 0, 2, 0, 0);
     if (variant === 'trend') {
       tipsTrendCtx = ctx;
       drawTipsTrendCanvas(ctx, 0);
@@ -493,7 +579,7 @@ function createTipsScreenTexture(variant: 'trend' | 'hmi'): THREE.CanvasTexture 
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = getMaxTextureAnisotropy(renderer);
   if (variant === 'trend') tipsTrendTex = tex;
   else tipsHmiTex = tex;
   return tex;
@@ -551,7 +637,7 @@ function createAssistLogoPlateTexture(img?: HTMLImageElement): THREE.CanvasTextu
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
+  tex.anisotropy = getMaxTextureAnisotropy(renderer);
   return tex;
 }
 
@@ -648,6 +734,31 @@ function createLocalLoopIndicator(accentHex: number, pos: THREE.Vector3): LocalL
   group.scale.set(1, 0.01, 1);
   group.visible = false;
 
+  // Dedicated per-lane isolated floor boundary plate so Standalone Mode shows 5 clear independent islands
+  const laneTile = new THREE.Mesh(
+    new THREE.BoxGeometry(2.38, 0.02, 2.65),
+    new THREE.MeshStandardMaterial({
+      color: 0xf8fafc,
+      roughness: 0.72,
+      metalness: 0.08,
+    }),
+  );
+  laneTile.position.y = 0.01;
+  laneTile.receiveShadow = true;
+  group.add(laneTile);
+
+  const laneAccentBar = new THREE.Mesh(
+    new THREE.BoxGeometry(2.38, 0.026, 0.075),
+    new THREE.MeshStandardMaterial({
+      color: accentHex,
+      emissive: accentHex,
+      emissiveIntensity: 0.55,
+      roughness: 0.28,
+    }),
+  );
+  laneAccentBar.position.set(0, 0.018, 1.3);
+  group.add(laneAccentBar);
+
   // Machined brushed-aluminum local-node floor anchor disc
   const padMat = new THREE.MeshStandardMaterial({
     color: 0xcbd5e1,
@@ -655,7 +766,7 @@ function createLocalLoopIndicator(accentHex: number, pos: THREE.Vector3): LocalL
     metalness: 0.48,
   });
   const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.64, 0.045, 32), padMat);
-  pad.position.y = 0.022;
+  pad.position.y = 0.032;
   pad.receiveShadow = true;
   pad.castShadow = true;
   group.add(pad);
@@ -847,7 +958,7 @@ function buildEcosystemScene(targetScene: THREE.Scene): void {
   });
 
   // ─── Clean Light-Studio Floor (#EEF3F9) + Subtle Architectural Grid ───
-  const floorGeo = new THREE.PlaneGeometry(46, 46);
+  const floorGeo = new THREE.PlaneGeometry(64, 64);
   const floorMat = new THREE.MeshStandardMaterial({
     color: 0xeef3f9,
     roughness: 0.88,
@@ -858,11 +969,11 @@ function buildEcosystemScene(targetScene: THREE.Scene): void {
   floor.receiveShadow = true;
   targetScene.add(floor);
 
-  const grid = new THREE.GridHelper(28, 28, 0xcbd5e1, 0xdce4ee);
+  const grid = new THREE.GridHelper(44, 44, 0xcbd5e1, 0xdce4ee);
   grid.position.y = 0.005;
   const gridMat = grid.material as THREE.Material;
   gridMat.transparent = true;
-  gridMat.opacity = 0.58;
+  gridMat.opacity = 0.52;
   targetScene.add(grid);
 
   // ─── 1. CENTER HUB: i-Assist (MCP Host) — Dark Charcoal #0F172A + Emerald/Teal #0D9488 ───
@@ -939,10 +1050,11 @@ function buildEcosystemScene(targetScene: THREE.Scene): void {
   assistGroup.add(assistLogoMesh);
 
   // Load official SVG logo asynchronously onto crisp dark charcoal plate texture
+  const currentLogoMesh = assistLogoMesh;
   const svgImg = new Image();
   svgImg.crossOrigin = 'anonymous';
   svgImg.onload = () => {
-    if (disposed || !assistLogoMesh) return;
+    if (sceneDisposed || componentUnmounted || !assistLogoMesh || assistLogoMesh !== currentLogoMesh) return;
     const upgradedTex = createAssistLogoPlateTexture(svgImg);
     const mat = assistLogoMesh.material as THREE.MeshStandardMaterial;
     mat.map?.dispose();
@@ -952,8 +1064,8 @@ function buildEcosystemScene(targetScene: THREE.Scene): void {
   };
   svgImg.src = `${import.meta.env.BASE_URL}assets/logos/i-assist-logo.svg`;
 
-  const assistIntPos = new THREE.Vector3(0, 0, -0.15);
-  const assistStdPos = new THREE.Vector3(0, 0.56, -0.1);
+  const assistIntPos = new THREE.Vector3(0, 0, -0.25);
+  const assistStdPos = new THREE.Vector3(0, 0.62, -0.15);
   assistGroup.position.copy(assistIntPos);
   targetScene.add(assistGroup);
   const assistLoop = createLocalLoopIndicator(PILLAR_HEX['i-assist'], assistStdPos);
@@ -1056,10 +1168,10 @@ function buildEcosystemScene(targetScene: THREE.Scene): void {
   rightScreenGroup.add(rightFace);
   tipsGroup.add(rightScreenGroup);
 
-  const tipsIntPos = new THREE.Vector3(-2.3, 0, -1.6);
-  const tipsStdPos = new THREE.Vector3(-4.2, 0.56, -0.1);
+  const tipsIntPos = new THREE.Vector3(-3.85, 0, -2.65);
+  const tipsStdPos = new THREE.Vector3(-5.8, 0.62, -0.15);
   tipsGroup.position.copy(tipsIntPos);
-  tipsGroup.rotation.y = 0.26;
+  tipsGroup.rotation.y = 0.24;
   targetScene.add(tipsGroup);
   const tipsLoop = createLocalLoopIndicator(PILLAR_HEX['i-tips'], tipsStdPos);
   targetScene.add(tipsLoop.group);
@@ -1068,10 +1180,10 @@ function buildEcosystemScene(targetScene: THREE.Scene): void {
     accentHex: PILLAR_HEX['i-tips'],
     group: tipsGroup,
     integratedPos: tipsIntPos,
-    integratedRotY: 0.26,
+    integratedRotY: 0.24,
     standalonePos: tipsStdPos,
     plinthRingMat: tipsPlinth.ringMat,
-    labelAnchorOffset: new THREE.Vector3(0, 2.12, -0.1),
+    labelAnchorOffset: new THREE.Vector3(0, 2.18, -0.1),
     localLoop: tipsLoop,
   });
 
@@ -1184,10 +1296,10 @@ function buildEcosystemScene(targetScene: THREE.Scene): void {
     visionParts.push(part);
   }
 
-  const visionIntPos = new THREE.Vector3(2.3, 0, -1.6);
-  const visionStdPos = new THREE.Vector3(-2.1, 0.56, -0.1);
+  const visionIntPos = new THREE.Vector3(3.85, 0, -2.65);
+  const visionStdPos = new THREE.Vector3(-2.9, 0.62, -0.15);
   visionGroup.position.copy(visionIntPos);
-  visionGroup.rotation.y = -0.26;
+  visionGroup.rotation.y = -0.24;
   targetScene.add(visionGroup);
   const visionLoop = createLocalLoopIndicator(PILLAR_HEX['i-vision'], visionStdPos);
   targetScene.add(visionLoop.group);
@@ -1196,10 +1308,10 @@ function buildEcosystemScene(targetScene: THREE.Scene): void {
     accentHex: PILLAR_HEX['i-vision'],
     group: visionGroup,
     integratedPos: visionIntPos,
-    integratedRotY: -0.26,
+    integratedRotY: -0.24,
     standalonePos: visionStdPos,
     plinthRingMat: visionPlinth.ringMat,
-    labelAnchorOffset: new THREE.Vector3(0, 2.02, -0.1),
+    labelAnchorOffset: new THREE.Vector3(0, 2.08, -0.1),
     localLoop: visionLoop,
   });
 
@@ -1285,10 +1397,10 @@ function buildEcosystemScene(targetScene: THREE.Scene): void {
   robotJawR.position.set(0.065, -0.16, 0.64);
   robotElbowJoint.add(robotJawL, robotJawR);
 
-  const physIntPos = new THREE.Vector3(-2.3, 0, 1.15);
-  const physStdPos = new THREE.Vector3(2.1, 0.56, -0.1);
+  const physIntPos = new THREE.Vector3(-3.85, 0, 1.85);
+  const physStdPos = new THREE.Vector3(2.9, 0.62, -0.15);
   physGroup.position.copy(physIntPos);
-  physGroup.rotation.y = 0.2;
+  physGroup.rotation.y = 0.18;
   targetScene.add(physGroup);
   const physLoop = createLocalLoopIndicator(PILLAR_HEX['physical-ai'], physStdPos);
   targetScene.add(physLoop.group);
@@ -1297,11 +1409,11 @@ function buildEcosystemScene(targetScene: THREE.Scene): void {
     accentHex: PILLAR_HEX['physical-ai'],
     group: physGroup,
     integratedPos: physIntPos,
-    integratedRotY: 0.2,
+    integratedRotY: 0.18,
     standalonePos: physStdPos,
     plinthRingMat: physPlinth.ringMat,
     // Anchored cleanly directly above the 6-axis amber robotic cell
-    labelAnchorOffset: new THREE.Vector3(-0.18, 1.72, 0.18),
+    labelAnchorOffset: new THREE.Vector3(-0.18, 1.78, 0.18),
     localLoop: physLoop,
   });
 
@@ -1446,10 +1558,10 @@ function buildEcosystemScene(targetScene: THREE.Scene): void {
   backStrap.position.set(0, 0, -0.46);
   xrHeadsetGroup.add(backStrap);
 
-  const xrIntPos = new THREE.Vector3(2.3, 0, 1.15);
-  const xrStdPos = new THREE.Vector3(4.2, 0.56, -0.1);
+  const xrIntPos = new THREE.Vector3(3.85, 0, 1.85);
+  const xrStdPos = new THREE.Vector3(5.8, 0.62, -0.15);
   xrGroup.position.copy(xrIntPos);
-  xrGroup.rotation.y = -0.2;
+  xrGroup.rotation.y = -0.18;
   targetScene.add(xrGroup);
   const xrLoop = createLocalLoopIndicator(PILLAR_HEX.xr, xrStdPos);
   targetScene.add(xrLoop.group);
@@ -1458,10 +1570,10 @@ function buildEcosystemScene(targetScene: THREE.Scene): void {
     accentHex: PILLAR_HEX.xr,
     group: xrGroup,
     integratedPos: xrIntPos,
-    integratedRotY: -0.2,
+    integratedRotY: -0.18,
     standalonePos: xrStdPos,
     plinthRingMat: xrPlinth.ringMat,
-    labelAnchorOffset: new THREE.Vector3(0.18, 1.54, 0.16),
+    labelAnchorOffset: new THREE.Vector3(0.18, 1.62, 0.16),
     localLoop: xrLoop,
   });
 
@@ -1484,44 +1596,44 @@ function buildEcosystemScene(targetScene: THREE.Scene): void {
   });
 
   const stripPlinth = new THREE.Mesh(
-    new THREE.BoxGeometry(6.2, 0.1, 0.98),
+    new THREE.BoxGeometry(9.4, 0.1, 1.06),
     stripSlabMat,
   );
-  stripPlinth.position.set(0, 0.055, 2.65);
+  stripPlinth.position.set(0, 0.055, 4.25);
   stripPlinth.receiveShadow = true;
   stripPlinth.castShadow = true;
   shopFloorStripGroup.add(stripPlinth);
 
   const stripDeck = new THREE.Mesh(
-    new THREE.BoxGeometry(6.08, 0.025, 0.86),
+    new THREE.BoxGeometry(9.22, 0.025, 0.92),
     stripDeckMat,
   );
-  stripDeck.position.set(0, 0.118, 2.65);
+  stripDeck.position.set(0, 0.118, 4.25);
   stripDeck.receiveShadow = true;
   shopFloorStripGroup.add(stripDeck);
 
   const stripFrontTrim = new THREE.Mesh(
-    new THREE.BoxGeometry(6.24, 0.028, 0.036),
+    new THREE.BoxGeometry(9.44, 0.028, 0.036),
     stripTrimMat,
   );
-  stripFrontTrim.position.set(0, 0.095, 3.14);
+  stripFrontTrim.position.set(0, 0.095, 4.78);
   shopFloorStripGroup.add(stripFrontTrim);
 
   // Unit 1: PLCs Rack (Front-Left)
   const plcUnit = new THREE.Group();
-  plcUnit.position.set(-2.0, 0.13, 2.65);
-  const plcChassis = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.42, 0.5), darkCharcoal);
-  plcChassis.position.y = 0.21;
+  plcUnit.position.set(-3.25, 0.13, 4.25);
+  const plcChassis = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.44, 0.52), darkCharcoal);
+  plcChassis.position.y = 0.22;
   plcChassis.castShadow = true;
   plcUnit.add(plcChassis);
   for (let m = 0; m < 5; m++) {
-    const mod = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.34, 0.06), brushedAlum);
-    mod.position.set(-0.4 + m * 0.2, 0.21, 0.25);
+    const mod = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.35, 0.06), brushedAlum);
+    mod.position.set(-0.42 + m * 0.21, 0.22, 0.26);
     plcUnit.add(mod);
     const ledMat = greenLed.clone();
     plcLedMats.push(ledMat);
     const led = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.044, 0.03), ledMat);
-    led.position.set(-0.4 + m * 0.2, 0.33, 0.28);
+    led.position.set(-0.42 + m * 0.21, 0.34, 0.29);
     plcUnit.add(led);
   }
   shopFloorStripGroup.add(plcUnit);
@@ -1529,33 +1641,33 @@ function buildEcosystemScene(targetScene: THREE.Scene): void {
 
   // Unit 2: Edge GPUs Appliance (Front-Center)
   const gpuUnit = new THREE.Group();
-  gpuUnit.position.set(0, 0.13, 2.65);
-  const gpuBox = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.38, 0.54), midSlate);
-  gpuBox.position.y = 0.19;
+  gpuUnit.position.set(0, 0.13, 4.25);
+  const gpuBox = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.4, 0.56), midSlate);
+  gpuBox.position.y = 0.2;
   gpuBox.castShadow = true;
   gpuUnit.add(gpuBox);
-  const gpuFront = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.25, 0.04), darkCharcoal);
-  gpuFront.position.set(0, 0.19, 0.27);
+  const gpuFront = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.26, 0.04), darkCharcoal);
+  gpuFront.position.set(0, 0.2, 0.28);
   gpuUnit.add(gpuFront);
   gpuBarMat = new THREE.MeshStandardMaterial({
     color: 0x14b8a6,
     emissive: 0x0d9488,
     emissiveIntensity: 1.1,
   });
-  const gpuBar = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.046, 0.032), gpuBarMat);
-  gpuBar.position.set(0, 0.19, 0.292);
+  const gpuBar = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.048, 0.032), gpuBarMat);
+  gpuBar.position.set(0, 0.2, 0.302);
   gpuUnit.add(gpuBar);
   shopFloorStripGroup.add(gpuUnit);
   shopAnchors.set('shop-gpu', gpuUnit);
 
   // Unit 3: Conveyors Drive Module (Front-Right)
   const convUnit = new THREE.Group();
-  convUnit.position.set(2.0, 0.13, 2.65);
-  const cBed = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.2, 0.52), darkSteelConv);
+  convUnit.position.set(3.25, 0.13, 4.25);
+  const cBed = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.2, 0.54), darkSteelConv);
   cBed.position.y = 0.16;
   cBed.castShadow = true;
   convUnit.add(cBed);
-  const cTrack = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.04, 0.36), beltMat);
+  const cTrack = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.04, 0.38), beltMat);
   cTrack.position.y = 0.27;
   convUnit.add(cTrack);
   for (let cb = 0; cb < 2; cb++) {
@@ -1572,34 +1684,58 @@ function buildEcosystemScene(targetScene: THREE.Scene): void {
   shopAnchors.set('shop-conv', convUnit);
   targetScene.add(shopFloorStripGroup);
 
-  // ─── 7. COLOR-CODED SHOP-FLOOR OPTICAL BUS CONDUITS (PLCs / Edge GPUs / Conveyors -> Hub) ───
+  // Helper: Precision Machined Port Socket Collar (anchors every port-to-port conduit cleanly)
+  const addPortSocket = (parent: THREE.Group, pos: THREE.Vector3, accentHex: number): void => {
+    const collar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.145, 0.165, 0.09, 18),
+      darkSlate,
+    );
+    collar.position.set(pos.x, pos.y + 0.015, pos.z);
+    collar.castShadow = true;
+    parent.add(collar);
+
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.125, 0.022, 10, 24),
+      new THREE.MeshStandardMaterial({
+        color: accentHex,
+        emissive: accentHex,
+        emissiveIntensity: 1.05,
+        roughness: 0.22,
+      }),
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(pos.x, pos.y + 0.062, pos.z);
+    parent.add(ring);
+  };
+
+  // ─── 7. COLOR-CODED SHOP-FLOOR OPTICAL BUS CONDUITS (Port-to-Port: PLCs / Edge GPUs / Conveyors -> Hub) ───
   shopBusGroup = new THREE.Group();
   const shopBusDefs: Array<{ source: ShopKey; accentHex: number; pts: THREE.Vector3[] }> = [
     {
       source: 'shop-plc',
       accentHex: 0x2678c5,
       pts: [
-        new THREE.Vector3(-2.0, 0.04, 2.2),
-        new THREE.Vector3(-1.75, 0.04, 1.65),
-        new THREE.Vector3(-0.62, 0.04, 0.35),
+        new THREE.Vector3(-3.25, 0.05, 3.74),
+        new THREE.Vector3(-2.65, 0.05, 2.58),
+        new THREE.Vector3(-0.78, 0.05, 0.78),
       ],
     },
     {
       source: 'shop-gpu',
       accentHex: 0x0d9488,
       pts: [
-        new THREE.Vector3(0, 0.04, 2.2),
-        new THREE.Vector3(0, 0.04, 1.3),
-        new THREE.Vector3(0, 0.04, 0.38),
+        new THREE.Vector3(0, 0.05, 3.74),
+        new THREE.Vector3(0, 0.05, 2.26),
+        new THREE.Vector3(0, 0.05, 0.84),
       ],
     },
     {
       source: 'shop-conv',
       accentHex: 0xf59e0b,
       pts: [
-        new THREE.Vector3(2.0, 0.04, 2.2),
-        new THREE.Vector3(1.75, 0.04, 1.65),
-        new THREE.Vector3(0.62, 0.04, 0.35),
+        new THREE.Vector3(3.25, 0.05, 3.74),
+        new THREE.Vector3(2.65, 0.05, 2.58),
+        new THREE.Vector3(0.78, 0.05, 0.78),
       ],
     },
   ];
@@ -1613,7 +1749,7 @@ function buildEcosystemScene(targetScene: THREE.Scene): void {
       transparent: true,
       opacity: 0.85,
     });
-    const shell = new THREE.Mesh(new THREE.TubeGeometry(curve, 28, 0.062, 8, false), channelMat);
+    const shell = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.072, 10, false), channelMat);
     shell.scale.y = 0.42;
     shopBusGroup?.add(shell);
 
@@ -1623,11 +1759,16 @@ function buildEcosystemScene(targetScene: THREE.Scene): void {
       emissiveIntensity: 0.55,
       roughness: 0.2,
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.82,
     });
-    const core = new THREE.Mesh(new THREE.TubeGeometry(curve, 28, 0.03, 8, false), glowMat);
-    core.position.y = 0.022;
+    const core = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.036, 10, false), glowMat);
+    core.position.y = 0.025;
     shopBusGroup?.add(core);
+
+    if (shopBusGroup) {
+      addPortSocket(shopBusGroup, pts[0], accentHex);
+      addPortSocket(shopBusGroup, pts[pts.length - 1], accentHex);
+    }
 
     const pulses: THREE.Group[] = [];
     for (let p = 0; p < 4; p++) {
@@ -1647,23 +1788,49 @@ function buildEcosystemScene(targetScene: THREE.Scene): void {
   });
   targetScene.add(shopBusGroup);
 
-  // ─── 8. RICH COLOR-CODED MCP OPTICAL FLOOR CONDUITS (Center i-Assist <-> 4 Stations) ───
+  // ─── 8. RICH COLOR-CODED PORT-TO-PORT MCP OPTICAL CONDUITS (Center i-Assist Ports <-> 4 Station Ports) ───
   mcpConduitsGroup = new THREE.Group();
-  const conduitTargets: Array<{ target: StationKey; end: THREE.Vector3; mid: THREE.Vector3 }> = [
-    { target: 'i-tips', end: tipsIntPos, mid: new THREE.Vector3(-1.15, 0.045, -0.92) },
-    { target: 'i-vision', end: visionIntPos, mid: new THREE.Vector3(1.15, 0.045, -0.92) },
-    { target: 'physical-ai', end: physIntPos, mid: new THREE.Vector3(-1.15, 0.045, 0.58) },
-    { target: 'xr', end: xrIntPos, mid: new THREE.Vector3(1.15, 0.045, 0.58) },
+  const conduitDefs: Array<{ target: StationKey; pts: THREE.Vector3[] }> = [
+    {
+      target: 'i-tips',
+      pts: [
+        new THREE.Vector3(-1.02, 0.055, -0.92),
+        new THREE.Vector3(-2.05, 0.055, -1.78),
+        new THREE.Vector3(-2.96, 0.055, -2.18),
+      ],
+    },
+    {
+      target: 'i-vision',
+      pts: [
+        new THREE.Vector3(1.02, 0.055, -0.92),
+        new THREE.Vector3(2.05, 0.055, -1.78),
+        new THREE.Vector3(2.96, 0.055, -2.18),
+      ],
+    },
+    {
+      target: 'physical-ai',
+      pts: [
+        new THREE.Vector3(-1.04, 0.055, 0.34),
+        new THREE.Vector3(-2.12, 0.055, 1.08),
+        new THREE.Vector3(-2.96, 0.055, 1.46),
+      ],
+    },
+    {
+      target: 'xr',
+      pts: [
+        new THREE.Vector3(1.04, 0.055, 0.34),
+        new THREE.Vector3(2.12, 0.055, 1.08),
+        new THREE.Vector3(2.96, 0.055, 1.46),
+      ],
+    },
   ];
 
-  conduitTargets.forEach(({ target, end, mid }) => {
+  conduitDefs.forEach(({ target, pts }) => {
     const accentHex = PILLAR_HEX[target];
-    const start = new THREE.Vector3(assistIntPos.x, 0.045, assistIntPos.z);
-    const finish = new THREE.Vector3(end.x, 0.045, end.z);
-    const curve = new THREE.CatmullRomCurve3([start, mid, finish]);
+    const curve = new THREE.CatmullRomCurve3(pts);
 
     // Machined cool-slate floor channel shell
-    const shellGeo = new THREE.TubeGeometry(curve, 36, 0.088, 10, false);
+    const shellGeo = new THREE.TubeGeometry(curve, 40, 0.098, 12, false);
     const channelMat = new THREE.MeshStandardMaterial({
       color: 0x475569,
       roughness: 0.34,
@@ -1676,18 +1843,23 @@ function buildEcosystemScene(targetScene: THREE.Scene): void {
     mcpConduitsGroup?.add(shell);
 
     // Rich pillar-colored luminous optical filament
-    const coreGeo = new THREE.TubeGeometry(curve, 36, 0.04, 10, false);
+    const coreGeo = new THREE.TubeGeometry(curve, 40, 0.046, 12, false);
     const glowMat = new THREE.MeshStandardMaterial({
       color: accentHex,
       emissive: accentHex,
-      emissiveIntensity: 0.55,
+      emissiveIntensity: 0.62,
       roughness: 0.18,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.88,
     });
     const core = new THREE.Mesh(coreGeo, glowMat);
-    core.position.y = 0.028;
+    core.position.y = 0.032;
     mcpConduitsGroup?.add(core);
+
+    if (mcpConduitsGroup) {
+      addPortSocket(mcpConduitsGroup, pts[0], accentHex);
+      addPortSocket(mcpConduitsGroup, pts[pts.length - 1], accentHex);
+    }
 
     // 6 Luminous Optical Data Packets per Conduit (continuous high-speed stream on active path + ambient pulses)
     const pulses: THREE.Group[] = [];
@@ -1729,7 +1901,7 @@ function applyModeTransition(nextMode: ArchitectureMode, instant = false): void 
   stationRigs.forEach((rig) => {
     const dest = isStandalone ? rig.standalonePos : rig.integratedPos;
     const destRotY = isStandalone ? 0 : rig.integratedRotY;
-    const destScale = isStandalone ? 0.74 : 1;
+    const destScale = isStandalone ? 0.78 : 1;
 
     if (reduced) {
       rig.group.position.copy(dest);
@@ -1853,7 +2025,66 @@ function applyModeTransition(nextMode: ArchitectureMode, instant = false): void 
   }
 }
 
+function unmountThreeScene(): void {
+  sceneDisposed = true;
+  killModeTweens();
+  if (rafId !== null) {
+    window.cancelAnimationFrame(rafId);
+    rafId = null;
+  }
+  resizeObserver?.disconnect();
+  resizeObserver = null;
+  controls?.dispose();
+  controls = null;
+  envRenderTarget?.dispose();
+  envRenderTarget = null;
+  pmremGenerator?.dispose();
+  pmremGenerator = null;
+  tipsTrendTex = null;
+  tipsTrendCtx = null;
+  tipsHmiTex = null;
+  tipsHmiCtx = null;
+  if (scene) disposeObjectTree(scene);
+  renderer?.dispose();
+  if (renderer?.domElement?.parentNode) {
+    renderer.domElement.parentNode.removeChild(renderer.domElement);
+  }
+  renderer = null;
+  scene = null;
+  camera = null;
+  mcpConduitsGroup = null;
+  shopBusGroup = null;
+  shopFloorStripGroup = null;
+  assistCoreRing = null;
+  assistHaloRing = null;
+  assistLogoMesh = null;
+  assistCornerMat = null;
+  tipsOkLampMat = null;
+  visionScannerMat = null;
+  visionLaserPlane = null;
+  robotBaseJoint = null;
+  robotShoulderJoint = null;
+  robotElbowJoint = null;
+  robotJawL = null;
+  robotJawR = null;
+  gpuBarMat = null;
+  xrHeadsetGroup = null;
+  xrHoloScanRing = null;
+  xrHoloCrane = null;
+  stationRigs.length = 0;
+  conduitRigs.length = 0;
+  shopConduitRigs.length = 0;
+  visionParts.length = 0;
+  robotConveyorBoxes.length = 0;
+  shopConveyorBlocks.length = 0;
+  plcLedMats.length = 0;
+  xrHoloMats.length = 0;
+  shopAnchors.clear();
+  activePathwayBadge.visible = false;
+}
+
 function initThreeScene(): void {
+  if (componentUnmounted || renderer) return;
   const host = stageHostRef.value;
   const mount = canvasMountRef.value;
   if (!host || !mount) return;
@@ -1864,14 +2095,15 @@ function initThreeScene(): void {
   }
 
   try {
+    sceneDisposed = false;
     const width = Math.max(1, Math.floor(host.clientWidth || 720));
     const height = Math.max(1, Math.floor(host.clientHeight || 520));
 
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0xeef3f9);
-    scene.fog = new THREE.Fog(0xeef3f9, 20, 38);
+    scene.fog = new THREE.Fog(0xeef3f9, 28, 56);
 
-    camera = new THREE.PerspectiveCamera(35, width / height, 0.1, 90);
+    camera = new THREE.PerspectiveCamera(computeResponsiveFov(width / height), width / height, 0.1, 120);
     camera.position.copy(computeResponsiveCameraPos(width / height, width, mode.value));
     camera.lookAt(getActiveCameraTarget(mode.value));
 
@@ -1902,20 +2134,20 @@ function initThreeScene(): void {
     scene.add(new THREE.AmbientLight(0xffffff, 0.28));
 
     const keyLight = new THREE.DirectionalLight(0xffffff, 1.48);
-    keyLight.position.set(6.5, 11.5, 7.2);
+    keyLight.position.set(8.5, 14.5, 9.2);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(1024, 1024);
     keyLight.shadow.camera.near = 2;
-    keyLight.shadow.camera.far = 32;
-    keyLight.shadow.camera.left = -8.4;
-    keyLight.shadow.camera.right = 8.4;
-    keyLight.shadow.camera.top = 8.0;
-    keyLight.shadow.camera.bottom = -8.0;
+    keyLight.shadow.camera.far = 42;
+    keyLight.shadow.camera.left = -12.5;
+    keyLight.shadow.camera.right = 12.5;
+    keyLight.shadow.camera.top = 11.5;
+    keyLight.shadow.camera.bottom = -11.5;
     keyLight.shadow.bias = -0.0004;
     scene.add(keyLight);
 
     const fillLight = new THREE.DirectionalLight(0xbae6fd, 0.62);
-    fillLight.position.set(-7.0, 6.0, -5.0);
+    fillLight.position.set(-9.0, 7.5, -6.5);
     scene.add(fillLight);
 
     buildEcosystemScene(scene);
@@ -1925,11 +2157,12 @@ function initThreeScene(): void {
     controls.dampingFactor = 0.06;
     controls.enableZoom = false;
     controls.enablePan = false;
-    controls.minPolarAngle = 0.45;
-    controls.maxPolarAngle = 1.05;
-    controls.minAzimuthAngle = -0.55;
-    controls.maxAzimuthAngle = 0.55;
+    controls.minPolarAngle = 0.42;
+    controls.maxPolarAngle = 1.08;
+    controls.minAzimuthAngle = -0.6;
+    controls.maxAzimuthAngle = 0.6;
     controls.target.copy(getActiveCameraTarget(mode.value));
+    syncOrbitTouchPolicy();
     controls.update();
 
     applyModeTransition(mode.value, true);
@@ -1941,9 +2174,11 @@ function initThreeScene(): void {
 
     resizeObserver = new ResizeObserver((entries) => {
       const entry = entries[0];
-      if (!entry || !camera || !renderer || !scene || disposed) return;
+      if (!entry || !camera || !renderer || !scene || sceneDisposed) return;
       const w = Math.max(1, Math.floor(entry.contentRect.width));
       const h = Math.max(1, Math.floor(entry.contentRect.height));
+      syncOrbitTouchPolicy();
+      camera.fov = computeResponsiveFov(w / h);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setPixelRatio(getRecommendedPixelRatio());
@@ -1956,16 +2191,6 @@ function initThreeScene(): void {
     });
     resizeObserver.observe(host);
 
-    if (typeof IntersectionObserver !== 'undefined') {
-      intersectionObserver = new IntersectionObserver(
-        (entries) => {
-          isVisible = entries[0]?.isIntersecting ?? true;
-        },
-        { threshold: 0.04 },
-      );
-      intersectionObserver.observe(host);
-    }
-
     const clock = new THREE.Clock();
     const reduced = prefersReducedMotionNow();
     const projVec = new THREE.Vector3();
@@ -1973,7 +2198,7 @@ function initThreeScene(): void {
     let tipsCanvasAccum = 0;
 
     const animate = () => {
-      if (disposed) return;
+      if (sceneDisposed) return;
       rafId = window.requestAnimationFrame(animate);
       if (!isVisible || !renderer || !scene || !camera || !controls) return;
 
@@ -2217,14 +2442,14 @@ function initThreeScene(): void {
         lbl.x = Math.max(8, Math.min(92, (projVec.x * 0.5 + 0.5) * 100));
         lbl.y = Math.max(8, Math.min(93, (-projVec.y * 0.5 + 0.5) * 100));
 
-        // Keep labels clear of the top-right Reset View button
-        if (lbl.x > 74 && lbl.y < 14) {
-          lbl.y = 14;
+        // Keep labels clear of top-right camera toolbar
+        if (lbl.x > 64 && lbl.y < 16) {
+          lbl.y = 16;
         }
       }
 
-      // Deterministic lightweight screen-space label de-overlap pass during orbit
-      for (let pass = 0; pass < 3; pass++) {
+      // Deterministic screen-space label de-overlap pass (zero collisions across phones to 4K LEDs)
+      for (let pass = 0; pass < 4; pass++) {
         for (let i = 0; i < projectedLabels.length; i++) {
           const a = projectedLabels[i];
           if (!a.visible) continue;
@@ -2233,8 +2458,8 @@ function initThreeScene(): void {
             if (!b.visible) continue;
             const dx = Math.abs(a.x - b.x);
             const dy = Math.abs(a.y - b.y);
-            if (dx < 15 && dy < 10.5) {
-              const push = (10.5 - dy) * 0.52;
+            if (dx < 16.5 && dy < 11.5) {
+              const push = (11.5 - dy) * 0.54;
               if (a.y <= b.y) {
                 a.y = Math.max(8, a.y - push);
                 b.y = Math.min(93, b.y + push);
@@ -2245,6 +2470,24 @@ function initThreeScene(): void {
             }
           }
         }
+      }
+
+      // Project Active MCP Tool-Call Pathway Badge cleanly on the glowing active conduit midpoint
+      if (!isStandalone) {
+        const activeConduit = conduitRigs.find((c) => c.target === activeTarget);
+        if (activeConduit) {
+          const midPt = activeConduit.curve.getPointAt(0.52);
+          projVec.set(midPt.x, midPt.y + 0.34, midPt.z).project(camera);
+          activePathwayBadge.visible = projVec.z >= -1 && projVec.z <= 1;
+          activePathwayBadge.x = Math.max(14, Math.min(86, (projVec.x * 0.5 + 0.5) * 100));
+          activePathwayBadge.y = Math.max(14, Math.min(86, (-projVec.y * 0.5 + 0.5) * 100));
+          activePathwayBadge.label = `MCP · ${activeCommand.value.shortTitle}`;
+          activePathwayBadge.accent = PILLAR_CSS[activeTarget];
+        } else {
+          activePathwayBadge.visible = false;
+        }
+      } else {
+        activePathwayBadge.visible = false;
       }
     };
 
@@ -2259,30 +2502,44 @@ watch(mode, (next) => {
 });
 
 onMounted(() => {
-  initThreeScene();
+  componentUnmounted = false;
+  if (!detectWebGLSupport()) {
+    webglSupported.value = false;
+    return;
+  }
+
+  if (stageHostRef.value && typeof IntersectionObserver !== 'undefined') {
+    intersectionObserver = new IntersectionObserver(
+      (entries) => {
+        const nearViewport = entries[0]?.isIntersecting ?? true;
+        isVisible = nearViewport;
+        if (nearViewport) {
+          if (!renderer) initThreeScene();
+        } else if (renderer) {
+          unmountThreeScene();
+        }
+      },
+      { rootMargin: '400px 0px', threshold: 0.01 },
+    );
+    intersectionObserver.observe(stageHostRef.value);
+
+    const rect = stageHostRef.value.getBoundingClientRect();
+    const vh = window.innerHeight || 900;
+    if (rect.bottom >= -400 && rect.top <= vh + 400) {
+      isVisible = true;
+      initThreeScene();
+    }
+  } else {
+    isVisible = true;
+    initThreeScene();
+  }
 });
 
 onUnmounted(() => {
-  disposed = true;
-  killModeTweens();
-  if (rafId !== null) {
-    window.cancelAnimationFrame(rafId);
-    rafId = null;
-  }
-  resizeObserver?.disconnect();
+  componentUnmounted = true;
   intersectionObserver?.disconnect();
-  controls?.dispose();
-  envRenderTarget?.dispose();
-  pmremGenerator?.dispose();
-  tipsTrendTex = null;
-  tipsTrendCtx = null;
-  tipsHmiTex = null;
-  tipsHmiCtx = null;
-  if (scene) disposeObjectTree(scene);
-  renderer?.dispose();
-  if (renderer?.domElement?.parentNode) {
-    renderer.domElement.parentNode.removeChild(renderer.domElement);
-  }
+  intersectionObserver = null;
+  unmountThreeScene();
 });
 </script>
 
@@ -2346,20 +2603,32 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <!-- Spacious Full-Width Industrial CAD Ecosystem Card: Left 65% Interactive 3D Stage | Right 35% Panel -->
+      <!-- Enlarged Full-Width Industrial CAD Ecosystem Card: Left 68% Interactive 3D Stage | Right 32% Panel -->
       <div
         data-anim="stage"
-        class="w-full max-w-[1440px] mx-auto rounded-3xl bg-white border border-slate-200 overflow-hidden shadow-[0_24px_56px_-28px_rgba(15,23,42,0.14)] flex flex-col lg:flex-row"
+        class="w-full mx-auto rounded-3xl bg-white border border-slate-200 overflow-hidden shadow-[0_24px_56px_-28px_rgba(15,23,42,0.14)] flex flex-col lg:flex-row"
       >
-        <!-- LEFT 65%: Full-Scale Interactive 3D CAD Studio Ecosystem -->
+        <!-- LEFT 68%: Enlarged De-Cluttered Interactive 3D CAD Studio Ecosystem -->
         <div
           ref="stageHostRef"
-          class="relative w-full lg:w-[65%] aspect-[16/10] h-[230px] sm:h-[290px] lg:aspect-auto lg:h-[580px] xl:h-[620px] bg-[#EEF3F9] overflow-hidden select-none touch-pan-y lg:touch-none"
+          class="relative w-full lg:w-[68%] h-[clamp(270px,46svh,440px)] lg:h-[clamp(520px,68svh,760px)] bg-[#EEF3F9] overflow-hidden select-none"
+          :class="
+            isTouchDevice
+              ? is3DInteractEnabled
+                ? 'touch-none'
+                : 'touch-pan-y'
+              : 'touch-pan-y'
+          "
         >
           <div
             v-if="webglSupported"
             ref="canvasMountRef"
-            class="w-full h-full cursor-grab active:cursor-grabbing"
+            class="w-full h-full"
+            :class="
+              isTouchDevice && !is3DInteractEnabled
+                ? 'cursor-default'
+                : 'cursor-grab active:cursor-grabbing'
+            "
             role="img"
             aria-label="Interactive 3D i-Assist MCP Ecosystem showing i-TIPS, i-Vision, Physical AI, XR, and shop-floor PLCs"
           />
@@ -2369,25 +2638,96 @@ onUnmounted(() => {
             Interactive 3D CAD Ecosystem requires WebGL support.
           </div>
 
-          <!-- Subtle Top-Right Reset View Control -->
-          <div class="absolute top-3 right-3 z-20 flex items-center">
+          <!-- Top-Left Architecture Mode Pill -->
+          <div class="pointer-events-none absolute top-3 left-3 z-20 hidden sm:inline-flex items-center gap-1.5 rounded-full bg-white/92 backdrop-blur-xs border border-slate-200/90 px-3 py-1 text-[11px] font-semibold text-[#0F172A] shadow-2xs">
+            <span
+              class="w-2 h-2 rounded-full"
+              :class="mode === 'integrated' ? 'bg-[#0D9488] animate-pulse' : 'bg-[#0F172A]'"
+              aria-hidden="true"
+            />
+            <span>
+              {{
+                mode === 'integrated'
+                  ? 'MCP Host Topology · Port-to-Port Bus'
+                  : '5 Independent Local-Loop Islands'
+              }}
+            </span>
+          </div>
+
+          <!-- Top-Right Universal Camera Controls: Touch "Interact 3D", Prev/Next View, Reset View -->
+          <div class="absolute top-3 right-3 z-20 flex items-center gap-1.5">
+            <button
+              v-if="isTouchDevice"
+              type="button"
+              class="min-h-[36px] rounded-lg border px-2.5 py-1 text-[11px] font-semibold shadow-sm transition-colors cursor-pointer"
+              :class="
+                is3DInteractEnabled
+                  ? 'bg-[#2678C5] border-[#2678C5] text-white'
+                  : 'bg-white border-slate-200 text-[#0F172A]'
+              "
+              :aria-pressed="is3DInteractEnabled"
+              @click="toggle3DInteract"
+            >
+              {{ is3DInteractEnabled ? 'Done 3D' : 'Interact 3D' }}
+            </button>
+            <div class="inline-flex items-center rounded-lg bg-white border border-slate-200 shadow-sm overflow-hidden">
+              <button
+                type="button"
+                class="min-h-[36px] min-w-[32px] px-2 text-xs font-bold text-[#334155] hover:bg-slate-100 hover:text-[#0F172A] transition-colors cursor-pointer"
+                aria-label="Previous camera angle"
+                title="Previous View"
+                @click="cycleCameraAngle(-1)"
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                class="min-h-[36px] min-w-[32px] px-2 text-xs font-bold text-[#334155] hover:bg-slate-100 hover:text-[#0F172A] transition-colors border-l border-slate-200 cursor-pointer"
+                aria-label="Next camera angle"
+                title="Next View"
+                @click="cycleCameraAngle(1)"
+              >
+                ›
+              </button>
+            </div>
             <button
               type="button"
-              class="rounded-lg bg-white border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-[#0F172A] hover:border-[#2678C5] hover:text-[#2678C5] shadow-sm transition-colors cursor-pointer"
+              class="min-h-[36px] rounded-lg bg-white border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-[#0F172A] hover:border-[#2678C5] hover:text-[#2678C5] shadow-sm transition-colors cursor-pointer"
               @click="resetCameraView"
             >
               Reset View
             </button>
           </div>
 
-          <!-- 100% Opaque High-Contrast Projected 3D Station & Shop-Floor Labels -->
+          <!-- Active MCP Tool-Call Pathway Badge (Integrated Mode Only) -->
+          <div
+            v-if="mode === 'integrated' && activePathwayBadge.visible"
+            class="pointer-events-none hidden md:flex absolute z-[15] -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 rounded-full bg-[#0F172A]/95 text-white px-2.5 py-1 shadow-lg border border-white/15 whitespace-nowrap transition-all duration-150"
+            :style="{
+              left: `${activePathwayBadge.x.toFixed(1)}%`,
+              top: `${activePathwayBadge.y.toFixed(1)}%`,
+            }"
+          >
+            <span
+              class="w-1.5 h-1.5 rounded-full animate-ping shrink-0"
+              :style="{ backgroundColor: activePathwayBadge.accent }"
+              aria-hidden="true"
+            />
+            <span class="font-mono text-[10px] font-semibold tracking-tight">
+              {{ activePathwayBadge.label }}
+            </span>
+          </div>
+
+          <!-- 100% Opaque High-Contrast Interactive Projected 3D Station & Shop-Floor Labels -->
           <div class="pointer-events-none hidden sm:block absolute inset-0 z-10 overflow-hidden">
-            <div
+            <button
               v-for="lbl in projectedLabels"
               :key="lbl.id"
               v-show="lbl.visible"
-              class="absolute -translate-x-1/2 -translate-y-1/2 transition-transform duration-150"
+              type="button"
+              class="pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 transition-transform duration-150 cursor-pointer bg-transparent border-0 p-0 focus-visible:outline-2 focus-visible:outline-[#2678C5] rounded-xl"
               :style="{ left: `${lbl.x.toFixed(1)}%`, top: `${lbl.y.toFixed(1)}%` }"
+              @click="handleBadgeClick(lbl.id)"
             >
               <!-- Shop Floor Hardware Strip Badges (100% Opaque High-Contrast Dark Ink) -->
               <span
@@ -2396,7 +2736,7 @@ onUnmounted(() => {
                 :class="
                   isNodeHighlighted(lbl.id)
                     ? 'border-[#0F172A] ring-2 ring-[#2678C5]/30 scale-105'
-                    : 'border-slate-200'
+                    : 'border-slate-200 hover:border-slate-400'
                 "
               >
                 <span
@@ -2408,13 +2748,13 @@ onUnmounted(() => {
               </span>
 
               <!-- Primary Platform Station Labels (100% Opaque White Pills + Crisp Pillar Color Indicator) -->
-              <div
+              <span
                 v-else
-                class="rounded-xl px-2.5 py-1 bg-white text-[#0F172A] font-semibold shadow-md border whitespace-nowrap text-center transition-all duration-200"
+                class="block rounded-xl px-2.5 py-1 bg-white text-[#0F172A] font-semibold shadow-md border whitespace-nowrap text-center transition-all duration-200"
                 :class="
                   isNodeHighlighted(lbl.id)
                     ? 'border-[#0F172A] shadow-lg scale-[1.04]'
-                    : 'border-slate-200'
+                    : 'border-slate-200 hover:border-slate-400'
                 "
                 :style="
                   isNodeHighlighted(lbl.id)
@@ -2422,7 +2762,7 @@ onUnmounted(() => {
                     : undefined
                 "
               >
-                <div class="inline-flex items-center justify-center gap-1.5">
+                <span class="inline-flex items-center justify-center gap-1.5">
                   <span
                     class="w-2 h-2 rounded-full shrink-0"
                     :style="{ backgroundColor: lbl.accent }"
@@ -2431,17 +2771,17 @@ onUnmounted(() => {
                   <span class="font-display text-[11px] font-bold leading-tight text-[#0F172A]">
                     {{ lbl.title }}
                   </span>
-                </div>
+                </span>
                 <span class="block font-sans text-[9.5px] font-semibold leading-tight text-[#334155]">
                   {{ lbl.subtitle }}
                 </span>
-              </div>
-            </div>
+              </span>
+            </button>
           </div>
         </div>
 
-        <!-- RIGHT 35%: Interactive MCP Command Panel / Standalone Deployment Breakdown -->
-        <div class="w-full lg:w-[35%] border-t lg:border-t-0 lg:border-l border-slate-200 bg-white p-4 sm:p-6 flex flex-col justify-between gap-4">
+        <!-- RIGHT 32%: Interactive MCP Command Panel / Standalone Deployment Breakdown -->
+        <div class="w-full lg:w-[32%] border-t lg:border-t-0 lg:border-l border-slate-200 bg-white p-4 sm:p-5 xl:p-6 flex flex-col justify-between gap-4">
           <!-- INTEGRATED MODE: 4 Clickable Real-World i-Assist MCP Commands + Dark-Slate Response Bar -->
           <template v-if="mode === 'integrated'">
             <div class="space-y-3.5">

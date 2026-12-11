@@ -57,10 +57,16 @@ const stageH = ref(typeof window !== 'undefined' ? window.innerHeight : 900);
 const viewportAspect = computed(() =>
   stageH.value > 0 ? Math.max(0.42, Math.min(2.8, stageW.value / stageH.value)) : 16 / 9,
 );
-const isPortraitViewport = computed(() => viewportAspect.value < 1.12);
+const isShortLandscape = computed(
+  () => stageH.value <= 540 && stageW.value > stageH.value,
+);
+const isPortraitViewport = computed(
+  () => !isShortLandscape.value && viewportAspect.value < 1.05,
+);
 
 const xrScrollProgress = ref(0);
 const xrExpansion = ref(0);
+const xrHudOpacity = ref(0);
 const xrCameraProgress = ref(0.08);
 const restHoverY = ref(0);
 
@@ -96,6 +102,16 @@ function updateViewportDimensions(): void {
   }
 }
 
+function easeInOutSine(t: number): number {
+  const x = Math.max(0, Math.min(1, t));
+  return -(Math.cos(Math.PI * x) - 1) / 2;
+}
+
+function easeInOutPower2(t: number): number {
+  const x = Math.max(0, Math.min(1, t));
+  return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+}
+
 function easeInOutCubic(t: number): number {
   const x = Math.max(0, Math.min(1, t));
   return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
@@ -103,29 +119,33 @@ function easeInOutCubic(t: number): number {
 
 /**
  * Pixel-Locked Meta Quest Interior Visor Transform (Shared Identically by ClipPath & Layered Visor SVG):
- * - Desktop: Resting cleanly on right half -> glides to center & zooms (1x -> 3.35x) onto eyes -> full 100vw x 100svh
- * - Mobile Portrait: Resting cleanly in lower half below borderless copy -> centers & zooms onto eyes -> full 100vw x 100svh
+ * - Desktop / Tablet Landscape / 4K LED: Resting cleanly on right half -> glides to center & zooms onto eyes -> full 100vw x 100svh
+ * - Short Landscape Phone: Compact side-by-side split inside 100svh
+ * - Portrait Phone: Visual-on-top resting cleanly in upper zone (below safe-area header), copy cleanly below
  */
 const visorLayout = computed(() => {
   const raw = Math.max(0, Math.min(1, xrExpansion.value));
-  const e = easeInOutCubic(raw);
+  const e = easeInOutPower2(raw);
   const w = Math.max(320, stageW.value);
   const h = Math.max(320, stageH.value);
   const portrait = isPortraitViewport.value;
+  const shortLand = isShortLandscape.value;
 
   // True aspect-preserving base scale so the Meta Quest silhouette never stretches or distorts
   const baseWidth = portrait
-    ? Math.min(w * 0.94, h * 0.56)
-    : Math.min(w * 0.47, h * 0.88, 670);
+    ? Math.min(w * 0.92, h * 0.52)
+    : shortLand
+      ? Math.min(w * 0.44, h * 0.78)
+      : Math.min(w * 0.46, h * 0.84, 920);
   const baseScale = baseWidth / 800;
 
-  // Dramatic "Put-On / Take-Off" zoom curve (1.0x -> 3.35x toward viewer)
-  const zoomFactor = 1 + Math.pow(e, 1.28) * 2.35;
+  // Dramatic "Put-On / Take-Off" zoom curve (1.0x -> 3.4x toward viewer)
+  const zoomFactor = 1 + Math.pow(e, 1.26) * 2.4;
   const scale = baseScale * zoomFactor;
 
-  const restCx = portrait ? w * 0.5 : w * 0.72;
-  const restCy = portrait ? h * 0.72 : h * 0.52;
-  const centerT = easeInOutCubic(Math.min(1, raw * 1.18));
+  const restCx = portrait ? w * 0.5 : shortLand ? w * 0.73 : w * 0.72;
+  const restCy = portrait ? Math.max(150, h * 0.32) : shortLand ? h * 0.54 : h * 0.52;
+  const centerT = easeInOutSine(Math.min(1, raw * 1.15));
 
   const cx = restCx + (w * 0.5 - restCx) * centerT;
   const cy = restCy + (h * 0.5 - restCy) * centerT + restHoverY.value * (1 - e);
@@ -142,8 +162,8 @@ const visorLayout = computed(() => {
   const mergeH = mergeT > 0.001 ? startMergeH + (h * 1.16 - startMergeH) * mergeT : 0;
   const mergeR = Math.max(0, Math.min(mergeW, mergeH) * 0.44 * (1 - Math.pow(mergeT, 1.35)));
 
-  // Fade the headset frame smoothly around your peripheral vision as it meets your face (e: 0.46 -> 0.86)
-  const frameOpacity = raw < 0.46 ? 1 : Math.max(0, 1 - easeInOutCubic((raw - 0.46) / 0.4));
+  // Fade the headset frame smoothly around your peripheral vision as it meets your face (raw: 0.46 -> 0.86)
+  const frameOpacity = raw < 0.46 ? 1 : Math.max(0, 1 - easeInOutSine((raw - 0.46) / 0.4));
 
   return {
     tx,
@@ -174,12 +194,16 @@ const xrClipLayerStyle = computed<CSSProperties>(() => {
 });
 
 /**
- * Meta Quest "Put-On / Take-Off" Scroll Choreography (Frame-Damped 0.05 at 60fps):
- *   0.00 -> 0.14 : Resting view — borderless XR text on left, realistic Meta Quest interior visor on right
- *   0.14 -> 0.22 : Borderless left text smoothly fades out (opacity -> 0) before lenses expand
- *   0.22 -> 0.38 : Smooth put-on headset zoom centering & scaling into full 100vw x 100svh
- *   0.38 -> 0.76 : Extended full-screen VR walkthrough hold (generous dwell time to look around & switch modes)
- *   0.76 -> 0.94 : Slow, smooth take-off exit pulling visor back out & fading borderless XR text cleanly back in
+ * Meta Quest "Put-On / Take-Off" Scroll Choreography with Generous 30% Exit Phase:
+ *   0.00 -> 0.10 : Resting view — borderless XR text + Meta Quest interior visor
+ *   0.10 -> 0.17 : Borderless copy smoothly fades out before put-on zoom
+ *   0.17 -> 0.32 : Smooth put-on headset zoom into full 100vw x 100svh (power2.inOut)
+ *   0.29 -> 0.36 : High-contrast bottom mode dock & spatial HUD fade in cleanly
+ *   0.32 -> 0.66 : Extended full-screen VR walkthrough hold (look around & switch modes)
+ *   0.66 -> 0.96 : 30% Slow, Gradual 3-Stage Exit Transition:
+ *                  (1) 0.66 -> 0.74: Bottom mode dock & HUD gently fade out FIRST
+ *                  (2) 0.72 -> 0.94: Full-screen 3D plant scales & pulls back smoothly into dual-lens visor
+ *                  (3) 0.86 -> 0.96: Borderless XR copy fades cleanly back in; 0.96 -> 1.00 calm settle before release
  */
 const xrNarrativeStyle = computed<CSSProperties>(() => {
   if (!useStickyExperience.value) return {};
@@ -189,20 +213,20 @@ const xrNarrativeStyle = computed<CSSProperties>(() => {
   let opacity = 1;
   let shift = 0;
 
-  if (p <= 0.14) {
+  if (p <= 0.1) {
     opacity = 1;
     shift = 0;
-  } else if (p < 0.22) {
-    const t = easeInOutCubic((p - 0.14) / 0.08);
+  } else if (p < 0.17) {
+    const t = easeInOutSine((p - 0.1) / 0.07);
     opacity = 1 - t;
-    shift = -t * 18;
-  } else if (p < 0.84) {
+    shift = -t * 16;
+  } else if (p < 0.86) {
     opacity = 0;
-    shift = -18;
-  } else if (p < 0.94) {
-    const t = easeInOutCubic((p - 0.84) / 0.1);
+    shift = -16;
+  } else if (p < 0.96) {
+    const t = easeInOutSine((p - 0.86) / 0.1);
     opacity = t;
-    shift = -(1 - t) * 18;
+    shift = -(1 - t) * 16;
   } else {
     opacity = 1;
     shift = 0;
@@ -221,7 +245,7 @@ const xrNarrativeStyle = computed<CSSProperties>(() => {
 
 function jumpToXrExpanded(): void {
   if (useStickyExperience.value && xrTrackRef.value) {
-    const targetY = getStickyTrackScrollY(xrTrackRef.value, 0.56);
+    const targetY = getStickyTrackScrollY(xrTrackRef.value, 0.48);
     scrollToTarget(targetY, { offset: 0, duration: 0.95 });
   } else {
     xrVisualRef.value?.openFullscreen();
@@ -261,44 +285,56 @@ onMounted(() => {
   useStickyExperience.value = true;
   updateViewportDimensions();
 
-  // Smooth frame-damped scroll interpolation (0.05 per 60fps frame)
+  // Scrubbed smooth scroll interpolation (GSAP scrub: 1.15 + gentle frame damping for silky slow exit)
   let targetProgress = 0;
   let smoothedProgress = 0;
 
   const computeExpansionFromProgress = (p: number): number => {
-    if (p <= 0.22) return 0;
-    if (p < 0.38) return easeInOutCubic((p - 0.22) / 0.16);
-    if (p <= 0.76) return 1;
-    if (p < 0.94) return 1 - easeInOutCubic((p - 0.76) / 0.18);
+    if (p <= 0.17) return 0;
+    if (p < 0.32) return easeInOutPower2((p - 0.17) / 0.15);
+    if (p <= 0.72) return 1;
+    if (p < 0.94) return 1 - easeInOutPower2((p - 0.72) / 0.22);
+    return 0;
+  };
+
+  // Stage 1 of Exit (0.66 -> 0.74): Gently fade out bottom mode dock & HUD BEFORE lens pull-out begins
+  const computeHudOpacityFromProgress = (p: number): number => {
+    if (p <= 0.29) return 0;
+    if (p < 0.36) return easeInOutSine((p - 0.29) / 0.07);
+    if (p <= 0.66) return 1;
+    if (p < 0.74) return 1 - easeInOutSine((p - 0.66) / 0.08);
     return 0;
   };
 
   const computeCameraFromProgress = (p: number): number => {
-    if (p <= 0.22) return 0.08 + (p / 0.22) * 0.1;
-    if (p < 0.38) return 0.18 + easeInOutCubic((p - 0.22) / 0.16) * 0.32;
-    if (p <= 0.76) return 0.5 + ((p - 0.38) / 0.38) * 0.4;
-    if (p < 0.94) return 0.9 - easeInOutCubic((p - 0.76) / 0.18) * 0.72;
-    return 0.18 - ((p - 0.94) / 0.06) * 0.04;
+    if (p <= 0.17) return 0.08 + (p / 0.17) * 0.09;
+    if (p < 0.32) return 0.17 + easeInOutSine((p - 0.17) / 0.15) * 0.33;
+    if (p <= 0.72) return 0.5 + ((p - 0.32) / 0.4) * 0.4;
+    if (p < 0.94) return 0.9 - easeInOutSine((p - 0.72) / 0.22) * 0.74;
+    return 0.16 - ((p - 0.94) / 0.06) * 0.04;
   };
 
   tickerFn = (time: number, deltaTime: number) => {
     const frames = Math.min(2.5, Math.max(0.25, deltaTime / 16.6667));
-    const baseDamp = 0.05;
+    // Slightly gentler damping during the 30% exit window so reverse pull-out feels ultra-cinematic
+    const inExitWindow = smoothedProgress >= 0.64;
+    const baseDamp = inExitWindow ? 0.042 : 0.052;
     const alpha = 1 - Math.pow(1 - baseDamp, frames);
     const diff = targetProgress - smoothedProgress;
 
-    if (Math.abs(diff) > 0.00025) {
+    if (Math.abs(diff) > 0.0002) {
       smoothedProgress += diff * alpha;
     } else {
       smoothedProgress = targetProgress;
     }
 
     // Gentle weightless headset float while resting (damps cleanly to 0 during put-on zoom)
-    restHoverY.value = Math.sin(time * 1.45) * 3.5;
+    restHoverY.value = Math.sin(time * 1.45) * 3.2;
 
     const exp = computeExpansionFromProgress(smoothedProgress);
     xrScrollProgress.value = smoothedProgress;
     xrExpansion.value = exp;
+    xrHudOpacity.value = computeHudOpacityFromProgress(smoothedProgress);
     xrCameraProgress.value = computeCameraFromProgress(smoothedProgress);
     setXrFullScreenActive(exp >= 0.72);
   };
@@ -309,6 +345,7 @@ onMounted(() => {
     trigger: trackEl,
     start: 'top top',
     end: 'bottom bottom',
+    scrub: 1.15,
     pin: false,
     invalidateOnRefresh: true,
     onUpdate: (self) => {
@@ -343,12 +380,12 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <!-- XR (Extended Reality) — Authentic Meta Quest Dual-Lens Immersion (Desktop 360vh + Mobile 300svh) -->
+  <!-- XR (Extended Reality) — Authentic Meta Quest Dual-Lens Immersion (Desktop 440vh + Mobile 380svh for Slow 30% Exit) -->
   <div
     id="xr"
     ref="xrTrackRef"
     class="scroll-mt-20 relative bg-[#0B111E] overflow-x-clip"
-    :class="useStickyExperience ? 'h-[300svh] lg:h-[360vh]' : 'py-10 md:py-20'"
+    :class="useStickyExperience ? 'h-[380svh] lg:h-[440vh]' : 'py-10 md:py-20'"
   >
     <!-- Hidden Pixel-Exact SVG ClipPath Driving Realistic Curved Pancake Lenses + Seamless Full-Screen Merge -->
     <svg
@@ -375,11 +412,11 @@ onUnmounted(() => {
       </defs>
     </svg>
 
-    <!-- Unified Sticky Meta Quest Interior Visor "Put-On / Take-Off" Immersion (Desktop & Mobile) -->
+    <!-- Unified Sticky Meta Quest Interior Visor "Put-On / Take-Off" Immersion (100svh Full-Bleed Everywhere) -->
     <div
       v-if="useStickyExperience"
       ref="xrStickyRef"
-      class="relative w-full bg-[#0B111E] sticky top-0 h-[100svh] lg:h-screen overflow-clip z-20"
+      class="relative w-full bg-[#0B111E] sticky top-0 h-[100svh] min-h-[100svh] overflow-clip z-20"
     >
       <div class="relative w-full h-full bg-[#0B111E]">
         <!-- Subtle Ambient Radial Depth Glow Behind Visor -->
@@ -387,22 +424,29 @@ onUnmounted(() => {
           class="pointer-events-none absolute inset-0 z-0"
           :style="{
             background: isPortraitViewport
-              ? 'radial-gradient(circle at 50% 72%, rgba(38, 120, 197, 0.22) 0%, rgba(11, 17, 30, 0) 60%)'
+              ? 'radial-gradient(circle at 50% 32%, rgba(38, 120, 197, 0.24) 0%, rgba(11, 17, 30, 0) 58%)'
               : 'radial-gradient(circle at 72% 52%, rgba(38, 120, 197, 0.2) 0%, rgba(11, 17, 30, 0) 58%)',
           }"
           aria-hidden="true"
         />
 
-        <!-- Completely Borderless XR Editorial Copy Directly on #0B111E (Zero Box, Zero Card Border, Zero Tilt) -->
+        <!-- Completely Borderless XR Editorial Copy Directly on #0B111E (Visual-on-Top on Portrait Phones, Side-by-Side on Landscape/Desktop) -->
         <div class="taikisha-container relative h-full pointer-events-none z-30">
           <div
             class="absolute"
             :class="
               isPortraitViewport
-                ? 'top-[76px] inset-x-5 sm:inset-x-8 space-y-3'
-                : 'left-8 xl:left-16 top-1/2 w-[42%] max-w-[500px] space-y-5'
+                ? 'inset-x-5 sm:inset-x-8 space-y-2.5 sm:space-y-3.5'
+                : isShortLandscape
+                  ? 'left-5 top-1/2 w-[45%] max-w-[440px] space-y-2'
+                  : 'left-8 xl:left-16 top-1/2 w-[42%] max-w-[540px] space-y-5'
             "
-            :style="xrNarrativeStyle"
+            :style="[
+              xrNarrativeStyle,
+              isPortraitViewport
+                ? { bottom: 'calc(1.25rem + env(safe-area-inset-bottom, 0px))' }
+                : {},
+            ]"
           >
             <p class="font-sans text-xs sm:text-sm font-semibold uppercase tracking-[0.14em] text-[#38BDF8]">
               01 · EXTENDED REALITY
@@ -416,14 +460,17 @@ onUnmounted(() => {
             />
 
             <p
-              class="text-[#E2E8F0] leading-[1.6] text-sm sm:text-base lg:text-lg"
-              :class="isPortraitViewport ? 'line-clamp-2' : ''"
+              class="text-[#E2E8F0] leading-[1.58] text-fluid-body"
+              :class="isPortraitViewport || isShortLandscape ? 'line-clamp-2' : ''"
             >
               {{ xrSentence }}
             </p>
 
             <!-- 3 Minimal Keyword Chips -->
-            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar sm:flex-wrap pt-0.5">
+            <div
+              v-if="!isShortLandscape"
+              class="flex items-center gap-2 overflow-x-auto no-scrollbar sm:flex-wrap pt-0.5"
+            >
               <span
                 v-for="chip in xrChips"
                 :key="chip"
@@ -438,7 +485,7 @@ onUnmounted(() => {
             <div class="pt-1 flex flex-wrap items-center gap-2.5 sm:gap-3.5">
               <RouterLink
                 :to="xrMod.routePath"
-                class="group inline-flex items-center justify-center gap-2 min-h-[40px] sm:min-h-[46px] px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-[#2678C5] text-white text-xs sm:text-sm font-semibold shadow-sm hover:bg-[#1D62A3] hover:-translate-y-0.5 transition-all duration-200"
+                class="group inline-flex items-center justify-center gap-2 min-h-[44px] px-3.5 py-2 sm:px-5 sm:py-2.5 rounded-xl bg-[#2678C5] text-white text-xs sm:text-sm font-semibold shadow-sm hover:bg-[#1D62A3] hover:-translate-y-0.5 transition-all duration-200"
               >
                 <ScrambleText text="Explore More" />
                 <span class="inline-block transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true">→</span>
@@ -446,7 +493,7 @@ onUnmounted(() => {
 
               <button
                 type="button"
-                class="inline-flex items-center gap-2 min-h-[40px] sm:min-h-[46px] px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-white/[0.08] border border-white/25 text-white text-xs sm:text-sm font-semibold hover:bg-white/[0.15] hover:border-[#38BDF8] transition-colors cursor-pointer"
+                class="inline-flex items-center gap-2 min-h-[44px] px-3.5 py-2 sm:px-5 sm:py-2.5 rounded-xl bg-white/[0.08] border border-white/25 text-white text-xs sm:text-sm font-semibold hover:bg-white/[0.15] hover:border-[#38BDF8] transition-colors cursor-pointer"
                 @click="jumpToXrExpanded"
               >
                 <span>Enter Walkthrough</span>
@@ -465,6 +512,7 @@ onUnmounted(() => {
               ref="xrVisualRef"
               :scroll-progress="xrCameraProgress"
               :expansion="xrExpansion"
+              :hud-opacity="xrHudOpacity"
               :clip-mode="true"
               :portrait-mode="isPortraitViewport"
             />

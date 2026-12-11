@@ -3,6 +3,8 @@ import { onMounted, onUnmounted, reactive, ref } from 'vue';
 import * as THREE from 'three';
 import {
   detectWebGLSupport,
+  getMaxTextureAnisotropy,
+  getRecommendedPixelRatio,
   prefersReducedMotionNow,
 } from '@/composables/useWebGLSupport';
 
@@ -141,7 +143,8 @@ let resizeObserver: ResizeObserver | null = null;
 let intersectionObserver: IntersectionObserver | null = null;
 let rafId: number | null = null;
 let isVisible = true;
-let disposed = false;
+let sceneDisposed = true;
+let componentUnmounted = false;
 let isCompactViewport = false;
 
 let fieldGroup: THREE.Group | null = null;
@@ -299,11 +302,13 @@ function createGlowSpriteTexture(coreHex: string, midHex: string, outerRgba: str
  */
 function createPillarAppIconTexture(spec: ConstellationPillar): THREE.CanvasTexture {
   const size = 256;
+  const hiRes = 1024;
   const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
+  canvas.width = hiRes;
+  canvas.height = hiRes;
   const ctx = canvas.getContext('2d');
   if (ctx) {
+    ctx.scale(hiRes / size, hiRes / size);
     ctx.clearRect(0, 0, size, size);
     const cx = size / 2;
     const cy = size / 2;
@@ -469,7 +474,9 @@ function createPillarAppIconTexture(spec: ConstellationPillar): THREE.CanvasText
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.minFilter = THREE.LinearFilter;
+  tex.anisotropy = getMaxTextureAnisotropy(renderer);
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
   tex.needsUpdate = true;
   return tex;
@@ -1444,7 +1451,50 @@ function updateScene(t: number, dt: number): void {
   }
 }
 
+function unmountThree(): void {
+  sceneDisposed = true;
+  if (rafId !== null) {
+    window.cancelAnimationFrame(rafId);
+    rafId = null;
+  }
+  resizeObserver?.disconnect();
+  resizeObserver = null;
+  if (scene) disposeScene(scene);
+  sonarRingGeo?.dispose();
+  sonarRingGeo = null;
+  renderer?.dispose();
+  if (renderer?.domElement?.parentNode) {
+    renderer.domElement.parentNode.removeChild(renderer.domElement);
+  }
+  renderer = null;
+  scene = null;
+  camera = null;
+  fieldGroup = null;
+  waveGroup = null;
+  networkGroup = null;
+  starDustPoints = null;
+  pointsGeo = null;
+  linesGeo = null;
+  cursorWebGeo = null;
+  cursorHaloSprite = null;
+  cursorRingMesh = null;
+  cursorArcLine = null;
+  cursorArcGeo = null;
+  cursorArcMat = null;
+  cursorArcPulse = null;
+  activeSonars.length = 0;
+  pillarNodes.length = 0;
+  pairArcs.length = 0;
+  baseCoords.length = 0;
+  lineIndexPairs.length = 0;
+  nearestBuf.length = 0;
+  hoveredPillarIdx.value = null;
+  isDraggingActive.value = false;
+  pointerDown = false;
+}
+
 function initThree(): void {
+  if (componentUnmounted || renderer) return;
   const mount = canvasMountRef.value;
   if (!mount) return;
 
@@ -1454,6 +1504,7 @@ function initThree(): void {
   }
 
   try {
+    sceneDisposed = false;
     const width = Math.max(1, mount.clientWidth || window.innerWidth);
     const height = Math.max(1, mount.clientHeight || 720);
 
@@ -1466,14 +1517,22 @@ function initThree(): void {
     key.position.set(8, 12, 10);
     scene.add(key);
 
-    camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 100);
+    const computeResponsiveFov = (w: number, h: number): number => {
+      const aspect = w / Math.max(1, h);
+      if (aspect < 0.72) return 48;
+      if (aspect < 1.05) return 44;
+      if (aspect > 2.15) return 35;
+      return 40;
+    };
+
+    camera = new THREE.PerspectiveCamera(computeResponsiveFov(width, height), width / height, 0.1, 100);
 
     renderer = new THREE.WebGLRenderer({
       antialias: true,
       alpha: true,
       powerPreference: 'high-performance',
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(getRecommendedPixelRatio());
     renderer.setSize(width, height, false);
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
@@ -1489,9 +1548,12 @@ function initThree(): void {
     const applyCameraOrbit = () => {
       if (!camera) return;
       const w = mount.clientWidth || window.innerWidth;
+      const h = Math.max(1, mount.clientHeight || window.innerHeight);
+      const aspect = w / h;
       if (isCompactViewport) {
         orbitTarget.set(0.0, 0.75, -0.2);
-        const compactDist = w < 440 ? 12.2 : 10.6;
+        const aspectFactor = aspect < 0.75 ? 1.12 : aspect > 1.5 ? 0.92 : 1.0;
+        const compactDist = (w < 440 ? 12.2 : 10.6) * aspectFactor;
         const az = smoothNx * 0.14 - smoothDragYaw;
         const el = Math.max(0.14, Math.min(0.68, 0.24 - smoothNy * 0.08 + smoothDragPitch));
         camera.position.set(
@@ -1500,8 +1562,8 @@ function initThree(): void {
           orbitTarget.z + Math.cos(az) * Math.cos(el) * compactDist,
         );
       } else {
-        orbitTarget.set(1.9, 0.65, -0.6);
-        const orbitRadius = 15.6;
+        orbitTarget.set(aspect > 2.1 ? 2.25 : 1.9, 0.65, -0.6);
+        const orbitRadius = aspect > 2.1 ? 14.6 : 15.6;
         const az = -0.16 + smoothNx * 0.18 - smoothDragYaw;
         const el = Math.max(0.14, Math.min(0.84, 0.34 - smoothNy * 0.11 + smoothDragPitch));
         camera.position.set(
@@ -1519,34 +1581,25 @@ function initThree(): void {
 
     resizeObserver = new ResizeObserver((entries) => {
       const entry = entries[0];
-      if (!entry || !camera || !renderer || !scene || disposed) return;
+      if (!entry || !camera || !renderer || !scene || sceneDisposed) return;
       const w = Math.max(1, Math.floor(entry.contentRect.width));
       const h = Math.max(1, Math.floor(entry.contentRect.height));
       applyResponsiveNetworkLayout(w);
+      camera.fov = computeResponsiveFov(w, h);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       applyCameraOrbit();
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(getRecommendedPixelRatio());
       renderer.setSize(w, h, false);
       renderer.render(scene, camera);
     });
     resizeObserver.observe(mount);
 
-    if (hostRef.value && typeof IntersectionObserver !== 'undefined') {
-      intersectionObserver = new IntersectionObserver(
-        (entries) => {
-          isVisible = entries[0]?.isIntersecting ?? true;
-        },
-        { threshold: 0.02 },
-      );
-      intersectionObserver.observe(hostRef.value);
-    }
-
     const reduced = prefersReducedMotionNow();
     const clock = new THREE.Clock();
 
     const animate = () => {
-      if (disposed) return;
+      if (sceneDisposed) return;
       rafId = window.requestAnimationFrame(animate);
       if (!isVisible || !renderer || !scene || !camera) return;
 
@@ -1577,35 +1630,59 @@ function initThree(): void {
 }
 
 onMounted(() => {
-  initThree();
+  componentUnmounted = false;
+  if (!detectWebGLSupport()) {
+    webglSupported.value = false;
+    return;
+  }
+
   if (typeof window !== 'undefined') {
     window.addEventListener('pointerup', onPointerUp, { passive: true });
+  }
+
+  if (hostRef.value && typeof IntersectionObserver !== 'undefined') {
+    intersectionObserver = new IntersectionObserver(
+      (entries) => {
+        const nearViewport = entries[0]?.isIntersecting ?? true;
+        isVisible = nearViewport;
+        if (nearViewport) {
+          if (!renderer) initThree();
+        } else if (renderer) {
+          unmountThree();
+        }
+      },
+      { rootMargin: '400px 0px', threshold: 0.01 },
+    );
+    intersectionObserver.observe(hostRef.value);
+
+    // Mount immediately if already within initial viewport buffer (prevents first-frame flash)
+    const rect = hostRef.value.getBoundingClientRect();
+    const vh = window.innerHeight || 900;
+    if (rect.bottom >= -400 && rect.top <= vh + 400) {
+      isVisible = true;
+      initThree();
+    }
+  } else {
+    isVisible = true;
+    initThree();
   }
 });
 
 onUnmounted(() => {
-  disposed = true;
+  componentUnmounted = true;
   if (typeof window !== 'undefined') {
     window.removeEventListener('pointerup', onPointerUp);
   }
-  if (rafId !== null) window.cancelAnimationFrame(rafId);
-  resizeObserver?.disconnect();
   intersectionObserver?.disconnect();
-  if (scene) disposeScene(scene);
-  renderer?.dispose();
-  if (renderer?.domElement?.parentNode) {
-    renderer.domElement.parentNode.removeChild(renderer.domElement);
-  }
-  activeSonars.length = 0;
-  pillarNodes.length = 0;
-  pairArcs.length = 0;
+  intersectionObserver = null;
+  unmountThree();
 });
 </script>
 
 <template>
   <div
     ref="hostRef"
-    class="relative w-full h-full select-none overflow-hidden bg-[#0B111E] touch-pan-y lg:touch-none"
+    class="relative w-full h-full select-none overflow-hidden bg-[#0B111E] touch-pan-y"
     :class="
       hoveredPillarIdx !== null
         ? 'cursor-pointer'

@@ -1,5 +1,6 @@
 export {
   destroyLenisScroll,
+  forceScrollToTopImmediate,
   getStickyTrackScrollY,
   initLenisScroll,
   pauseLenisScroll,

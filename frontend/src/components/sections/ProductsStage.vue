@@ -98,14 +98,41 @@ const stageProducts = computed<ProductMinimalSpec[]>(() => {
 });
 
 const stickyTrackRef = ref<HTMLElement | null>(null);
+const stickyStageRef = ref<HTMLElement | null>(null);
 const activeProductId = ref<MorphProductId>('i-tips');
 const scrubProgress = ref(0);
 const useStickyStage = ref(!prefersReducedMotionNow());
-const isDesktopViewport = ref(typeof window !== 'undefined' ? window.innerWidth >= 1024 : true);
+const stageWidth = ref(typeof window !== 'undefined' ? window.innerWidth : 1440);
+const stageHeight = ref(typeof window !== 'undefined' ? window.innerHeight : 900);
+
+const stageAspect = computed(() =>
+  stageHeight.value > 0 ? stageWidth.value / stageHeight.value : 16 / 9,
+);
+// Short landscape phones (<= 540px tall in landscape) get a compact 1.1fr / 1fr split inside 100svh
+const isShortLandscape = computed(
+  () => stageHeight.value <= 540 && stageWidth.value > stageHeight.value,
+);
+// Desktop & landscape/unfolded tablets/foldables switch live via ResizeObserver without reload
+const useTwoColumnLayout = computed(
+  () =>
+    !isShortLandscape.value &&
+    (stageWidth.value >= 1024 || (stageWidth.value >= 740 && stageAspect.value >= 1.15)),
+);
 
 let stickyTrigger: ScrollTrigger | null = null;
-let desktopMql: MediaQueryList | null = null;
+let stageResizeObserver: ResizeObserver | null = null;
 const cleanups: Array<() => void> = [];
+
+function syncStageDimensions(): void {
+  const el = stickyStageRef.value;
+  if (el && el.clientWidth > 0 && el.clientHeight > 0) {
+    stageWidth.value = el.clientWidth;
+    stageHeight.value = el.clientHeight;
+  } else if (typeof window !== 'undefined') {
+    stageWidth.value = window.innerWidth;
+    stageHeight.value = window.innerHeight;
+  }
+}
 
 const activeSpec = computed<ProductMinimalSpec>(
   () => stageProducts.value.find((p) => p.id === activeProductId.value) ?? stageProducts.value[0],
@@ -143,15 +170,25 @@ onMounted(() => {
     cleanups.push(unregister);
   }
 
+  syncStageDimensions();
   if (typeof window !== 'undefined') {
-    desktopMql = window.matchMedia('(min-width: 1024px)');
-    isDesktopViewport.value = desktopMql.matches;
-    const onDesktopChange = (e: MediaQueryListEvent) => {
-      isDesktopViewport.value = e.matches;
-      void nextTick(() => ScrollTrigger.refresh());
-    };
-    desktopMql.addEventListener('change', onDesktopChange);
-    cleanups.push(() => desktopMql?.removeEventListener('change', onDesktopChange));
+    window.addEventListener('resize', syncStageDimensions, { passive: true });
+    window.addEventListener('orientationchange', syncStageDimensions, { passive: true });
+    cleanups.push(() => {
+      window.removeEventListener('resize', syncStageDimensions);
+      window.removeEventListener('orientationchange', syncStageDimensions);
+    });
+  }
+
+  if (stickyStageRef.value && typeof ResizeObserver !== 'undefined') {
+    stageResizeObserver = new ResizeObserver(() => {
+      syncStageDimensions();
+    });
+    stageResizeObserver.observe(stickyStageRef.value);
+    cleanups.push(() => {
+      stageResizeObserver?.disconnect();
+      stageResizeObserver = null;
+    });
   }
 
   if (prefersReducedMotionNow() || !stickyTrackRef.value) {
@@ -203,15 +240,132 @@ onUnmounted(() => {
       class="relative bg-[#F4F7FB]"
       :class="useStickyStage ? 'h-[240svh] lg:h-[380vh]' : ''"
     >
-      <!-- Unified In-Place Sticky Single-Viewport Switcher (Mobile 100svh + Desktop 100vh) -->
+      <!-- Unified In-Place Sticky Single-Viewport Switcher (100svh across Phones, Foldables, Tablets, Laptops & 4K LEDs) -->
       <div
         v-if="useStickyStage"
-        class="w-full bg-[#F4F7FB] sticky top-0 h-[100svh] lg:h-screen flex items-center pt-16 pb-3 lg:pt-16 lg:pb-4 overflow-x-clip"
+        ref="stickyStageRef"
+        class="w-full bg-[#F4F7FB] sticky top-0 h-[100svh] flex items-center overflow-x-clip"
+        :style="{
+          paddingTop: isShortLandscape
+            ? 'calc(3.75rem + env(safe-area-inset-top, 0px))'
+            : 'calc(4.25rem + env(safe-area-inset-top, 0px))',
+          paddingBottom: isShortLandscape
+            ? 'max(0.5rem, env(safe-area-inset-bottom, 0px))'
+            : 'max(0.75rem, env(safe-area-inset-bottom, 0px))',
+        }"
       >
         <div class="taikisha-container w-full relative z-10">
-          <!-- MOBILE / TABLET (< 1024px): Compact Viewport-Fitted In-Place Layout -->
-          <div v-if="!isDesktopViewport" class="flex flex-col gap-2.5 sm:gap-3.5">
-            <!-- Top Clickable Compact Segmented Tabs (Scroll OR Tap to Switch In Place) -->
+          <!-- SHORT LANDSCAPE PHONES (<= 540px height, landscape): Compact 1.1fr / 1fr Split Inside 100svh -->
+          <div
+            v-if="isShortLandscape"
+            class="grid grid-cols-[1.1fr_1fr] gap-3.5 items-center"
+          >
+            <!-- Left 1.1fr: Compact Visual Viewport -->
+            <div class="relative w-full h-[clamp(210px,68svh,360px)]">
+              <div
+                class="h-full transition-all duration-400"
+                :class="
+                  activeProductId === 'i-tips'
+                    ? 'relative z-20 opacity-100 scale-100 pointer-events-auto'
+                    : 'absolute inset-0 z-10 opacity-0 scale-[0.985] pointer-events-none'
+                "
+                :aria-hidden="activeProductId !== 'i-tips'"
+              >
+                <TipsScadaConsole />
+              </div>
+
+              <div
+                class="h-full transition-all duration-400"
+                :class="
+                  activeProductId !== 'i-tips'
+                    ? 'relative z-20 opacity-100 scale-100 pointer-events-auto'
+                    : 'absolute inset-0 z-10 opacity-0 scale-[0.985] pointer-events-none'
+                "
+                :aria-hidden="activeProductId === 'i-tips'"
+              >
+                <ProductsMorph3D
+                  :active-product="activeProductId"
+                  :scrub-progress="scrubProgress"
+                />
+              </div>
+            </div>
+
+            <!-- Right 1fr: Compact Tabs + Copy + CTA -->
+            <div class="flex flex-col gap-2 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <nav
+                  aria-label="Product showcase tabs"
+                  class="inline-flex items-center rounded-xl bg-white border border-slate-200 p-0.5 shadow-2xs gap-0.5"
+                >
+                  <button
+                    v-for="prod in stageProducts"
+                    :key="`land-tab-${prod.id}`"
+                    type="button"
+                    class="min-h-[34px] px-2.5 py-1 rounded-lg font-display text-[11px] font-bold transition-all duration-200 whitespace-nowrap"
+                    :style="
+                      activeProductId === prod.id
+                        ? { backgroundColor: prod.accent, color: '#FFFFFF' }
+                        : { color: '#475569' }
+                    "
+                    :aria-current="activeProductId === prod.id ? 'step' : undefined"
+                    @click="jumpToProduct(prod.id)"
+                  >
+                    {{ prod.name }}
+                  </button>
+                </nav>
+                <span class="font-sans text-[11px] font-semibold text-[#475569] tabular-nums shrink-0">
+                  {{ activeSpec.index }}/03
+                </span>
+              </div>
+
+              <Transition name="product-morph" mode="out-in">
+                <div :key="`land-head-${activeSpec.id}`" class="space-y-1">
+                  <p
+                    class="font-sans text-[10px] font-semibold uppercase tracking-[0.12em]"
+                    :style="{ color: activeSpec.accent }"
+                  >
+                    {{ activeSpec.eyebrow }}
+                  </p>
+                  <h2 class="font-display text-fluid-h3 font-bold tracking-[-0.03em] leading-[1.06] text-[#0F172A]">
+                    {{ activeSpec.name }}
+                  </h2>
+                  <p class="text-fluid-body text-[#334155] line-clamp-2">
+                    {{ activeSpec.sentence }}
+                  </p>
+                </div>
+              </Transition>
+
+              <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                <span
+                  v-for="chip in activeSpec.chips"
+                  :key="`land-chip-${activeSpec.id}-${chip}`"
+                  class="shrink-0 inline-flex items-center rounded-full bg-white border border-[#CBD5E1] px-2.5 py-1 font-sans text-[11px] font-medium text-[#0F172A] whitespace-nowrap"
+                >
+                  <span
+                    class="w-1.5 h-1.5 rounded-full mr-1.5 shrink-0"
+                    :style="{ backgroundColor: activeSpec.accent }"
+                    aria-hidden="true"
+                  />
+                  {{ chip }}
+                </span>
+              </div>
+
+              <div class="pt-0.5">
+                <RouterLink
+                  :to="activeSpec.routePath"
+                  class="group inline-flex items-center justify-center gap-2 min-h-[38px] px-3 py-1.5 rounded-xl text-white text-xs font-semibold shadow-sm transition-all duration-200"
+                  :style="{ backgroundColor: activeSpec.accent }"
+                >
+                  <ScrambleText text="Explore More" />
+                  <span class="inline-block transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true">→</span>
+                </RouterLink>
+              </div>
+            </div>
+          </div>
+
+          <!-- PORTRAIT PHONES & NARROW TABLETS: 3D/Visual Frame on Top (clamp(230px, 38svh, 430px)) + Crisp Text/Controls Below -->
+          <div v-else-if="!useTwoColumnLayout" class="flex flex-col gap-2.5 sm:gap-3.5">
+            <!-- Top Clickable Compact Segmented Tabs (44px tap targets) -->
             <div class="flex items-center justify-between gap-2">
               <nav
                 aria-label="Product showcase tabs"
@@ -221,7 +375,7 @@ onUnmounted(() => {
                   v-for="prod in stageProducts"
                   :key="`mob-tab-${prod.id}`"
                   type="button"
-                  class="px-3 py-1.5 rounded-lg font-display text-xs font-bold transition-all duration-200 whitespace-nowrap"
+                  class="min-h-[38px] px-3 py-1.5 rounded-lg font-display text-xs font-bold transition-all duration-200 whitespace-nowrap"
                   :style="
                     activeProductId === prod.id
                       ? { backgroundColor: prod.accent, color: '#FFFFFF' }
@@ -248,25 +402,7 @@ onUnmounted(() => {
               </div>
             </div>
 
-            <!-- Compact Eyebrow + Title + 1-Line Description -->
-            <Transition name="product-morph" mode="out-in">
-              <div :key="`mob-head-${activeSpec.id}`" class="space-y-1">
-                <p
-                  class="font-sans text-[11px] font-semibold uppercase tracking-[0.13em]"
-                  :style="{ color: activeSpec.accent }"
-                >
-                  {{ activeSpec.eyebrow }}
-                </p>
-                <h2 class="font-display text-fluid-h3 font-bold tracking-[-0.03em] leading-[1.08] text-[#0F172A]">
-                  {{ activeSpec.name }}
-                </h2>
-                <p class="text-sm sm:text-base leading-snug text-[#334155] line-clamp-2">
-                  {{ activeSpec.sentence }}
-                </p>
-              </div>
-            </Transition>
-
-            <!-- Compact Dedicated Visual / 3D Viewport (In-Place Crossfade) -->
+            <!-- Dedicated Visual / 3D Viewport on Top (clamp(230px, 38svh, 430px)) -->
             <div class="relative w-full">
               <div
                 class="transition-all duration-400"
@@ -296,13 +432,30 @@ onUnmounted(() => {
               </div>
             </div>
 
-            <!-- Single-Row Horizontal Chips + Compact Explore More CTA -->
-            <div class="space-y-2.5 pt-0.5">
+            <!-- Crisp Non-Overlapping Text, Chips & CTA Cleanly Below Visual -->
+            <div class="space-y-2 sm:space-y-2.5 pt-0.5">
+              <Transition name="product-morph" mode="out-in">
+                <div :key="`mob-head-${activeSpec.id}`" class="space-y-1">
+                  <p
+                    class="font-sans text-[11px] font-semibold uppercase tracking-[0.13em]"
+                    :style="{ color: activeSpec.accent }"
+                  >
+                    {{ activeSpec.eyebrow }}
+                  </p>
+                  <h2 class="font-display text-fluid-h3 font-bold tracking-[-0.03em] leading-[1.08] text-[#0F172A]">
+                    {{ activeSpec.name }}
+                  </h2>
+                  <p class="text-fluid-body leading-snug text-[#334155] line-clamp-2">
+                    {{ activeSpec.sentence }}
+                  </p>
+                </div>
+              </Transition>
+
               <div class="flex items-center gap-2 overflow-x-auto no-scrollbar">
                 <span
                   v-for="chip in activeSpec.chips"
                   :key="`mob-chip-${activeSpec.id}-${chip}`"
-                  class="shrink-0 inline-flex items-center rounded-full bg-white border border-[#CBD5E1] px-3 py-1.5 sm:px-4 sm:py-2 font-sans text-xs sm:text-sm font-medium text-[#0F172A] shadow-2xs whitespace-nowrap"
+                  class="shrink-0 inline-flex items-center rounded-full bg-white border border-[#CBD5E1] px-3 py-1.5 font-sans text-xs font-medium text-[#0F172A] shadow-2xs whitespace-nowrap"
                 >
                   <span
                     class="w-1.5 h-1.5 rounded-full mr-1.5 shrink-0"
@@ -316,7 +469,7 @@ onUnmounted(() => {
               <div class="flex items-center justify-between gap-3">
                 <RouterLink
                   :to="activeSpec.routePath"
-                  class="group inline-flex items-center justify-center gap-2 min-h-[40px] sm:min-h-[44px] px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl text-white text-xs sm:text-sm font-semibold shadow-sm transition-all duration-200"
+                  class="group inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl text-white text-xs sm:text-sm font-semibold shadow-sm transition-all duration-200"
                   :style="{ backgroundColor: activeSpec.accent }"
                 >
                   <ScrambleText text="Explore More" />
@@ -329,20 +482,20 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <!-- DESKTOP (>= 1024px): Visual-First 4 / 8 Split -->
-          <div v-else class="grid grid-cols-12 gap-8 xl:gap-12 items-center">
+          <!-- TABLET LANDSCAPE / UNFOLDED FOLDABLES / LAPTOPS / DESKTOPS / 4K LEDS: Visual-First 4 / 8 Split -->
+          <div v-else class="grid grid-cols-12 gap-6 lg:gap-8 xl:gap-12 items-center">
             <!-- LEFT 4 COLS: Minimal Step Index + Active Product Eyebrow, Title, 1 Sentence, 3 Chips, Explore More CTA -->
-            <div class="lg:col-span-4 flex flex-col gap-7">
+            <div class="col-span-5 lg:col-span-4 flex flex-col gap-[clamp(0.85rem,2.4svh,1.75rem)]">
               <!-- Minimal Clickable 01 / 02 / 03 Index Strip -->
               <nav
                 aria-label="Product showcase index"
-                class="flex flex-wrap items-center gap-5 border-b border-[#E2E8F0] pb-3.5"
+                class="flex flex-wrap items-center gap-4 lg:gap-5 border-b border-[#E2E8F0] pb-3"
               >
                 <button
                   v-for="prod in stageProducts"
                   :key="`idx-${prod.id}`"
                   type="button"
-                  class="group inline-flex items-center gap-2 min-h-[40px] font-sans text-sm font-medium tracking-[0.04em] transition-colors duration-200 pb-1 border-b-2"
+                  class="group inline-flex items-center gap-2 min-h-[44px] font-sans text-sm font-medium tracking-[0.04em] transition-colors duration-200 pb-1 border-b-2 cursor-pointer"
                   :style="{
                     color: activeProductId === prod.id ? prod.accent : '#475569',
                     borderBottomColor: activeProductId === prod.id ? prod.accent : 'transparent',
@@ -355,12 +508,12 @@ onUnmounted(() => {
                 </button>
               </nav>
 
-              <!-- Active Product Minimal Editorial Lockup (0.45s In-Place Cross-Fade) -->
-              <div class="min-h-[320px] flex flex-col justify-center">
+              <!-- Active Product Minimal Editorial Lockup (0.45s In-Place Cross-Fade, DPI-safe vertical rhythm) -->
+              <div class="flex flex-col justify-center">
                 <Transition name="product-morph" mode="out-in">
-                  <div :key="activeSpec.id" class="space-y-6">
+                  <div :key="activeSpec.id" class="space-y-[clamp(0.75rem,2svh,1.5rem)]">
                     <p
-                      class="font-sans text-sm font-medium uppercase tracking-[0.14em]"
+                      class="font-sans text-xs sm:text-sm font-medium uppercase tracking-[0.14em]"
                       :style="{ color: activeSpec.accent }"
                     >
                       {{ activeSpec.eyebrow }}
@@ -372,16 +525,16 @@ onUnmounted(() => {
                       {{ activeSpec.name }}
                     </h2>
 
-                    <p class="text-sm sm:text-base lg:text-lg leading-[1.6] text-[#334155] max-w-md">
+                    <p class="text-fluid-body text-[#334155] max-w-md">
                       {{ activeSpec.sentence }}
                     </p>
 
                     <!-- 3 Minimal Keyword Chips -->
-                    <div class="flex flex-wrap items-center gap-2.5 pt-1">
+                    <div class="flex flex-wrap items-center gap-2 pt-0.5">
                       <span
                         v-for="chip in activeSpec.chips"
                         :key="chip"
-                        class="inline-flex items-center rounded-full bg-white border border-[#CBD5E1] px-3 py-1.5 sm:px-4 sm:py-2 font-sans text-xs sm:text-sm font-medium text-[#0F172A] shadow-xs"
+                        class="inline-flex items-center rounded-full bg-white border border-[#CBD5E1] px-3 py-1.5 sm:px-3.5 sm:py-1.5 font-sans text-xs sm:text-sm font-medium text-[#0F172A] shadow-xs"
                       >
                         <span
                           class="w-2 h-2 rounded-full mr-2 shrink-0"
@@ -393,18 +546,18 @@ onUnmounted(() => {
                     </div>
 
                     <!-- Primary Explore More CTA -->
-                    <div class="pt-2 flex items-center justify-between gap-4">
+                    <div class="pt-1 flex items-center justify-between gap-4">
                       <RouterLink
                         :to="activeSpec.routePath"
-                        class="group inline-flex items-center justify-center gap-2 min-h-[40px] sm:min-h-[46px] px-3 py-1.5 sm:px-5 sm:py-2 rounded-xl text-white text-xs sm:text-sm font-semibold shadow-sm hover:-translate-y-0.5 hover:shadow-md transition-all duration-200"
+                        class="group inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 sm:px-5 rounded-xl text-white text-xs sm:text-sm font-semibold shadow-sm hover:-translate-y-0.5 hover:shadow-md transition-all duration-200"
                         :style="{ backgroundColor: activeSpec.accent }"
                       >
                         <ScrambleText text="Explore More" />
                         <span class="inline-block transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true">→</span>
                       </RouterLink>
 
-                      <div class="flex items-center gap-2.5 font-sans text-sm font-medium text-[#334155] tabular-nums">
-                        <span class="w-14 h-[3px] rounded-full bg-[#CBD5E1] overflow-hidden inline-block" aria-hidden="true">
+                      <div class="flex items-center gap-2.5 font-sans text-xs sm:text-sm font-medium text-[#334155] tabular-nums">
+                        <span class="w-12 sm:w-14 h-[3px] rounded-full bg-[#CBD5E1] overflow-hidden inline-block" aria-hidden="true">
                           <span
                             class="block h-full transition-all duration-150"
                             :style="{
@@ -422,7 +575,7 @@ onUnmounted(() => {
             </div>
 
             <!-- RIGHT 8 COLS: Razor-Sharp 3D-Tilted Live SCADA Console (i-TIPS) & Clean Interactive 3D Models (i-Vision / i-Assist) -->
-            <div class="lg:col-span-8 relative">
+            <div class="col-span-7 lg:col-span-8 relative">
               <div
                 class="transition-all duration-500"
                 :class="

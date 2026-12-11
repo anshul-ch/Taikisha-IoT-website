@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
   detectWebGLSupport,
+  getMaxTextureAnisotropy,
   getRecommendedPixelRatio,
   prefersReducedMotionNow,
 } from '@/composables/useWebGLSupport';
@@ -263,7 +264,8 @@ let resizeObserver: ResizeObserver | null = null;
 let intersectionObserver: IntersectionObserver | null = null;
 let rafId: number | null = null;
 let isVisible = true;
-let disposed = false;
+let sceneDisposed = true;
+let componentUnmounted = false;
 
 let morphRoot: THREE.Group | null = null;
 let visionGroup: THREE.Group | null = null;
@@ -419,7 +421,7 @@ function setGroupOpacity(group: THREE.Object3D, alpha: number): void {
 }
 
 function getMaxAnisotropy(): number {
-  return renderer ? Math.max(4, renderer.capabilities.getMaxAnisotropy()) : 8;
+  return getMaxTextureAnisotropy(renderer);
 }
 
 function createGlowTexture(inner: string, mid: string, outer: string): THREE.CanvasTexture {
@@ -1423,7 +1425,80 @@ function disposeScene(root: THREE.Object3D): void {
   });
 }
 
+function unmountThree(): void {
+  sceneDisposed = true;
+  if (rafId !== null) {
+    window.cancelAnimationFrame(rafId);
+    rafId = null;
+  }
+  resizeObserver?.disconnect();
+  resizeObserver = null;
+  if (scene) disposeScene(scene);
+  envRenderTarget?.dispose();
+  envRenderTarget = null;
+  pmremGenerator?.dispose();
+  pmremGenerator = null;
+  renderer?.dispose();
+  if (renderer?.domElement?.parentNode) {
+    renderer.domElement.parentNode.removeChild(renderer.domElement);
+  }
+  renderer = null;
+  scene = null;
+  camera = null;
+  morphRoot = null;
+  visionGroup = null;
+  assistGroup = null;
+  visionBeltTexture = null;
+  visionLaserLine = null;
+  visionRingLightMat = null;
+  visionScanZoneMat = null;
+  visionFrustumMat = null;
+  assistChassisGroup = null;
+  assistFrontLedMat = null;
+  assistFrontGlowMat = null;
+  assistFrontStatusDotMat = null;
+  assistHaloVeilMat = null;
+  assistDustPoints = null;
+  assistDustPositions = null;
+  assistDustMat = null;
+  visionEndRollers.length = 0;
+  visionBeltSlats.length = 0;
+  visionParts.length = 0;
+  assistWaveRings.length = 0;
+  assistDustMeta.length = 0;
+  assistRearLeds.length = 0;
+}
+
+function updateResponsiveCamera(w: number, h: number): void {
+  if (!camera) return;
+  const aspect = w / Math.max(1, h);
+  let fov = 35;
+  let camZ = 6.2;
+  let camY = 1.38;
+
+  if (aspect < 0.85) {
+    fov = 42;
+    camZ = Math.min(8.4, 6.2 / Math.max(0.72, aspect));
+    camY = 1.48;
+  } else if (aspect < 1.15) {
+    fov = 38;
+    camZ = 6.75;
+    camY = 1.42;
+  } else if (aspect > 2.05) {
+    fov = 32;
+    camZ = 5.95;
+    camY = 1.3;
+  }
+
+  camera.fov = fov;
+  camera.aspect = aspect;
+  camera.position.set(0, camY, camZ);
+  camera.lookAt(0, 0.02, 0);
+  camera.updateProjectionMatrix();
+}
+
 function initThree(): void {
+  if (componentUnmounted || renderer) return;
   const mount = canvasMountRef.value;
   if (!mount) return;
 
@@ -1433,6 +1508,7 @@ function initThree(): void {
   }
 
   try {
+    sceneDisposed = false;
     const width = Math.max(1, mount.clientWidth || 720);
     const height = Math.max(1, mount.clientHeight || 540);
 
@@ -1440,8 +1516,7 @@ function initThree(): void {
     scene.background = null;
 
     camera = new THREE.PerspectiveCamera(35, width / height, 0.1, 80);
-    camera.position.set(0, 1.38, 6.2);
-    camera.lookAt(0, 0.02, 0);
+    updateResponsiveCamera(width, height);
 
     renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -1496,33 +1571,22 @@ function initThree(): void {
 
     resizeObserver = new ResizeObserver((entries) => {
       const entry = entries[0];
-      if (!entry || !camera || !renderer || !scene) return;
+      if (!entry || !camera || !renderer || !scene || sceneDisposed) return;
       const w = Math.max(1, Math.floor(entry.contentRect.width));
       const h = Math.max(1, Math.floor(entry.contentRect.height));
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
+      updateResponsiveCamera(w, h);
       renderer.setPixelRatio(getRecommendedPixelRatio());
       renderer.setSize(w, h, false);
       renderer.render(scene, camera);
     });
     resizeObserver.observe(mount);
 
-    if (hostRef.value && typeof IntersectionObserver !== 'undefined') {
-      intersectionObserver = new IntersectionObserver(
-        (entries) => {
-          isVisible = entries[0]?.isIntersecting ?? true;
-        },
-        { threshold: 0.02 },
-      );
-      intersectionObserver.observe(hostRef.value);
-    }
-
     const clock = new THREE.Clock();
     const reduced = prefersReducedMotionNow();
     let prevElapsed = 0;
 
     const animate = () => {
-      if (disposed) return;
+      if (sceneDisposed) return;
       rafId = window.requestAnimationFrame(animate);
       if (!isVisible || !renderer || !scene || !camera || !morphRoot) return;
 
@@ -1772,38 +1836,51 @@ function initThree(): void {
 }
 
 onMounted(() => {
-  initThree();
+  componentUnmounted = false;
   if (props.activeProduct === 'i-assist') {
     triggerAssistQuery('en');
   }
   window.addEventListener('pointerup', onPointerUp, { passive: true });
+
+  if (!detectWebGLSupport()) {
+    webglSupported.value = false;
+    return;
+  }
+
+  if (hostRef.value && typeof IntersectionObserver !== 'undefined') {
+    intersectionObserver = new IntersectionObserver(
+      (entries) => {
+        const nearViewport = entries[0]?.isIntersecting ?? true;
+        isVisible = nearViewport;
+        if (nearViewport) {
+          if (!renderer) initThree();
+        } else if (renderer) {
+          unmountThree();
+        }
+      },
+      { rootMargin: '400px 0px', threshold: 0.01 },
+    );
+    intersectionObserver.observe(hostRef.value);
+
+    const rect = hostRef.value.getBoundingClientRect();
+    const vh = window.innerHeight || 900;
+    if (rect.bottom >= -400 && rect.top <= vh + 400) {
+      isVisible = true;
+      initThree();
+    }
+  } else {
+    isVisible = true;
+    initThree();
+  }
 });
 
 onUnmounted(() => {
-  disposed = true;
+  componentUnmounted = true;
   stopAssistStreamTimer();
   window.removeEventListener('pointerup', onPointerUp);
-  if (rafId !== null) {
-    window.cancelAnimationFrame(rafId);
-    rafId = null;
-  }
-  resizeObserver?.disconnect();
   intersectionObserver?.disconnect();
-  if (scene) disposeScene(scene);
-  envRenderTarget?.dispose();
-  envRenderTarget = null;
-  pmremGenerator?.dispose();
-  pmremGenerator = null;
-  renderer?.dispose();
-  if (renderer?.domElement?.parentNode) {
-    renderer.domElement.parentNode.removeChild(renderer.domElement);
-  }
-  visionEndRollers.length = 0;
-  visionBeltSlats.length = 0;
-  visionParts.length = 0;
-  assistWaveRings.length = 0;
-  assistDustMeta.length = 0;
-  assistRearLeds.length = 0;
+  intersectionObserver = null;
+  unmountThree();
 });
 </script>
 
@@ -1816,13 +1893,13 @@ onUnmounted(() => {
       :class="[
         activeProduct === 'i-assist' ? 'bg-[#F8FAFC]' : 'bg-white',
         mobileStandalone
-          ? 'aspect-[16/10] h-[220px] sm:h-[260px] rounded-2xl'
-          : 'h-[220px] sm:h-[260px] lg:h-[520px] xl:h-[580px] 2xl:h-[620px] rounded-2xl lg:rounded-[24px]',
+          ? 'h-[clamp(200px,38svh,400px)] rounded-2xl'
+          : 'h-[clamp(200px,38svh,430px)] lg:h-[clamp(380px,62svh,640px)] max-h-[68svh] rounded-2xl lg:rounded-[24px]',
       ]"
     >
       <!-- Interactive 3D Viewport Area (Dedicated flex-1 Canvas — Zero Overlap with Docked Inference Bar) -->
       <div
-        class="relative flex-1 min-h-0 w-full cursor-grab active:cursor-grabbing touch-pan-y lg:touch-none"
+        class="relative flex-1 min-h-0 w-full cursor-grab active:cursor-grabbing touch-pan-y"
         @pointerdown="onPointerDown"
         @pointermove="onPointerMove"
         @pointerleave="onPointerLeave"
@@ -2082,7 +2159,7 @@ onUnmounted(() => {
           type="button"
           role="tab"
           :aria-selected="activeAssistLang === tab.code"
-          class="flex items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 font-sans text-xs font-bold transition-all duration-200 cursor-pointer"
+          class="min-h-[40px] flex items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 font-sans text-xs font-bold transition-all duration-200 cursor-pointer"
           :class="
             activeAssistLang === tab.code
               ? 'bg-[#F0FDFA] border-[#0D9488] text-[#0F766E] shadow-2xs'

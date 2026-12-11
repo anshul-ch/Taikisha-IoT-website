@@ -9,6 +9,7 @@ import WebGLFallback from '@/components/common/WebGLFallback.vue';
 import {
   detectWebGLSupport,
   getRecommendedPixelRatio,
+  isPrimaryTouchDeviceNow,
   prefersReducedMotionNow,
 } from '@/composables/useWebGLSupport';
 import {
@@ -20,6 +21,7 @@ import {
 interface Props {
   scrollProgress?: number;
   expansion?: number;
+  hudOpacity?: number;
   clipMode?: boolean;
   expanded?: boolean;
   portraitMode?: boolean;
@@ -28,6 +30,7 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), {
   scrollProgress: 0.16,
   expansion: 0,
+  hudOpacity: undefined,
   clipMode: false,
   expanded: false,
   portraitMode: false,
@@ -39,62 +42,44 @@ const effectiveExpansion = computed<number>(() =>
   isFullscreen.value ? 1 : Math.max(0, Math.min(1, props.expansion)),
 );
 
-// Fade Horizon OS spatial HUD cleanly in as Meta Quest lenses expand into full-screen immersion
-const clipTopBarStyle = computed<CSSProperties>(() => {
-  const e = effectiveExpansion.value;
-  if (isFullscreen.value) {
-    return {
-      top: '18px',
-      left: '20px',
-      right: '20px',
-      opacity: '1',
-    };
+const resolvedHudOpacity = computed<number>(() => {
+  if (isFullscreen.value) return 1;
+  if (typeof props.hudOpacity === 'number') {
+    return Math.max(0, Math.min(1, props.hudOpacity));
   }
-  const hudOpacity = Math.max(0, Math.min(1, (e - 0.56) / 0.28));
+  return Math.max(0, Math.min(1, (effectiveExpansion.value - 0.56) / 0.28));
+});
+
+// Fade Horizon OS spatial HUD cleanly in on entry and out FIRST during the slow 30% XR exit
+const clipTopBarStyle = computed<CSSProperties>(() => {
+  const op = resolvedHudOpacity.value;
   return {
-    top: '20px',
+    top: 'calc(18px + env(safe-area-inset-top, 0px))',
     left: '16px',
     right: '16px',
-    opacity: hudOpacity.toFixed(3),
-    pointerEvents: hudOpacity > 0.35 ? 'auto' : 'none',
+    opacity: op.toFixed(3),
+    pointerEvents: op > 0.35 ? 'auto' : 'none',
   };
 });
 
 const clipHotspotBarStyle = computed<CSSProperties>(() => {
-  const e = effectiveExpansion.value;
-  if (isFullscreen.value) {
-    return {
-      bottom: '22px',
-      left: '12px',
-      right: '12px',
-      opacity: '1',
-    };
-  }
-  const hudOpacity = Math.max(0, Math.min(1, (e - 0.54) / 0.28));
+  const op = resolvedHudOpacity.value;
   return {
-    bottom: '22px',
+    bottom: 'calc(18px + env(safe-area-inset-bottom, 0px))',
     left: '12px',
     right: '12px',
-    opacity: hudOpacity.toFixed(3),
-    pointerEvents: hudOpacity > 0.35 ? 'auto' : 'none',
+    opacity: op.toFixed(3),
+    pointerEvents: op > 0.35 ? 'auto' : 'none',
   };
 });
 
 const clipDetailCardStyle = computed<CSSProperties>(() => {
-  const e = effectiveExpansion.value;
-  if (isFullscreen.value) {
-    return {
-      left: '20px',
-      bottom: '84px',
-      opacity: '1',
-    };
-  }
-  const hudOpacity = Math.max(0, Math.min(1, (e - 0.56) / 0.28));
+  const op = resolvedHudOpacity.value;
   return {
     left: '16px',
     right: '16px',
-    bottom: '82px',
-    opacity: hudOpacity.toFixed(3),
+    bottom: 'calc(78px + env(safe-area-inset-bottom, 0px))',
+    opacity: op.toFixed(3),
   };
 });
 
@@ -168,7 +153,8 @@ let resizeObserver: ResizeObserver | null = null;
 let intersectionObserver: IntersectionObserver | null = null;
 let rafId: number | null = null;
 let isVisible = true;
-let disposed = false;
+let sceneDisposed = true;
+let componentUnmounted = false;
 let lastWidth = 0;
 let lastHeight = 0;
 
@@ -232,20 +218,29 @@ function handleTouchEnd(): void {
   isTouchLooking = false;
 }
 
+function computeXrFov(w: number, h: number): number {
+  const aspect = w / Math.max(1, h);
+  if (aspect < 0.72) return 58;
+  if (aspect < 1.05) return 53;
+  if (aspect > 2.1) return 42;
+  return 48;
+}
+
 function applyProjectionOffset(): void {
   if (!camera || !lastWidth || !lastHeight) return;
   if (props.clipMode && !isFullscreen.value) {
     const e = effectiveExpansion.value;
     if (props.portraitMode) {
-      const shiftY = -0.22 * (1 - e) * lastHeight;
+      // Shift vanishing point smoothly upward into the upper Meta Quest visor (32% -> 50%)
+      const shiftY = 0.18 * (1 - e) * lastHeight;
       if (Math.abs(shiftY) > 0.5) {
         camera.setViewOffset(lastWidth, lastHeight, 0, shiftY, lastWidth, lastHeight);
       } else {
         camera.clearViewOffset();
       }
     } else {
-      // Shift perspective vanishing point smoothly from 71% -> 50% without resizing WebGL buffer
-      const shiftX = -0.21 * (1 - e) * lastWidth;
+      // Shift perspective vanishing point smoothly from 72% -> 50% without resizing WebGL buffer
+      const shiftX = -0.22 * (1 - e) * lastWidth;
       if (Math.abs(shiftX) > 0.5) {
         camera.setViewOffset(lastWidth, lastHeight, shiftX, 0, lastWidth, lastHeight);
       } else {
@@ -259,7 +254,7 @@ function applyProjectionOffset(): void {
 
 function syncViewportSize(): void {
   const mount = canvasMountRef.value;
-  if (!mount || !camera || !renderer || !scene || disposed) return;
+  if (!mount || !camera || !renderer || !scene || sceneDisposed) return;
 
   const w = Math.max(1, Math.floor(mount.clientWidth));
   const h = Math.max(1, Math.floor(mount.clientHeight));
@@ -267,6 +262,7 @@ function syncViewportSize(): void {
   if (w !== lastWidth || h !== lastHeight) {
     lastWidth = w;
     lastHeight = h;
+    camera.fov = computeXrFov(w, h);
     camera.aspect = w / h;
     applyProjectionOffset();
     camera.updateProjectionMatrix();
@@ -283,8 +279,14 @@ function setFullscreenState(next: boolean): void {
   if (isFullscreen.value === next) return;
   isFullscreen.value = next;
 
+  if (next && !renderer) {
+    isVisible = true;
+    initXrScene();
+  }
+
   if (controls) {
     controls.enableZoom = next;
+    controls.enableRotate = next || (!props.portraitMode && !isPrimaryTouchDeviceNow());
   }
 
   if (typeof document !== 'undefined') {
@@ -681,7 +683,8 @@ async function tryLoadDropInGlb(
         buffer,
         `${baseUrl}models/`,
         (gltf) => {
-          if (disposed) {
+          if (sceneDisposed || componentUnmounted || scene !== targetScene) {
+            disposeObjectTree(gltf.scene);
             dracoLoader.dispose();
             resolve();
             return;
@@ -749,7 +752,37 @@ function resetWalkthrough(): void {
   updateScrollCameraPose(props.scrollProgress);
 }
 
+function unmountXrScene(): void {
+  sceneDisposed = true;
+  if (rafId !== null) {
+    window.cancelAnimationFrame(rafId);
+    rafId = null;
+  }
+  resizeObserver?.disconnect();
+  resizeObserver = null;
+  controls?.dispose();
+  controls = null;
+  envRenderTarget?.dispose();
+  envRenderTarget = null;
+  pmremGenerator?.dispose();
+  pmremGenerator = null;
+  if (scene) {
+    disposeObjectTree(scene);
+  }
+  renderer?.dispose();
+  if (renderer?.domElement?.parentNode) {
+    renderer.domElement.parentNode.removeChild(renderer.domElement);
+  }
+  renderer = null;
+  scene = null;
+  camera = null;
+  gantryBridgeGroup = null;
+  lastWidth = 0;
+  lastHeight = 0;
+}
+
 function initXrScene(): void {
+  if (componentUnmounted || renderer) return;
   const mount = canvasMountRef.value;
   if (!mount) return;
 
@@ -759,6 +792,7 @@ function initXrScene(): void {
   }
 
   try {
+    sceneDisposed = false;
     const width = Math.max(1, Math.floor(mount.clientWidth || 720));
     const height = Math.max(1, Math.floor(mount.clientHeight || 440));
     lastWidth = width;
@@ -769,7 +803,7 @@ function initXrScene(): void {
     scene.background = new THREE.Color(bgHex);
     scene.fog = null;
 
-    camera = new THREE.PerspectiveCamera(48, width / height, 0.1, 80);
+    camera = new THREE.PerspectiveCamera(computeXrFov(width, height), width / height, 0.1, 80);
     camera.position.copy(desiredCamPos);
     applyProjectionOffset();
     camera.updateProjectionMatrix();
@@ -822,10 +856,10 @@ function initXrScene(): void {
     controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.065;
-    controls.enableZoom = false;
+    controls.enableZoom = isFullscreen.value;
     controls.enablePan = false;
-    // Keep OrbitControls desktop-only in clipMode so mobile vertical page scroll stays 100% native & unobstructed
-    controls.enableRotate = !props.portraitMode || isFullscreen.value;
+    // Keep OrbitControls desktop-pointer-only in clipMode so touch scroll stays 100% native & unobstructed
+    controls.enableRotate = isFullscreen.value || (!props.portraitMode && !isPrimaryTouchDeviceNow());
     controls.maxPolarAngle = Math.PI * 0.58;
     controls.minPolarAngle = Math.PI * 0.22;
     controls.target.copy(desiredTarget);
@@ -837,12 +871,13 @@ function initXrScene(): void {
 
     resizeObserver = new ResizeObserver((entries) => {
       const entry = entries[0];
-      if (!entry || !camera || !renderer || !scene || disposed) return;
+      if (!entry || !camera || !renderer || !scene || sceneDisposed) return;
       const w = Math.max(1, Math.floor(entry.contentRect.width));
       const h = Math.max(1, Math.floor(entry.contentRect.height));
       if (w === lastWidth && h === lastHeight) return;
       lastWidth = w;
       lastHeight = h;
+      camera.fov = computeXrFov(w, h);
       camera.aspect = w / h;
       applyProjectionOffset();
       camera.updateProjectionMatrix();
@@ -852,26 +887,13 @@ function initXrScene(): void {
     });
     resizeObserver.observe(mount);
 
-    if (wrapperRef.value && typeof IntersectionObserver !== 'undefined') {
-      intersectionObserver = new IntersectionObserver(
-        (entries) => {
-          isVisible = entries[0]?.isIntersecting ?? true;
-          if (isVisible) {
-            syncViewportSize();
-          }
-        },
-        { threshold: 0.01 },
-      );
-      intersectionObserver.observe(wrapperRef.value);
-    }
-
     renderer.render(scene, camera);
 
     const clock = new THREE.Clock();
     const reduced = prefersReducedMotionNow();
 
     const animate = () => {
-      if (disposed) return;
+      if (sceneDisposed) return;
       rafId = window.requestAnimationFrame(animate);
       if (!isVisible || !renderer || !scene || !camera || !controls) return;
 
@@ -910,11 +932,47 @@ function initXrScene(): void {
 }
 
 onMounted(() => {
-  initXrScene();
+  componentUnmounted = false;
   window.addEventListener('keydown', handleEscapeKey);
+
+  if (!detectWebGLSupport()) {
+    webglSupported.value = false;
+    return;
+  }
+
+  if (wrapperRef.value && typeof IntersectionObserver !== 'undefined') {
+    intersectionObserver = new IntersectionObserver(
+      (entries) => {
+        const nearViewport = (entries[0]?.isIntersecting ?? true) || isFullscreen.value;
+        isVisible = nearViewport;
+        if (nearViewport) {
+          if (!renderer) {
+            initXrScene();
+          } else {
+            syncViewportSize();
+          }
+        } else if (renderer && !isFullscreen.value) {
+          unmountXrScene();
+        }
+      },
+      { rootMargin: '400px 0px', threshold: 0.01 },
+    );
+    intersectionObserver.observe(wrapperRef.value);
+
+    const rect = wrapperRef.value.getBoundingClientRect();
+    const vh = window.innerHeight || 900;
+    if (rect.bottom >= -400 && rect.top <= vh + 400) {
+      isVisible = true;
+      initXrScene();
+    }
+  } else {
+    isVisible = true;
+    initXrScene();
+  }
 });
 
 onUnmounted(() => {
+  componentUnmounted = true;
   window.removeEventListener('keydown', handleEscapeKey);
   if (isFullscreen.value) {
     if (typeof document !== 'undefined') {
@@ -923,23 +981,9 @@ onUnmounted(() => {
     resumeLenisScroll();
     setXrFullScreenActive(false);
   }
-  disposed = true;
-  if (rafId !== null) {
-    window.cancelAnimationFrame(rafId);
-    rafId = null;
-  }
-  resizeObserver?.disconnect();
   intersectionObserver?.disconnect();
-  controls?.dispose();
-  envRenderTarget?.dispose();
-  pmremGenerator?.dispose();
-  if (scene) {
-    disposeObjectTree(scene);
-  }
-  renderer?.dispose();
-  if (renderer?.domElement?.parentNode) {
-    renderer.domElement.parentNode.removeChild(renderer.domElement);
-  }
+  intersectionObserver = null;
+  unmountXrScene();
 });
 </script>
 
@@ -950,7 +994,7 @@ onUnmounted(() => {
       ref="wrapperRef"
       :class="
         isFullscreen
-          ? 'fixed inset-0 z-[95] w-screen h-screen bg-[#0B111E] overflow-hidden flex flex-col'
+          ? 'fixed inset-0 z-[95] w-screen h-[100svh] bg-[#0B111E] overflow-hidden flex flex-col'
           : clipMode
             ? 'relative w-full h-full bg-[#0B111E] overflow-hidden flex flex-col'
             : 'relative w-full bg-transparent flex flex-col gap-3'
@@ -963,7 +1007,8 @@ onUnmounted(() => {
       <!-- Fullscreen Dialog Top Header Bar (Only in Fullscreen Modal — Never Overlays Inline Mobile Preview) -->
       <div
         v-if="isFullscreen"
-        class="shrink-0 px-5 py-3 bg-[#101827] text-[#F8FAFC] border-b border-white/[0.10] flex flex-wrap items-center justify-between gap-2"
+        class="shrink-0 px-5 pb-3 bg-[#101827] text-[#F8FAFC] border-b border-white/[0.10] flex flex-wrap items-center justify-between gap-2"
+        style="padding-top: calc(0.75rem + env(safe-area-inset-top, 0px))"
       >
         <div class="flex items-center gap-2.5">
           <span class="w-2.5 h-2.5 rounded-full bg-[#38BDF8]" aria-hidden="true" />
@@ -1006,7 +1051,7 @@ onUnmounted(() => {
 
       <div
         class="relative"
-        :class="!clipMode && !isFullscreen ? 'w-full h-[220px] sm:h-[260px] rounded-2xl overflow-hidden border border-white/15' : 'flex-1 min-h-0'"
+        :class="!clipMode && !isFullscreen ? 'w-full h-[clamp(230px,38svh,400px)] rounded-2xl overflow-hidden border border-white/15' : 'flex-1 min-h-0'"
         @pointermove="handleHeadTrackPointerMove"
         @pointerleave="handleHeadTrackPointerLeave"
         @touchstart.passive="handleTouchStart"
@@ -1077,7 +1122,11 @@ onUnmounted(() => {
             <div
               v-if="activeHotspot && (clipMode || isFullscreen)"
               class="absolute max-w-md rounded-2xl bg-[#0B111E]/90 backdrop-blur-md border border-white/20 shadow-2xl p-4 sm:p-5 z-20"
-              :style="clipMode && !isFullscreen ? clipDetailCardStyle : { left: '20px', bottom: '80px' }"
+              :style="
+                clipMode && !isFullscreen
+                  ? clipDetailCardStyle
+                  : { left: '20px', bottom: 'calc(78px + env(safe-area-inset-bottom, 0px))' }
+              "
             >
               <div class="flex items-center justify-between gap-2 font-sans">
                 <span class="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.1em] text-[#38BDF8]">
@@ -1098,7 +1147,11 @@ onUnmounted(() => {
           <div
             v-if="clipMode || isFullscreen"
             class="absolute flex items-center justify-center z-20 pointer-events-none"
-            :style="clipMode && !isFullscreen ? clipHotspotBarStyle : { bottom: '20px', left: '12px', right: '12px' }"
+            :style="
+              clipMode && !isFullscreen
+                ? clipHotspotBarStyle
+                : { bottom: 'calc(18px + env(safe-area-inset-bottom, 0px))', left: '12px', right: '12px' }
+            "
           >
             <div
               class="inline-flex items-center justify-center gap-1 rounded-full bg-[#0B111E]/90 backdrop-blur-md border border-white/20 shadow-2xl p-1 sm:p-1.5 pointer-events-auto max-w-full overflow-x-auto no-scrollbar"

@@ -77,14 +77,18 @@ const baseUrl = import.meta.env.BASE_URL || '/';
 const router = createRouter({
   history: useHashRouter ? createWebHashHistory(baseUrl) : createWebHistory(baseUrl),
   routes,
-  scrollBehavior(to, _from, savedPosition) {
+  scrollBehavior(to, from, savedPosition) {
+    // Always start cleanly at the top on initial page load / refresh (ignore stale hashes or saved scroll)
+    if (from.matched.length === 0) {
+      return { top: 0, left: 0 };
+    }
     if (savedPosition) {
       return savedPosition;
     }
     if (to.hash) {
       return { el: to.hash, behavior: 'smooth', top: 84 };
     }
-    return { top: 0 };
+    return { top: 0, left: 0 };
   },
 });
 

@@ -5,24 +5,41 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
   detectWebGLSupport,
+  getMaxTextureAnisotropy,
   getRecommendedPixelRatio,
+  isPrimaryTouchDeviceNow,
   prefersReducedMotionNow,
 } from '@/composables/useWebGLSupport';
 
 interface Props {
   wide?: boolean;
   scrollProgress?: number;
+  compactLandscape?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   wide: false,
   scrollProgress: 0,
+  compactLandscape: false,
 });
 
 const activeTab = ref<'conveyor' | 'rig'>('conveyor');
 const wrapperRef = ref<HTMLDivElement | null>(null);
 const canvasMountRef = ref<HTMLDivElement | null>(null);
 const webglSupported = ref(true);
+
+// Touch-safe 3D camera interaction controls (never hijack scroll by default on touchscreens)
+const isTouchDevice = ref(isPrimaryTouchDeviceNow());
+const is3DInteractEnabled = ref(false);
+const CAMERA_PRESETS = [
+  { label: 'Front', x: -0.15, y: 3.05, zMult: 1.0 },
+  { label: 'Side', x: 5.1, y: 2.85, zMult: 0.72 },
+  { label: 'Top 3/4', x: -4.1, y: 4.35, zMult: 0.84 },
+] as const;
+const activeAngleIdx = ref(0);
+let desiredCamPos: THREE.Vector3 | null = null;
+let lastContainerW = 640;
+let lastContainerH = 340;
 
 // --- Closed-Loop Self-Balancing Inverted Pendulum Physics (Python PID on Raspberry Pi) ---
 const theta = ref(0.06); // radians
@@ -115,7 +132,8 @@ let resizeObserver: ResizeObserver | null = null;
 let intersectionObserver: IntersectionObserver | null = null;
 let rafId: number | null = null;
 let isVisible = true;
-let disposed = false;
+let sceneDisposed = true;
+let componentUnmounted = false;
 let userManualOrbit = false;
 
 // Animated 3D node references
@@ -152,10 +170,11 @@ let carriedWorkpiece: THREE.Object3D | null = null;
 
 function createAxisLabelSprite(text: string, hexColor: string): THREE.Sprite {
   const canvas = document.createElement('canvas');
-  canvas.width = 64;
-  canvas.height = 64;
+  canvas.width = 256;
+  canvas.height = 256;
   const ctx = canvas.getContext('2d');
   if (ctx) {
+    ctx.scale(4, 4);
     ctx.clearRect(0, 0, 64, 64);
     ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
     ctx.beginPath();
@@ -172,6 +191,7 @@ function createAxisLabelSprite(text: string, hexColor: string): THREE.Sprite {
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = getMaxTextureAnisotropy(renderer);
   const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false });
   const sprite = new THREE.Sprite(material);
   sprite.scale.set(0.18, 0.18, 1);
@@ -965,7 +985,98 @@ watch(activeTab, () => {
   updateActiveSceneVisibility();
 });
 
+function computeResponsiveCamZ(w: number, h: number): number {
+  const aspect = Math.max(0.62, w / Math.max(1, h));
+  const baseZ = w < 640 ? 9.2 : 8.2;
+  if (aspect < 1.3) return baseZ / Math.max(0.68, aspect / 1.3);
+  if (aspect > 2.1) return baseZ * 0.92;
+  return baseZ;
+}
+
+function computeResponsiveFov(w: number, h: number): number {
+  const aspect = w / Math.max(1, h);
+  if (aspect < 0.85) return 44;
+  if (aspect < 1.15) return 40;
+  if (aspect > 2.05) return 33;
+  return 36;
+}
+
+function syncOrbitTouchPolicy(): void {
+  isTouchDevice.value = isPrimaryTouchDeviceNow();
+  if (!controls) return;
+  const allowRotate = !isTouchDevice.value || is3DInteractEnabled.value;
+  controls.enableRotate = allowRotate;
+}
+
+function toggle3DInteract(): void {
+  is3DInteractEnabled.value = !is3DInteractEnabled.value;
+  syncOrbitTouchPolicy();
+}
+
+function cycleCameraAngle(delta: -1 | 1): void {
+  activeAngleIdx.value =
+    (activeAngleIdx.value + delta + CAMERA_PRESETS.length) % CAMERA_PRESETS.length;
+  const preset = CAMERA_PRESETS[activeAngleIdx.value];
+  const baseZ = computeResponsiveCamZ(lastContainerW, lastContainerH);
+  userManualOrbit = true;
+  desiredCamPos = new THREE.Vector3(preset.x, preset.y, baseZ * preset.zMult);
+}
+
+function unmountThreeScene(): void {
+  sceneDisposed = true;
+  if (rafId !== null) {
+    window.cancelAnimationFrame(rafId);
+    rafId = null;
+  }
+  resizeObserver?.disconnect();
+  resizeObserver = null;
+  controls?.dispose();
+  controls = null;
+  envRenderTarget?.dispose();
+  envRenderTarget = null;
+  pmremGenerator?.dispose();
+  pmremGenerator = null;
+  if (scene) disposeTree(scene);
+  renderer?.dispose();
+  if (renderer?.domElement?.parentNode) {
+    renderer.domElement.parentNode.removeChild(renderer.domElement);
+  }
+  renderer = null;
+  scene = null;
+  camera = null;
+  rigGroup = null;
+  rigCartGroup = null;
+  rigPendulumPivot = null;
+  rpiLedMesh = null;
+  conveyorGroup = null;
+  beltWorkpiece = null;
+  queuedWorkpieceA = null;
+  queuedWorkpieceB = null;
+  poseGizmoGroup = null;
+  poseYawRing = null;
+  visionBeamMesh = null;
+  trajectoryCurve = null;
+  trajectoryPulseOrb = null;
+  trajectoryArcMat = null;
+  edgeCableCurve = null;
+  visionFiberCurve = null;
+  visionFiberPulse = null;
+  palletTargetRing = null;
+  placedWorkpiece = null;
+  armBaseYaw = null;
+  armShoulderPivot = null;
+  armElbowPivot = null;
+  armGripperLeft = null;
+  armGripperRight = null;
+  carriedWorkpiece = null;
+  beltSlats.length = 0;
+  beltRollers.length = 0;
+  edgeCablePulses.length = 0;
+  edgeStatusLeds.length = 0;
+}
+
 function initThreeScene(): void {
+  if (componentUnmounted || renderer) return;
   const mount = canvasMountRef.value;
   if (!mount) return;
 
@@ -975,8 +1086,11 @@ function initThreeScene(): void {
   }
 
   try {
+    sceneDisposed = false;
     const width = Math.max(1, mount.clientWidth || 640);
     const height = Math.max(1, mount.clientHeight || 340);
+    lastContainerW = width;
+    lastContainerH = height;
 
     scene = new THREE.Scene();
     // Crisp MNC Cool-Ice Studio backdrop (#F4F7FB) — zero foreground fog haze
@@ -984,13 +1098,13 @@ function initThreeScene(): void {
     scene.background = new THREE.Color(bgColor);
     scene.fog = null;
 
-    camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 60);
-    const computeResponsiveCamZ = (w: number, h: number) => {
-      const aspect = Math.max(0.75, w / Math.max(1, h));
-      const baseZ = w < 640 ? 9.1 : 8.2;
-      return aspect < 1.35 ? baseZ / Math.max(0.72, aspect / 1.35) : baseZ;
-    };
-    camera.position.set(-0.15, 3.05, computeResponsiveCamZ(width, height));
+    camera = new THREE.PerspectiveCamera(computeResponsiveFov(width, height), width / height, 0.1, 60);
+    const preset = CAMERA_PRESETS[activeAngleIdx.value];
+    camera.position.set(
+      preset.x,
+      preset.y,
+      computeResponsiveCamZ(width, height) * preset.zMult,
+    );
 
     renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -1060,17 +1174,23 @@ function initThreeScene(): void {
     controls.maxPolarAngle = Math.PI * 0.48;
     controls.minPolarAngle = Math.PI * 0.18;
     controls.target.set(-0.18, 1.05, -0.05);
+    syncOrbitTouchPolicy();
     controls.update();
 
     controls.addEventListener('start', () => {
       userManualOrbit = true;
+      desiredCamPos = null;
     });
 
     resizeObserver = new ResizeObserver((entries) => {
       const entry = entries[0];
-      if (!entry || !camera || !renderer || !scene || disposed) return;
+      if (!entry || !camera || !renderer || !scene || sceneDisposed) return;
       const w = Math.max(1, Math.floor(entry.contentRect.width));
       const h = Math.max(1, Math.floor(entry.contentRect.height));
+      lastContainerW = w;
+      lastContainerH = h;
+      syncOrbitTouchPolicy();
+      camera.fov = computeResponsiveFov(w, h);
       camera.aspect = w / h;
       if (!userManualOrbit) {
         camera.position.z = computeResponsiveCamZ(w, h);
@@ -1082,21 +1202,11 @@ function initThreeScene(): void {
     });
     resizeObserver.observe(mount);
 
-    if (wrapperRef.value && typeof IntersectionObserver !== 'undefined') {
-      intersectionObserver = new IntersectionObserver(
-        (entries) => {
-          isVisible = entries[0]?.isIntersecting ?? true;
-        },
-        { threshold: 0.05 },
-      );
-      intersectionObserver.observe(wrapperRef.value);
-    }
-
     const reduced = prefersReducedMotionNow();
     let lastTs = performance.now();
 
     const animate = (now: number) => {
-      if (disposed) return;
+      if (sceneDisposed) return;
       rafId = window.requestAnimationFrame(animate);
       if (!isVisible || !renderer || !scene || !camera || !controls) return;
 
@@ -1338,8 +1448,14 @@ function initThreeScene(): void {
         if (carriedWorkpiece) carriedWorkpiece.visible = carrying;
         if (placedWorkpiece) placedWorkpiece.visible = showPlaced;
 
-        // Subtle Scroll-Linked Studio Camera Glide when user is not orbiting manually
-        if (!userManualOrbit) {
+        // Smoothly glide to Prev/Next preset angle OR subtle scroll-linked camera glide
+        if (desiredCamPos) {
+          camera.position.lerp(desiredCamPos, 0.09);
+          if (camera.position.distanceTo(desiredCamPos) < 0.04) {
+            camera.position.copy(desiredCamPos);
+            desiredCamPos = null;
+          }
+        } else if (!userManualOrbit) {
           const desiredX = (props.scrollProgress - 0.5) * 2.2 + Math.sin(now * 0.00035) * 0.35;
           camera.position.x += (desiredX - camera.position.x) * 0.05;
         }
@@ -1356,26 +1472,44 @@ function initThreeScene(): void {
 }
 
 onMounted(() => {
-  initThreeScene();
+  componentUnmounted = false;
+  if (!detectWebGLSupport()) {
+    webglSupported.value = false;
+    return;
+  }
+
+  if (wrapperRef.value && typeof IntersectionObserver !== 'undefined') {
+    intersectionObserver = new IntersectionObserver(
+      (entries) => {
+        const nearViewport = entries[0]?.isIntersecting ?? true;
+        isVisible = nearViewport;
+        if (nearViewport) {
+          if (!renderer) initThreeScene();
+        } else if (renderer) {
+          unmountThreeScene();
+        }
+      },
+      { rootMargin: '400px 0px', threshold: 0.01 },
+    );
+    intersectionObserver.observe(wrapperRef.value);
+
+    const rect = wrapperRef.value.getBoundingClientRect();
+    const vh = window.innerHeight || 900;
+    if (rect.bottom >= -400 && rect.top <= vh + 400) {
+      isVisible = true;
+      initThreeScene();
+    }
+  } else {
+    isVisible = true;
+    initThreeScene();
+  }
 });
 
 onUnmounted(() => {
-  disposed = true;
-  if (rafId !== null) window.cancelAnimationFrame(rafId);
-  resizeObserver?.disconnect();
+  componentUnmounted = true;
   intersectionObserver?.disconnect();
-  controls?.dispose();
-  envRenderTarget?.dispose();
-  pmremGenerator?.dispose();
-  if (scene) disposeTree(scene);
-  renderer?.dispose();
-  if (renderer?.domElement?.parentNode) {
-    renderer.domElement.parentNode.removeChild(renderer.domElement);
-  }
-  beltSlats.length = 0;
-  beltRollers.length = 0;
-  edgeCablePulses.length = 0;
-  edgeStatusLeds.length = 0;
+  intersectionObserver = null;
+  unmountThreeScene();
 });
 
 function setTab(tab: 'rig' | 'conveyor'): void {
@@ -1432,19 +1566,28 @@ defineExpose({ setTab });
       </div>
     </div>
 
-    <!-- Crisp Cool-Ice #F4F7FB Studio 3D Viewport (Compact 16/10 on Mobile, Zero Overlays on < 1024px) -->
+    <!-- Crisp Cool-Ice #F4F7FB Studio 3D Viewport (Responsive svh/clamp across Phones, Landscape, Tablets, Laptops & 4K LEDs) -->
     <div
       class="relative w-full bg-[#F4F7FB] border-b border-[#E2E8F0]"
       :class="
-        wide
-          ? 'aspect-[16/10] h-[210px] sm:h-[250px] lg:aspect-auto lg:h-[360px] 2xl:h-[440px]'
-          : 'aspect-[16/10] h-[210px] sm:h-[250px] lg:aspect-auto lg:h-[345px] 2xl:h-[420px]'
+        compactLandscape
+          ? 'h-[clamp(164px,44svh,240px)]'
+          : wide
+            ? 'h-[clamp(220px,36svh,380px)] lg:h-[clamp(310px,46svh,460px)] max-h-[60svh]'
+            : 'h-[clamp(220px,36svh,360px)] lg:h-[clamp(300px,44svh,430px)] max-h-[58svh]'
       "
     >
       <div
         v-if="webglSupported"
         ref="canvasMountRef"
-        class="w-full h-full cursor-grab active:cursor-grabbing touch-pan-y lg:touch-none"
+        class="w-full h-full"
+        :class="
+          isTouchDevice
+            ? is3DInteractEnabled
+              ? 'touch-none cursor-grab active:cursor-grabbing'
+              : 'touch-pan-y cursor-default'
+            : 'touch-pan-y cursor-grab active:cursor-grabbing'
+        "
         role="img"
         :aria-label="
           activeTab === 'rig'
@@ -1452,6 +1595,50 @@ defineExpose({ setTab });
             : 'Interactive 3D vision-guided robotic arm picking and placing parts on a moving conveyor'
         "
       />
+
+      <!-- Universal Touch-Safe Camera Controls: Prev / Next Angle + Touch "Interact 3D" Toggle -->
+      <div
+        v-if="webglSupported"
+        class="absolute top-2.5 right-2.5 z-20 flex items-center gap-1.5"
+      >
+        <button
+          v-if="isTouchDevice"
+          type="button"
+          class="min-h-[36px] px-2.5 rounded-lg border text-[11px] font-semibold shadow-xs transition-colors backdrop-blur-xs"
+          :class="
+            is3DInteractEnabled
+              ? 'bg-[#2678C5] border-[#2678C5] text-white'
+              : 'bg-white/92 border-slate-200 text-[#0F172A]'
+          "
+          :aria-pressed="is3DInteractEnabled"
+          @click="toggle3DInteract"
+        >
+          {{ is3DInteractEnabled ? 'Done 3D' : 'Interact 3D' }}
+        </button>
+        <div class="inline-flex items-center rounded-lg border border-slate-200 bg-white/92 backdrop-blur-xs shadow-xs overflow-hidden">
+          <button
+            type="button"
+            class="min-h-[36px] min-w-[34px] px-2 text-xs font-bold text-[#334155] hover:bg-slate-100 hover:text-[#0F172A] transition-colors"
+            aria-label="Previous 3D camera angle"
+            title="Previous View"
+            @click="cycleCameraAngle(-1)"
+          >
+            ‹
+          </button>
+          <span class="hidden sm:inline px-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">
+            {{ CAMERA_PRESETS[activeAngleIdx].label }}
+          </span>
+          <button
+            type="button"
+            class="min-h-[36px] min-w-[34px] px-2 text-xs font-bold text-[#334155] hover:bg-slate-100 hover:text-[#0F172A] transition-colors border-l border-slate-200/80"
+            aria-label="Next 3D camera angle"
+            title="Next View"
+            @click="cycleCameraAngle(1)"
+          >
+            ›
+          </button>
+        </div>
+      </div>
 
       <!-- Clean Neutral SVG Schematic Fallback if WebGL unavailable -->
       <div v-else class="w-full h-full flex items-center justify-center p-6">

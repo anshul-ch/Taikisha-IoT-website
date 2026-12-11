@@ -177,28 +177,62 @@ const designerWidgets = reactive<DesignerWidget[]>([
   { id: 'w4', tag: 'DB12.LUBE_LVL', label: 'Lube Tank', unit: '%', plc: 'S7-1500', accent: '#16A34A', x: 68, y: 70 },
 ]);
 const draggingWidgetId = ref<string | null>(null);
+let activeDragPointerId: number | null = null;
+let dragCaptureEl: HTMLElement | null = null;
+let dragOffsetPctX = 0;
+let dragOffsetPctY = 0;
 
 function startWidgetDrag(widgetId: string, e: PointerEvent): void {
+  if (e.pointerType !== 'touch' && e.button !== 0) return;
   e.stopPropagation();
   userPinned.value = true;
   draggingWidgetId.value = widgetId;
-  (e.currentTarget as HTMLElement)?.setPointerCapture?.(e.pointerId);
+  activeDragPointerId = e.pointerId;
+  dragCaptureEl = e.currentTarget as HTMLElement | null;
+  dragCaptureEl?.setPointerCapture?.(e.pointerId);
+
+  const canvas = designerCanvasRef.value;
+  const widget = designerWidgets.find((w) => w.id === widgetId);
+  if (canvas && widget) {
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      const pointerPctX = ((e.clientX - rect.left) / rect.width) * 100;
+      const pointerPctY = ((e.clientY - rect.top) / rect.height) * 100;
+      dragOffsetPctX = widget.x - pointerPctX;
+      dragOffsetPctY = widget.y - pointerPctY;
+    }
+  }
 }
 
 function moveWidgetDrag(e: PointerEvent): void {
   if (!draggingWidgetId.value || !designerCanvasRef.value) return;
+  if (activeDragPointerId !== null && e.pointerId !== activeDragPointerId) return;
   const rect = designerCanvasRef.value.getBoundingClientRect();
   if (rect.width <= 0 || rect.height <= 0) return;
   const widget = designerWidgets.find((w) => w.id === draggingWidgetId.value);
   if (!widget) return;
-  const rawX = ((e.clientX - rect.left) / rect.width) * 100;
-  const rawY = ((e.clientY - rect.top) / rect.height) * 100;
+  const rawX = ((e.clientX - rect.left) / rect.width) * 100 + dragOffsetPctX;
+  const rawY = ((e.clientY - rect.top) / rect.height) * 100 + dragOffsetPctY;
   widget.x = Math.max(14, Math.min(86, Math.round(rawX / 2) * 2));
   widget.y = Math.max(18, Math.min(82, Math.round(rawY / 2) * 2));
 }
 
-function endWidgetDrag(): void {
+function endWidgetDrag(e?: PointerEvent): void {
+  if (e && activeDragPointerId !== null && e.pointerId !== activeDragPointerId) return;
+  if (dragCaptureEl && activeDragPointerId !== null) {
+    try {
+      if (dragCaptureEl.hasPointerCapture?.(activeDragPointerId)) {
+        dragCaptureEl.releasePointerCapture(activeDragPointerId);
+      }
+    } catch {
+      // Ignore if pointer capture already released
+    }
+  }
   draggingWidgetId.value = null;
+  activeDragPointerId = null;
+  dragCaptureEl = null;
+  dragOffsetPctX = 0;
+  dragOffsetPctY = 0;
 }
 
 function resetDesignerLayout(): void {
@@ -420,7 +454,7 @@ const telemetryRows = computed<TelemetryRow[]>(() => {
 });
 
 function handlePointerMove(e: PointerEvent): void {
-  if (draggingWidgetId.value) return;
+  if (e.pointerType === 'touch' || draggingWidgetId.value) return;
   const el = stageRef.value;
   if (!el || prefersReducedMotionNow()) return;
   const rect = el.getBoundingClientRect();
@@ -494,7 +528,7 @@ onUnmounted(() => {
 <template>
   <div
     ref="stageRef"
-    class="relative w-full min-h-0 lg:min-h-[530px] xl:min-h-[585px] 2xl:min-h-[620px] rounded-[20px] lg:rounded-[24px] bg-[#E8EFF8] border border-slate-200 shadow-[0_24px_58px_-28px_rgba(15,23,42,0.16)] overflow-hidden flex flex-col items-center justify-center p-1.5 sm:p-2.5 lg:p-6 select-none"
+    class="relative w-full h-[clamp(250px,42svh,420px)] lg:h-auto lg:min-h-[430px] lg:max-h-[68svh] rounded-[20px] lg:rounded-[24px] bg-[#E8EFF8] border border-slate-200 shadow-[0_24px_58px_-28px_rgba(15,23,42,0.16)] overflow-hidden flex flex-col items-center justify-center p-1.5 sm:p-2.5 lg:p-5 select-none"
     @pointerenter="handlePointerEnter"
     @pointermove="handlePointerMove"
     @pointerleave="handlePointerLeave"
@@ -513,7 +547,7 @@ onUnmounted(() => {
 
     <!-- 3D-Perspective Interactive i-TIPS Industrial IoT Suite Console -->
     <div
-      class="relative z-10 w-full max-w-[920px] flex flex-col rounded-xl lg:rounded-2xl bg-[#F8FAFC] border border-slate-300/90 shadow-[0_20px_48px_-18px_rgba(11,31,58,0.34)] lg:shadow-[0_32px_68px_-20px_rgba(11,31,58,0.42)] overflow-hidden text-[#0F172A] transition-shadow duration-300"
+      class="relative z-10 w-full max-w-[920px] h-full max-h-full flex flex-col rounded-xl lg:rounded-2xl bg-[#F8FAFC] border border-slate-300/90 shadow-[0_20px_48px_-18px_rgba(11,31,58,0.34)] lg:shadow-[0_32px_68px_-20px_rgba(11,31,58,0.42)] overflow-hidden text-[#0F172A] transition-shadow duration-300"
       :style="bezelTransformStyle"
     >
       <!-- Top Navy Header Bar: Every Action Button Wired to a Live Interactive Panel -->
@@ -583,7 +617,7 @@ onUnmounted(() => {
       </div>
 
       <!-- Main Body: Left Sidebar + Right Active Module Canvas -->
-      <div class="flex flex-col lg:grid lg:grid-cols-[136px_1fr] flex-1 min-h-0 lg:min-h-[420px]">
+      <div class="flex flex-col lg:grid lg:grid-cols-[136px_1fr] flex-1 min-h-0 lg:min-h-[360px]">
         <!-- Left Industrial Sidebar (Compact Horizontal Scrollable Tabs on Mobile) -->
         <aside class="shrink-0 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 px-1.5 py-1 lg:p-2 flex lg:flex-col gap-1 overflow-x-auto no-scrollbar">
           <button
@@ -1498,21 +1532,18 @@ onUnmounted(() => {
 
             <div
               ref="designerCanvasRef"
-              class="relative w-full flex-1 min-h-[280px] lg:min-h-[340px] rounded-xl bg-white border-2 border-dashed border-[#94A3B8]/60 overflow-hidden touch-none"
+              class="relative w-full flex-1 min-h-[210px] lg:min-h-[300px] rounded-xl bg-white border-2 border-dashed border-[#94A3B8]/60 overflow-hidden touch-pan-y"
               style="
                 background-image:
                   linear-gradient(to right, rgba(38, 120, 197, 0.08) 1px, transparent 1px),
                   linear-gradient(to bottom, rgba(38, 120, 197, 0.08) 1px, transparent 1px);
                 background-size: 20px 20px;
               "
-              @pointermove="moveWidgetDrag"
-              @pointerup="endWidgetDrag"
-              @pointercancel="endWidgetDrag"
             >
               <div
                 v-for="w in designerWidgets"
                 :key="w.id"
-                class="absolute -translate-x-1/2 -translate-y-1/2 w-[158px] sm:w-[174px] rounded-xl bg-white border-2 p-2.5 shadow-md cursor-grab active:cursor-grabbing transition-shadow"
+                class="absolute -translate-x-1/2 -translate-y-1/2 w-[144px] sm:w-[174px] rounded-xl bg-white border-2 p-2 sm:p-2.5 shadow-md cursor-grab active:cursor-grabbing transition-shadow touch-none select-none"
                 :style="{
                   left: `${w.x}%`,
                   top: `${w.y}%`,
@@ -1520,6 +1551,9 @@ onUnmounted(() => {
                   zIndex: draggingWidgetId === w.id ? 20 : 10,
                 }"
                 @pointerdown="startWidgetDrag(w.id, $event)"
+                @pointermove="moveWidgetDrag"
+                @pointerup="endWidgetDrag"
+                @pointercancel="endWidgetDrag"
               >
                 <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider">
                   <span class="truncate" :style="{ color: w.accent }">{{ w.plc }}</span>
