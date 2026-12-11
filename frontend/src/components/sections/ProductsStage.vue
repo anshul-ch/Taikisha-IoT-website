@@ -36,7 +36,7 @@ const SKELETON_PRODUCTS: ProductMinimalSpec[] = [
     name: 'i-TIPS',
     sentence:
       'Industrial IoT suite automating, monitoring, and enhancing production workflows from shop-floor PLCs to management dashboards.',
-    chips: ['Live Dashboards', 'EMS & PPMS', 'Designer & PLC Configs'],
+    chips: ['Live Dashboards', 'EMS & PMS', 'Designer & PLC Configs'],
     accent: '#2678C5',
     accentSoft: '#EBF4FC',
     routePath: '/products/i-tips',

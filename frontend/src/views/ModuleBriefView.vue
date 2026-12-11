@@ -35,7 +35,7 @@ const ITIPS_UMBRELLA_MODULES: UmbrellaModuleItem[] = [
   },
   {
     code: '04',
-    name: 'PPMS (Production & Process Management)',
+    name: 'PMS (Production Management System)',
     detail: 'Shift-wise throughput, takt time, cycle compliance, and process workflow coordination bridging shop-floor equipment with management.',
   },
   {

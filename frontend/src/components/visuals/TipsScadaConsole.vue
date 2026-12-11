@@ -6,7 +6,7 @@ type PanelId =
   | 'dashboards'
   | 'scada-screens'
   | 'ems'
-  | 'ppms'
+  | 'pms'
   | 'alerting'
   | 'plc-configs'
   | 'designer';
@@ -20,7 +20,7 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
   { id: 'dashboards', label: 'Dashboards' },
   { id: 'scada-screens', label: 'SCADA Screens' },
   { id: 'ems', label: 'EMS' },
-  { id: 'ppms', label: 'PPMS' },
+  { id: 'pms', label: 'PMS' },
   { id: 'alerting', label: 'Alerting' },
   { id: 'plc-configs', label: 'PLC Configs' },
 ];
@@ -29,7 +29,7 @@ const AUTO_CYCLE_PANELS: PanelId[] = [
   'dashboards',
   'scada-screens',
   'ems',
-  'ppms',
+  'pms',
   'alerting',
   'plc-configs',
 ];
@@ -38,7 +38,7 @@ const PANEL_TITLES: Record<PanelId, string> = {
   dashboards: 'Live Telemetry & Condition Dashboards',
   'scada-screens': 'Live Plant-Floor SCADA Schematic',
   ems: 'EMS · Energy Management & Power Quality',
-  ppms: 'PPMS · Production, Takt & OEE Monitor',
+  pms: 'PMS · Production, Takt & OEE Monitor',
   alerting: 'Active Alarms & Automated Alerting Rules',
   'plc-configs': 'Multi-PLC Connections & Protocol Configs',
   designer: 'SCADA Designer · Live Widget Canvas',
@@ -403,10 +403,28 @@ const emsLoadArea = computed(() => `${emsLoadLine.value} L 434 84 L 6 84 Z`);
 const emsPowerKw = computed(() => (142.4 + Math.sin(elapsed.value * 0.75) * 4.2).toFixed(1));
 const emsShiftKwh = computed(() => (1184 + Math.floor((elapsed.value * 0.6) % 24)).toLocaleString('en-IN'));
 
-// PPMS live production & OEE
-const ppmsTarget = 480;
-const ppmsActual = computed(() => 436 + Math.floor((elapsed.value * 0.35) % 18));
-const ppmsProgressPct = computed(() => Math.min(100, Math.round((ppmsActual.value / ppmsTarget) * 100)));
+// PMS live production, hourly output (06:00-14:00) & OEE
+const pmsTarget = 480;
+const pmsActual = computed(() => 436 + Math.floor((elapsed.value * 0.35) % 18));
+const pmsProgressPct = computed(() => Math.min(100, Math.round((pmsActual.value / pmsTarget) * 100)));
+const pmsHourlyBars = computed(() => {
+  const liveDelta = Math.floor((elapsed.value * 0.35) % 10);
+  const rows = [
+    { hour: '06h', actual: 58, target: 60 },
+    { hour: '07h', actual: 61, target: 60 },
+    { hour: '08h', actual: 62, target: 60 },
+    { hour: '09h', actual: 56, target: 60 },
+    { hour: '10h', actual: 63, target: 60 },
+    { hour: '11h', actual: 60, target: 60 },
+    { hour: '12h', actual: 59, target: 60 },
+    { hour: '13h', actual: Math.min(64, 48 + liveDelta), target: 60, active: true },
+  ];
+  return rows.map((r) => ({
+    ...r,
+    heightPct: Math.min(100, Math.round((r.actual / 66) * 100)),
+  }));
+});
+const totalPlcTags = computed(() => plcNodes.value.reduce((sum, p) => sum + p.tags, 0));
 const oeeAvail = computed(() => (96.2 + Math.sin(elapsed.value * 0.5) * 0.3).toFixed(1));
 const oeePerf = computed(() => (94.8 + Math.cos(elapsed.value * 0.45) * 0.4).toFixed(1));
 const oeeQual = computed(() => (99.1 + Math.sin(elapsed.value * 0.4) * 0.1).toFixed(1));
@@ -663,7 +681,7 @@ onUnmounted(() => {
           :class="
             activePanel === 'scada-screens' || activePanel === 'designer'
               ? 'p-2 sm:p-2.5 lg:p-3'
-              : 'p-2 sm:p-2.5 lg:p-3.5 justify-between lg:gap-3'
+              : 'p-2 sm:p-2.5 lg:p-3.5 lg:gap-2.5'
           "
         >
           <!-- Sub-header Strip (Hidden in HMI Run/Edit Mode for Clutter-Free Enlarged Plant Canvas) -->
@@ -690,9 +708,9 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <!-- 1. DASHBOARDS: 3-Axis Current, Spindle Vibration, Hydraulic Oil Temp & Green Tank Tiles -->
-          <div v-if="activePanel === 'dashboards'" class="space-y-2 lg:space-y-3">
-            <div class="grid grid-cols-2 gap-2 lg:gap-3">
+          <!-- 1. DASHBOARDS: 3-Axis Current, Spindle Vibration, Hydraulic Oil Temp, Green Tank Tiles & Plant Strip -->
+          <div v-if="activePanel === 'dashboards'" class="flex-1 min-h-0 flex flex-col justify-between gap-2 lg:gap-2.5">
+            <div class="grid grid-cols-2 gap-2 lg:gap-2.5">
               <!-- 3-Axis Current Monitoring -->
               <div class="rounded-lg lg:rounded-xl bg-white border border-slate-200 p-2 lg:p-2.5 shadow-2xs">
                 <div class="flex items-center justify-between text-[10px] lg:text-[11px] font-semibold text-[#0F172A] mb-1">
@@ -778,6 +796,26 @@ onUnmounted(() => {
                     <div class="h-full bg-white rounded-full transition-all duration-300" :style="{ width: `${hydTankPct}%` }" />
                   </div>
                 </div>
+              </div>
+            </div>
+
+            <!-- Live Taikisha Paint Shop Booth / Oven / Conveyor Strip -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10px] tabular-nums">
+              <div class="rounded-lg bg-white border border-slate-200 px-2.5 py-1.5 flex items-center justify-between gap-1">
+                <span class="text-[#64748B] font-medium">Booth A1</span>
+                <strong class="text-[#0F172A]">{{ boothTempC }} °C</strong>
+              </div>
+              <div class="rounded-lg bg-white border border-slate-200 px-2.5 py-1.5 flex items-center justify-between gap-1">
+                <span class="text-[#64748B] font-medium">Oven Z2</span>
+                <strong class="text-amber-600">{{ ovenTempC }} °C</strong>
+              </div>
+              <div class="rounded-lg bg-white border border-slate-200 px-2.5 py-1.5 flex items-center justify-between gap-1">
+                <span class="text-[#64748B] font-medium">Conveyor</span>
+                <strong class="text-[#2678C5]">{{ conveyorSpeed }} m/m</strong>
+              </div>
+              <div class="rounded-lg bg-white border border-slate-200 px-2.5 py-1.5 flex items-center justify-between gap-1">
+                <span class="text-[#64748B] font-medium">Booth RH</span>
+                <strong class="text-emerald-700">65.0 %</strong>
               </div>
             </div>
           </div>
@@ -1230,8 +1268,8 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <!-- 3. EMS: Energy Management Dashboard (Real-Time kW Load Graph, Power Factor 0.98, Shift kWh) -->
-          <div v-else-if="activePanel === 'ems'" class="space-y-3">
+          <!-- 3. EMS: Energy Management Dashboard (Full-Height Balanced Executive View) -->
+          <div v-else-if="activePanel === 'ems'" class="flex-1 min-h-0 flex flex-col justify-between gap-2.5">
             <div class="grid grid-cols-3 gap-2.5">
               <div class="rounded-xl bg-white border border-slate-200 p-2.5 shadow-2xs">
                 <p class="text-[10px] font-semibold uppercase text-[#64748B]">Live Plant Load</p>
@@ -1253,12 +1291,12 @@ onUnmounted(() => {
               </div>
             </div>
 
-            <div class="rounded-xl bg-white border border-slate-200 p-3 shadow-2xs">
+            <div class="flex-1 min-h-0 rounded-xl bg-white border border-slate-200 p-3 shadow-2xs flex flex-col justify-between">
               <div class="flex items-center justify-between text-[11px] font-semibold text-[#0F172A] mb-1">
                 <span>Real-Time kW Load Curve (15-Min Demand Window)</span>
                 <span class="text-emerald-700">Peak Limit: 180 kW</span>
               </div>
-              <svg viewBox="0 0 440 88" class="w-full h-[84px] block">
+              <svg viewBox="0 0 440 88" class="w-full flex-1 min-h-[76px] max-h-[120px] block">
                 <defs>
                   <linearGradient id="emsLoadGrad" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stop-color="#0D9488" stop-opacity="0.3" />
@@ -1270,31 +1308,124 @@ onUnmounted(() => {
                 <path :d="emsLoadArea" fill="url(#emsLoadGrad)" />
                 <path :d="emsLoadLine" fill="none" stroke="#0D9488" stroke-width="2.2" stroke-linecap="round" />
               </svg>
-              <div class="mt-1.5 grid grid-cols-3 gap-2 text-[10px] text-[#475569] tabular-nums">
+              <div class="mt-2 grid grid-cols-3 gap-2 text-[10px] text-[#475569] tabular-nums">
                 <div class="rounded-md bg-slate-50 border border-slate-100 px-2 py-1 flex justify-between">
-                  <span>Booth A1</span><strong>54 kW</strong>
+                  <span>Booth A1</span><strong class="text-[#0F172A]">54 kW</strong>
                 </div>
                 <div class="rounded-md bg-slate-50 border border-slate-100 px-2 py-1 flex justify-between">
-                  <span>Oven Z2</span><strong>62 kW</strong>
+                  <span>Oven Z2</span><strong class="text-[#0F172A]">62 kW</strong>
                 </div>
                 <div class="rounded-md bg-slate-50 border border-slate-100 px-2 py-1 flex justify-between">
-                  <span>Utilities</span><strong>26 kW</strong>
+                  <span>Utilities</span><strong class="text-[#0F172A]">26 kW</strong>
                 </div>
+              </div>
+            </div>
+
+            <!-- Specific Energy & Peak Demand Summary Strip -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10px] tabular-nums">
+              <div class="rounded-lg bg-white border border-slate-200 px-2.5 py-1.5 flex items-center justify-between">
+                <span class="text-[#64748B]">Spec. Energy</span>
+                <strong class="text-[#0F766E]">14.8 kWh/u</strong>
+              </div>
+              <div class="rounded-lg bg-white border border-slate-200 px-2.5 py-1.5 flex items-center justify-between">
+                <span class="text-[#64748B]">Comp. Air</span>
+                <strong class="text-[#0F172A]">18.2 kW</strong>
+              </div>
+              <div class="rounded-lg bg-white border border-slate-200 px-2.5 py-1.5 flex items-center justify-between">
+                <span class="text-[#64748B]">Headroom</span>
+                <strong class="text-emerald-700">21.0%</strong>
+              </div>
+              <div class="rounded-lg bg-white border border-slate-200 px-2.5 py-1.5 flex items-center justify-between">
+                <span class="text-[#64748B]">CO₂ Saved</span>
+                <strong class="text-[#2678C5]">142 kg</strong>
               </div>
             </div>
           </div>
 
-          <!-- 4. PPMS: Production & Process Management (Shift Target vs Actual, Cycle Takt 40.0s, OEE Breakdown) -->
-          <div v-else-if="activePanel === 'ppms'" class="space-y-3">
-            <div class="rounded-xl bg-white border border-slate-200 p-3 shadow-2xs">
+          <!-- 4. PMS: Production Management System (Full-Height Hourly Chart + Line Status + Shift Bar + 4 OEE KPIs) -->
+          <div v-else-if="activePanel === 'pms'" class="flex-1 min-h-0 flex flex-col justify-between gap-2.5">
+            <!-- Upper Executive Plant Row: (a) Hourly Output vs Target (06:00-14:00) + (b) Line & Shift Status Summary -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-2.5">
+              <!-- (a) Hourly Production Output vs Target Bar Chart -->
+              <div class="lg:col-span-7 rounded-xl bg-white border border-slate-200 p-2.5 shadow-2xs flex flex-col justify-between">
+                <div class="flex items-center justify-between gap-2 mb-1.5">
+                  <span class="text-[11px] font-semibold text-[#0F172A]">
+                    Hourly Output vs. Target (06:00–14:00)
+                  </span>
+                  <span class="text-[10px] font-semibold text-[#2678C5] tabular-nums">Target 60 u/hr</span>
+                </div>
+
+                <div class="relative h-[86px] flex items-end justify-between gap-1.5 pt-2 pb-0.5 px-1">
+                  <!-- Target 60 u/hr Dashed Guideline (~91% of 66 max) -->
+                  <div
+                    class="pointer-events-none absolute inset-x-0 border-t border-dashed border-amber-500/80 z-10"
+                    style="bottom: 90%"
+                    aria-hidden="true"
+                  />
+                  <div
+                    v-for="bar in pmsHourlyBars"
+                    :key="bar.hour"
+                    class="flex-1 h-full flex flex-col items-center justify-end gap-0.5"
+                  >
+                    <span class="text-[9px] font-bold tabular-nums text-[#334155]">{{ bar.actual }}</span>
+                    <div class="w-full flex-1 flex items-end">
+                      <div
+                        class="w-full rounded-t-md transition-all duration-300"
+                        :class="
+                          bar.active
+                            ? 'bg-gradient-to-t from-[#2678C5] to-[#38BDF8] ring-1 ring-[#38BDF8]/60'
+                            : bar.actual >= bar.target
+                              ? 'bg-[#2678C5]'
+                              : 'bg-amber-500/85'
+                        "
+                        :style="{ height: `${bar.heightPct}%` }"
+                      />
+                    </div>
+                    <span class="text-[9px] font-mono text-[#64748B]">{{ bar.hour }}</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- (b) Line & Shift Status Summary Card -->
+              <div class="lg:col-span-5 rounded-xl bg-white border border-slate-200 p-2.5 shadow-2xs flex flex-col justify-between gap-1.5">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-semibold text-[#0F172A]">Line &amp; Shift Status</span>
+                  <span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[9px] font-bold uppercase text-emerald-700">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                    Running
+                  </span>
+                </div>
+                <div class="grid grid-cols-2 gap-1.5 text-[10px]">
+                  <div class="rounded-lg bg-[#F8FAFC] border border-slate-200/80 px-2 py-1.5">
+                    <span class="block text-[9px] uppercase font-semibold text-[#64748B]">Active Line</span>
+                    <strong class="block text-[11px] font-bold text-[#0F172A] truncate">Paint Line 01</strong>
+                  </div>
+                  <div class="rounded-lg bg-[#F8FAFC] border border-slate-200/80 px-2 py-1.5">
+                    <span class="block text-[9px] uppercase font-semibold text-[#64748B]">Batch / Model</span>
+                    <strong class="block text-[11px] font-bold text-[#2678C5] truncate">SUV-B2 Pearl</strong>
+                  </div>
+                  <div class="rounded-lg bg-[#F8FAFC] border border-slate-200/80 px-2 py-1.5">
+                    <span class="block text-[9px] uppercase font-semibold text-[#64748B]">Downtime</span>
+                    <strong class="block text-[11px] font-bold text-amber-700 tabular-nums">4m Planned</strong>
+                  </div>
+                  <div class="rounded-lg bg-[#F8FAFC] border border-slate-200/80 px-2 py-1.5">
+                    <span class="block text-[9px] uppercase font-semibold text-[#64748B]">Scrap Rate</span>
+                    <strong class="block text-[11px] font-bold text-emerald-700 tabular-nums">0.9%</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Shift A Target vs. Actual Progress Bar -->
+            <div class="rounded-xl bg-white border border-slate-200 p-2.5 sm:p-3 shadow-2xs">
               <div class="flex items-center justify-between text-xs font-semibold text-[#0F172A]">
                 <span>Shift A · Target vs. Actual Output</span>
-                <span class="text-[#2678C5] tabular-nums">{{ ppmsActual }} / {{ ppmsTarget }} Units ({{ ppmsProgressPct }}%)</span>
+                <span class="text-[#2678C5] tabular-nums">{{ pmsActual }} / {{ pmsTarget }} Units ({{ pmsProgressPct }}%)</span>
               </div>
-              <div class="mt-2 h-3 rounded-full bg-slate-100 border border-slate-200 overflow-hidden">
+              <div class="mt-2 h-2.5 rounded-full bg-slate-100 border border-slate-200 overflow-hidden">
                 <div
                   class="h-full rounded-full bg-gradient-to-r from-[#2678C5] to-[#0EA5E9] transition-all duration-300"
-                  :style="{ width: `${ppmsProgressPct}%` }"
+                  :style="{ width: `${pmsProgressPct}%` }"
                 />
               </div>
               <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#475569] tabular-nums">
@@ -1304,7 +1435,7 @@ onUnmounted(() => {
               </div>
             </div>
 
-            <!-- OEE Breakdown -->
+            <!-- 4 OEE KPI Breakdown Cards -->
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               <div class="rounded-xl bg-[#0B1F3A] text-white p-2.5 flex flex-col justify-between">
                 <span class="text-[10px] font-semibold uppercase tracking-wider text-sky-300">Overall OEE</span>
@@ -1335,8 +1466,8 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <!-- 5. ALERTING / ALARMS: Active Alarm List with Clickable Acknowledge + Live Rule Flow -->
-          <div v-else-if="activePanel === 'alerting'" class="space-y-3">
+          <!-- 5. ALERTING / ALARMS: Active Alarm List + SLA Summary + Automated Rule Flow -->
+          <div v-else-if="activePanel === 'alerting'" class="flex-1 min-h-0 flex flex-col justify-between gap-2.5">
             <!-- Clickable Active Alarms List -->
             <div class="rounded-xl bg-white border border-slate-200 p-3 shadow-2xs space-y-2">
               <div class="flex items-center justify-between">
@@ -1398,6 +1529,26 @@ onUnmounted(() => {
               </div>
             </div>
 
+            <!-- Compact Alert SLA & Rule Summary Row -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10px] tabular-nums">
+              <div class="rounded-lg bg-white border border-slate-200 px-2.5 py-1.5 flex items-center justify-between">
+                <span class="text-[#64748B]">Active Rules</span>
+                <strong class="text-[#0F172A]">28</strong>
+              </div>
+              <div class="rounded-lg bg-white border border-slate-200 px-2.5 py-1.5 flex items-center justify-between">
+                <span class="text-[#64748B]">Avg MTTR</span>
+                <strong class="text-[#2678C5]">6.2 min</strong>
+              </div>
+              <div class="rounded-lg bg-white border border-slate-200 px-2.5 py-1.5 flex items-center justify-between">
+                <span class="text-[#64748B]">Unacked</span>
+                <strong :class="unackedAlarmCount > 0 ? 'text-amber-600' : 'text-emerald-700'">{{ unackedAlarmCount }}</strong>
+              </div>
+              <div class="rounded-lg bg-white border border-slate-200 px-2.5 py-1.5 flex items-center justify-between">
+                <span class="text-[#64748B]">Retention</span>
+                <strong class="text-emerald-700">365d Local</strong>
+              </div>
+            </div>
+
             <!-- Automated Alerting Rule Flow -->
             <div class="rounded-xl bg-white border border-slate-200 p-2.5 shadow-2xs">
               <p class="text-[10px] font-semibold uppercase tracking-wider text-[#64748B] mb-2">
@@ -1425,8 +1576,8 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <!-- 6. PLC CONFIGS / + ADD PLC: Live PLC Connection & Protocol Panel + Telemetry Feed -->
-          <div v-else-if="activePanel === 'plc-configs'" class="space-y-3">
+          <!-- 6. PLC CONFIGS / + ADD PLC: Live PLC Connection, Bus Health & Telemetry Feed -->
+          <div v-else-if="activePanel === 'plc-configs'" class="flex-1 min-h-0 flex flex-col justify-between gap-2.5">
             <div class="rounded-xl bg-white border border-slate-200 p-3 shadow-2xs">
               <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
                 <span class="text-[11px] font-semibold text-[#0F172A]">
@@ -1464,8 +1615,28 @@ onUnmounted(() => {
               </div>
             </div>
 
+            <!-- Bus Health & Gateway Summary Strip -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10px] tabular-nums">
+              <div class="rounded-lg bg-white border border-slate-200 px-2.5 py-1.5 flex items-center justify-between">
+                <span class="text-[#64748B]">Active Tags</span>
+                <strong class="text-[#0F172A]">{{ totalPlcTags }}</strong>
+              </div>
+              <div class="rounded-lg bg-white border border-slate-200 px-2.5 py-1.5 flex items-center justify-between">
+                <span class="text-[#64748B]">Avg Scan</span>
+                <strong class="text-[#2678C5]">15 ms</strong>
+              </div>
+              <div class="rounded-lg bg-white border border-slate-200 px-2.5 py-1.5 flex items-center justify-between">
+                <span class="text-[#64748B]">Packet Loss</span>
+                <strong class="text-emerald-700">0.00%</strong>
+              </div>
+              <div class="rounded-lg bg-white border border-slate-200 px-2.5 py-1.5 flex items-center justify-between">
+                <span class="text-[#64748B]">Gateway</span>
+                <strong class="text-[#0F172A]">Plant LAN</strong>
+              </div>
+            </div>
+
             <!-- Live Scrolling Timestamped Telemetry Table -->
-            <div class="rounded-xl bg-white border border-slate-200 overflow-hidden shadow-2xs">
+            <div class="flex-1 min-h-0 rounded-xl bg-white border border-slate-200 overflow-hidden shadow-2xs flex flex-col">
               <div class="px-3 py-1.5 bg-slate-50 border-b border-slate-200 grid grid-cols-12 text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">
                 <span class="col-span-2">Time</span>
                 <span class="col-span-4">PLC Tag</span>

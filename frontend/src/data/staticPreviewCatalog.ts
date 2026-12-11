@@ -36,7 +36,7 @@ export const STATIC_PREVIEW_CATALOG: SiteContentPayload = {
       category: 'Products',
       name: 'i-TIPS',
       shortTitle: 'Industrial IoT Suite',
-      tagline: 'Integrated Plant Suite — Live Dashboards, EMS & PPMS',
+      tagline: 'Integrated Plant Suite — Live Dashboards, EMS & PMS',
       fullTitle: 'i-TIPS — Integrated Plant Suite',
       interestArea: 'i-TIPS',
       accent: '#2678C5',
@@ -46,17 +46,17 @@ export const STATIC_PREVIEW_CATALOG: SiteContentPayload = {
       eyebrow: '01 · INDUSTRIAL IOT SUITE',
       stageSentence:
         'Industrial IoT suite automating, monitoring, and enhancing production workflows from shop-floor PLCs to management dashboards.',
-      chips: ['Live Dashboards', 'EMS & PPMS', 'Designer & PLC Configs'],
+      chips: ['Live Dashboards', 'EMS & PMS', 'Designer & PLC Configs'],
       summary:
         'Industrial IoT suite by Taikisha Engineering India Pvt. Ltd. automating, monitoring, and enhancing production workflows—integrating data acquisition, industrial sensors, and PLCs for real-time visualization and seamless coordination between shop-floor equipment and management.',
       highlights: [
         'Live Dashboards & SCADA Screen Monitoring with custom SCADA Designer layouts across multi-vendor PLCs',
-        'Integrated EMS (Energy Management) & PPMS (Production & Process Management) from shop floor to management',
+        'Integrated EMS (Energy Management) & PMS (Production Management System) from shop floor to management',
         'Automated Alerting, Time-Series Explorer, and Multi-PLC & System Configurations entirely on-premise',
       ],
       highlightItems: [
         { icon: 'activity', text: 'Live Dashboards & SCADA Screen Monitoring with custom SCADA Designer layouts across multi-vendor PLCs' },
-        { icon: 'gauge', text: 'Integrated EMS (Energy Management) & PPMS (Production & Process Management) from shop floor to management' },
+        { icon: 'gauge', text: 'Integrated EMS (Energy Management) & PMS (Production Management System) from shop floor to management' },
         { icon: 'shield-check', text: 'Automated Alerting, Time-Series Explorer, and Multi-PLC & System Configurations entirely on-premise' },
       ],
       exploreLabel: 'Explore i-TIPS Architecture',
@@ -64,12 +64,12 @@ export const STATIC_PREVIEW_CATALOG: SiteContentPayload = {
         'Developed by Taikisha Engineering India Pvt. Ltd., i-TIPS (Integrated Plant Suite) is an Industrial IoT suite designed to automate, monitor, and enhance production workflows—integrating data acquisition, industrial sensors, and multi-vendor PLCs for real-time visualization and seamless coordination between shop-floor equipment and management.',
       architecturePoints: [
         { title: 'Live Dashboards, SCADA Screens & Designer', detail: 'Real-time condition monitoring (3-axis current, spindle vibration, hydraulic oil temperature, tank levels) paired with a browser-based SCADA Designer for custom plant mimics.' },
-        { title: 'EMS & PPMS Plant Intelligence', detail: 'Unified Energy Management System (EMS) and Production & Process Management System (PPMS) bridging shop-floor telemetry directly to management KPIs.' },
+        { title: 'EMS & PMS Plant Intelligence', detail: 'Unified Energy Management System (EMS) and Production Management System (PMS) bridging shop-floor telemetry directly to management KPIs.' },
         { title: 'Alerting, Time-Series & Multi-PLC Configs', detail: 'Rule-driven automated alerting pipelines, timestamped time-series explorer, and centralized multi-PLC configuration across OPC-UA, Modbus TCP, and industrial gateways.' },
       ],
       deploymentProfile: [
         { label: 'Hosting Model', value: '100% On-Premise / Plant LAN' },
-        { label: 'Umbrella Modules', value: 'Live Dashboards · SCADA Screen Monitoring · EMS · PPMS · SCADA Designer · Alerting & Time-Series · Multi-PLC Configs' },
+        { label: 'Umbrella Modules', value: 'Live Dashboards · SCADA Screen Monitoring · EMS · PMS · SCADA Designer · Alerting & Time-Series · Multi-PLC Configs' },
         { label: 'Integration Mode', value: 'Standalone Industrial IoT Suite or Native Bridge to i-Assist & XR' },
       ],
     },
@@ -259,8 +259,8 @@ export const STATIC_PREVIEW_CATALOG: SiteContentPayload = {
         accentSoft: '#EBF4FC',
         accentText: '#1D5FA0',
         hardwareIds: ['plc'],
-        standaloneNote: 'Operates independently as a self-contained Industrial IoT Suite unifying live dashboards, SCADA Designer, EMS, PPMS, alerting, and multi-PLC configs.',
-        integratedNote: 'Streams live PLC telemetry, EMS/PPMS metrics, and alert rules across the On-Premise Bus to i-Assist and XR.',
+        standaloneNote: 'Operates independently as a self-contained Industrial IoT Suite unifying live dashboards, SCADA Designer, EMS, PMS, alerting, and multi-PLC configs.',
+        integratedNote: 'Streams live PLC telemetry, EMS/PMS metrics, and alert rules across the On-Premise Bus to i-Assist and XR.',
       },
       {
         id: 'i-vision',

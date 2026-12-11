@@ -102,6 +102,11 @@ function updateViewportDimensions(): void {
   }
 }
 
+function easeOutPower1(t: number): number {
+  const x = Math.max(0, Math.min(1, t));
+  return 1 - (1 - x) * (1 - x);
+}
+
 function easeInOutSine(t: number): number {
   const x = Math.max(0, Math.min(1, t));
   return -(Math.cos(Math.PI * x) - 1) / 2;
@@ -124,8 +129,9 @@ function easeInOutCubic(t: number): number {
  * - Portrait Phone: Visual-on-top resting cleanly in upper zone (below safe-area header), copy cleanly below
  */
 const visorLayout = computed(() => {
+  // xrExpansion is already eased once via easeInOutPower2 — keep single easing so midpoint never spikes
   const raw = Math.max(0, Math.min(1, xrExpansion.value));
-  const e = easeInOutPower2(raw);
+  const e = raw;
   const w = Math.max(320, stageW.value);
   const h = Math.max(320, stageH.value);
   const portrait = isPortraitViewport.value;
@@ -139,13 +145,13 @@ const visorLayout = computed(() => {
       : Math.min(w * 0.46, h * 0.84, 920);
   const baseScale = baseWidth / 800;
 
-  // Dramatic "Put-On / Take-Off" zoom curve (1.0x -> 3.4x toward viewer)
-  const zoomFactor = 1 + Math.pow(e, 1.26) * 2.4;
+  // Gradual "Put-On / Take-Off" zoom curve (1.0x -> 3.4x toward viewer)
+  const zoomFactor = 1 + Math.pow(e, 1.18) * 2.4;
   const scale = baseScale * zoomFactor;
 
   const restCx = portrait ? w * 0.5 : shortLand ? w * 0.73 : w * 0.72;
   const restCy = portrait ? Math.max(150, h * 0.32) : shortLand ? h * 0.54 : h * 0.52;
-  const centerT = easeInOutSine(Math.min(1, raw * 1.15));
+  const centerT = easeInOutSine(Math.min(1, raw * 1.12));
 
   const cx = restCx + (w * 0.5 - restCx) * centerT;
   const cy = restCy + (h * 0.5 - restCy) * centerT + restHoverY.value * (1 - e);
@@ -155,15 +161,15 @@ const visorLayout = computed(() => {
   const ty = cy - 242 * scale;
 
   // Seamless panoramic stereo lens merge across nose bridge (initiates strictly inside opaque optical chamber as frame dissolves)
-  const mergeT = easeInOutCubic(Math.max(0, Math.min(1, (raw - 0.44) / 0.5)));
+  const mergeT = easeInOutCubic(Math.max(0, Math.min(1, (raw - 0.42) / 0.52)));
   const startMergeW = 64 * scale;
   const startMergeH = 120 * scale;
   const mergeW = mergeT > 0.001 ? startMergeW + (w * 1.16 - startMergeW) * mergeT : 0;
   const mergeH = mergeT > 0.001 ? startMergeH + (h * 1.16 - startMergeH) * mergeT : 0;
   const mergeR = Math.max(0, Math.min(mergeW, mergeH) * 0.44 * (1 - Math.pow(mergeT, 1.35)));
 
-  // Fade the headset frame smoothly around your peripheral vision as it meets your face (raw: 0.46 -> 0.86)
-  const frameOpacity = raw < 0.46 ? 1 : Math.max(0, 1 - easeInOutSine((raw - 0.46) / 0.4));
+  // Fade the headset frame gradually around peripheral vision (raw: 0.42 -> 0.88)
+  const frameOpacity = raw < 0.42 ? 1 : Math.max(0, 1 - easeInOutSine((raw - 0.42) / 0.46));
 
   return {
     tx,
@@ -194,16 +200,15 @@ const xrClipLayerStyle = computed<CSSProperties>(() => {
 });
 
 /**
- * Meta Quest "Put-On / Take-Off" Scroll Choreography with Generous 30% Exit Phase:
- *   0.00 -> 0.10 : Resting view — borderless XR text + Meta Quest interior visor
- *   0.10 -> 0.17 : Borderless copy smoothly fades out before put-on zoom
- *   0.17 -> 0.32 : Smooth put-on headset zoom into full 100vw x 100svh (power2.inOut)
- *   0.29 -> 0.36 : High-contrast bottom mode dock & spatial HUD fade in cleanly
- *   0.32 -> 0.66 : Extended full-screen VR walkthrough hold (look around & switch modes)
- *   0.66 -> 0.96 : 30% Slow, Gradual 3-Stage Exit Transition:
- *                  (1) 0.66 -> 0.74: Bottom mode dock & HUD gently fade out FIRST
- *                  (2) 0.72 -> 0.94: Full-screen 3D plant scales & pulls back smoothly into dual-lens visor
- *                  (3) 0.86 -> 0.96: Borderless XR copy fades cleanly back in; 0.96 -> 1.00 calm settle before release
+ * Meta Quest "Put-On / Take-Off" Scroll Choreography with Dedicated 35% Slow Exit Phase:
+ *   0.00 -> 0.20 : Smooth zoom from Meta Quest dual-lens visor into full-screen 100vw x 100svh
+ *                  (copy fades out 0.03 -> 0.11; visor zooms in 0.04 -> 0.20; dock fades in 0.16 -> 0.23)
+ *   0.20 -> 0.65 : Comfortable dwell inside full-screen experience (Walkthrough / Maintenance / Safety)
+ *   0.65 -> 1.00 : Dedicated 35% Slow, Gentle Exit Transition:
+ *                  (1) 0.65 -> 0.74: Gently fade out high-contrast bottom mode dock FIRST (power1.out)
+ *                  (2) 0.74 -> 0.95: Slowly pull 3D plant back into Meta Quest dual-lens bezel (power2.inOut)
+ *                  (3) 0.86 -> 0.95: Borderless XR copy fades calmly back in
+ *                  (4) 0.95 -> 1.00: Calm settle in resting visor view before sticky container releases
  */
 const xrNarrativeStyle = computed<CSSProperties>(() => {
   if (!useStickyExperience.value) return {};
@@ -213,18 +218,18 @@ const xrNarrativeStyle = computed<CSSProperties>(() => {
   let opacity = 1;
   let shift = 0;
 
-  if (p <= 0.1) {
+  if (p <= 0.03) {
     opacity = 1;
     shift = 0;
-  } else if (p < 0.17) {
-    const t = easeInOutSine((p - 0.1) / 0.07);
+  } else if (p < 0.11) {
+    const t = easeInOutSine((p - 0.03) / 0.08);
     opacity = 1 - t;
     shift = -t * 16;
   } else if (p < 0.86) {
     opacity = 0;
     shift = -16;
-  } else if (p < 0.96) {
-    const t = easeInOutSine((p - 0.86) / 0.1);
+  } else if (p < 0.95) {
+    const t = easeInOutSine((p - 0.86) / 0.09);
     opacity = t;
     shift = -(1 - t) * 16;
   } else {
@@ -245,7 +250,7 @@ const xrNarrativeStyle = computed<CSSProperties>(() => {
 
 function jumpToXrExpanded(): void {
   if (useStickyExperience.value && xrTrackRef.value) {
-    const targetY = getStickyTrackScrollY(xrTrackRef.value, 0.48);
+    const targetY = getStickyTrackScrollY(xrTrackRef.value, 0.42);
     scrollToTarget(targetY, { offset: 0, duration: 0.95 });
   } else {
     xrVisualRef.value?.openFullscreen();
@@ -270,7 +275,7 @@ onMounted(() => {
 
   const xrUnreg = registerModuleAnchor('xr', () => {
     if (useStickyExperience.value && xrTrackRef.value) {
-      return getStickyTrackScrollY(xrTrackRef.value, 0.06);
+      return getStickyTrackScrollY(xrTrackRef.value, 0.015);
     }
     return document.getElementById('xr');
   });
@@ -285,40 +290,41 @@ onMounted(() => {
   useStickyExperience.value = true;
   updateViewportDimensions();
 
-  // Scrubbed smooth scroll interpolation (GSAP scrub: 1.15 + gentle frame damping for silky slow exit)
+  // Scrubbed smooth scroll interpolation (GSAP scrub: 1.5 + gentler exit frame damping)
   let targetProgress = 0;
   let smoothedProgress = 0;
 
+  // Entry 0.04 -> 0.20 (power2.inOut) | Dwell 0.20 -> 0.74 | Slow Exit Pull-Out 0.74 -> 0.95 (power2.inOut) | Settle 0.95 -> 1.00
   const computeExpansionFromProgress = (p: number): number => {
-    if (p <= 0.17) return 0;
-    if (p < 0.32) return easeInOutPower2((p - 0.17) / 0.15);
-    if (p <= 0.72) return 1;
-    if (p < 0.94) return 1 - easeInOutPower2((p - 0.72) / 0.22);
+    if (p <= 0.04) return 0;
+    if (p < 0.2) return easeInOutPower2((p - 0.04) / 0.16);
+    if (p <= 0.74) return 1;
+    if (p < 0.95) return 1 - easeInOutPower2((p - 0.74) / 0.21);
     return 0;
   };
 
-  // Stage 1 of Exit (0.66 -> 0.74): Gently fade out bottom mode dock & HUD BEFORE lens pull-out begins
+  // Stage 1 of Exit (0.65 -> 0.74): Gently fade out bottom mode dock FIRST (power1.out) before lens pull-out begins
   const computeHudOpacityFromProgress = (p: number): number => {
-    if (p <= 0.29) return 0;
-    if (p < 0.36) return easeInOutSine((p - 0.29) / 0.07);
-    if (p <= 0.66) return 1;
-    if (p < 0.74) return 1 - easeInOutSine((p - 0.66) / 0.08);
+    if (p <= 0.16) return 0;
+    if (p < 0.23) return easeInOutSine((p - 0.16) / 0.07);
+    if (p <= 0.65) return 1;
+    if (p < 0.74) return 1 - easeOutPower1((p - 0.65) / 0.09);
     return 0;
   };
 
   const computeCameraFromProgress = (p: number): number => {
-    if (p <= 0.17) return 0.08 + (p / 0.17) * 0.09;
-    if (p < 0.32) return 0.17 + easeInOutSine((p - 0.17) / 0.15) * 0.33;
-    if (p <= 0.72) return 0.5 + ((p - 0.32) / 0.4) * 0.4;
-    if (p < 0.94) return 0.9 - easeInOutSine((p - 0.72) / 0.22) * 0.74;
-    return 0.16 - ((p - 0.94) / 0.06) * 0.04;
+    if (p <= 0.04) return 0.08 + (p / 0.04) * 0.04;
+    if (p < 0.2) return 0.12 + easeInOutSine((p - 0.04) / 0.16) * 0.36;
+    if (p <= 0.74) return 0.48 + ((p - 0.2) / 0.54) * 0.42;
+    if (p < 0.95) return 0.9 - easeInOutSine((p - 0.74) / 0.21) * 0.76;
+    return 0.14 - ((p - 0.95) / 0.05) * 0.04;
   };
 
   tickerFn = (time: number, deltaTime: number) => {
     const frames = Math.min(2.5, Math.max(0.25, deltaTime / 16.6667));
-    // Slightly gentler damping during the 30% exit window so reverse pull-out feels ultra-cinematic
-    const inExitWindow = smoothedProgress >= 0.64;
-    const baseDamp = inExitWindow ? 0.042 : 0.052;
+    // Extra-gentle damping across the 35% exit window (0.65 -> 1.00) so visor pull-out never snaps
+    const inExitWindow = smoothedProgress >= 0.63 || targetProgress >= 0.65;
+    const baseDamp = inExitWindow ? 0.032 : 0.048;
     const alpha = 1 - Math.pow(1 - baseDamp, frames);
     const diff = targetProgress - smoothedProgress;
 
@@ -345,7 +351,7 @@ onMounted(() => {
     trigger: trackEl,
     start: 'top top',
     end: 'bottom bottom',
-    scrub: 1.15,
+    scrub: 1.5,
     pin: false,
     invalidateOnRefresh: true,
     onUpdate: (self) => {
@@ -380,12 +386,12 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <!-- XR (Extended Reality) — Authentic Meta Quest Dual-Lens Immersion (Desktop 440vh + Mobile 380svh for Slow 30% Exit) -->
+  <!-- XR (Extended Reality) — Authentic Meta Quest Dual-Lens Immersion (Desktop 440vh + Mobile 350svh, Dedicated 35% Slow Exit) -->
   <div
     id="xr"
     ref="xrTrackRef"
     class="scroll-mt-20 relative bg-[#0B111E] overflow-x-clip"
-    :class="useStickyExperience ? 'h-[380svh] lg:h-[440vh]' : 'py-10 md:py-20'"
+    :class="useStickyExperience ? 'h-[350svh] lg:h-[440vh]' : 'py-10 md:py-20'"
   >
     <!-- Hidden Pixel-Exact SVG ClipPath Driving Realistic Curved Pancake Lenses + Seamless Full-Screen Merge -->
     <svg
