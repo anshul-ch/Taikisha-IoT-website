@@ -15,14 +15,16 @@ const STATEMENT_WORDS: StatementWord[] = [
   { text: 'Taikisha' },
   { text: 'India' },
   { text: 'engineers' },
-  { text: 'SCADA,', tone: 'sky' },
-  { text: 'Vision' },
+  { text: 'Industrial' },
+  { text: 'IoT,', tone: 'sky' },
+  { text: 'Visual' },
   { text: 'AI,', tone: 'sky' },
   { text: 'On-Premise' },
   { text: 'AI,', tone: 'sky' },
   { text: 'XR,', tone: 'blue' },
   { text: 'and' },
-  { text: 'Robotics', tone: 'blue' },
+  { text: 'Physical' },
+  { text: 'AI', tone: 'blue' },
   { text: 'completely' },
   { text: 'in-house' },
   { text: '—' },
@@ -47,7 +49,7 @@ const targetX = ref(50);
 const targetY = ref(46);
 const pointerActive = ref(false);
 
-let ctx: gsap.Context | null = null;
+let mm: gsap.MatchMedia | null = null;
 let rafId: number | null = null;
 
 function handlePointerMove(e: PointerEvent): void {
@@ -94,23 +96,54 @@ onMounted(() => {
     return;
   }
 
-  ctx = gsap.context(() => {
-    gsap.set(words, { opacity: 0.2 });
+  mm = gsap.matchMedia();
 
+  // Desktop (>= 1024px): smooth scroll-scrubbed word illumination
+  mm.add('(min-width: 1024px)', () => {
+    gsap.set(words, { opacity: 0.22 });
     gsap.to(words, {
       opacity: 1,
-      stagger: 0.075,
+      stagger: 0.065,
       ease: 'none',
       scrollTrigger: {
         trigger: section,
-        start: 'top 76%',
+        start: 'top 80%',
         end: 'bottom 58%',
         scrub: true,
         pin: false,
         invalidateOnRefresh: true,
       },
     });
-  }, section);
+  });
+
+  // Mobile / Tablet (< 1024px): ZERO scrubbed ScrollTrigger — fast unified heading-first reveal
+  mm.add('(max-width: 1023px)', () => {
+    gsap.set(words, { opacity: 1 });
+    const eyebrow = section.querySelector<HTMLElement>('[data-approach-eyebrow]');
+    const tl = gsap.timeline({
+      scrollTrigger: {
+        trigger: section,
+        start: 'top 88%',
+        once: false,
+        toggleActions: 'play none none reverse',
+        invalidateOnRefresh: true,
+      },
+    });
+    if (eyebrow) {
+      tl.fromTo(
+        eyebrow,
+        { y: 16, opacity: 0 },
+        { y: 0, opacity: 1, duration: 0.4, ease: 'power2.out', clearProps: 'transform' },
+        0,
+      );
+    }
+    tl.fromTo(
+      textEl,
+      { y: 16, opacity: 0 },
+      { y: 0, opacity: 1, duration: 0.4, ease: 'power2.out', clearProps: 'transform' },
+      0.08,
+    );
+  });
 });
 
 onUnmounted(() => {
@@ -118,8 +151,8 @@ onUnmounted(() => {
     window.cancelAnimationFrame(rafId);
     rafId = null;
   }
-  ctx?.revert();
-  ctx = null;
+  mm?.revert();
+  mm = null;
 });
 </script>
 
@@ -129,7 +162,7 @@ onUnmounted(() => {
     id="approach"
     ref="sectionRef"
     data-showcase-chapter="approach"
-    class="scroll-mt-20 relative z-[20] bg-[#0B111E] border-t border-white/[0.10] py-28 sm:py-36 lg:py-44 text-[#FFFFFF] overflow-clip"
+    class="scroll-mt-20 relative z-[20] bg-[#0B111E] border-t border-white/[0.10] py-10 md:py-24 lg:py-36 2xl:py-44 text-[#FFFFFF] overflow-clip"
     aria-label="Taikisha India Engineering Approach"
     @pointermove="handlePointerMove"
     @pointerleave="handlePointerLeave"
@@ -158,7 +191,10 @@ onUnmounted(() => {
     <!-- Main Scroll-Illuminated Statement -->
     <div class="taikisha-container relative z-10">
       <div class="max-w-5xl mx-auto text-center space-y-8">
-        <p class="inline-flex items-center gap-2.5 font-sans text-sm font-medium uppercase tracking-[0.16em] text-[#38BDF8]">
+        <p
+          data-approach-eyebrow
+          class="inline-flex items-center gap-2.5 font-sans text-xs sm:text-sm font-medium uppercase tracking-[0.16em] text-[#38BDF8]"
+        >
           <span class="w-6 h-[2px] rounded-full bg-[#38BDF8]" aria-hidden="true" />
           <span>OUR APPROACH · IN-HOUSE ENGINEERING</span>
         </p>

@@ -112,7 +112,7 @@ const isPrivacy = computed(() => props.documentType === 'privacy');
             <p>
               All product demonstrations, interactive simulations (including i-TIPS telemetry previews,
               i-Vision workflow diagrams, i-Assist conversation previews, XR 3D spatial walkthroughs,
-              and i-Motion 3D robotics), and capability descriptions on this site are provided for
+              and Physical AI 3D simulations), and capability descriptions on this site are provided for
               executive overview and architectural discussion. Final plant specifications are governed
               exclusively by executed commercial statements of work.
             </p>
@@ -121,7 +121,7 @@ const isPrivacy = computed(() => props.documentType === 'privacy');
           <section class="space-y-3 text-sm sm:text-base text-[#475569] leading-relaxed">
             <h2 class="text-lg font-bold text-[#0F172A]">2. Intellectual Property</h2>
             <p>
-              Taikisha brand marks, platform names (i-TIPS, i-Vision, i-Assist, i-Motion), visual
+              Taikisha brand marks, platform names (i-TIPS, i-Vision, i-Assist, Physical AI), visual
               layouts, and original engineering materials remain the proprietary intellectual property
               of {{ company.legalName }} and Taikisha Ltd.
             </p>

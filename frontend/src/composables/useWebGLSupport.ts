@@ -37,6 +37,13 @@ export function isDesktopViewportNow(): boolean {
   return window.innerWidth >= 1024;
 }
 
+export function isCoarsePointerNow(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  return window.matchMedia('(pointer: coarse)').matches;
+}
+
 export function getRecommendedPixelRatio(): number {
   if (typeof window === 'undefined') {
     return 1;

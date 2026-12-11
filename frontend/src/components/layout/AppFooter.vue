@@ -34,54 +34,54 @@ async function jumpToHomeSection(sectionId: string): Promise<void> {
       class="absolute top-0 inset-x-0 h-px bg-white/15 origin-left"
       aria-hidden="true"
     />
-    <div class="taikisha-container py-16 md:pr-12 lg:pr-16">
-      <div class="grid grid-cols-1 md:grid-cols-[1.5fr_1fr_1fr_1.3fr] gap-10 lg:gap-10">
+    <div class="taikisha-container py-10 md:py-16 md:pr-12 lg:pr-16">
+      <div class="grid grid-cols-2 md:grid-cols-[1.5fr_1fr_1fr_1.3fr] gap-7 md:gap-10">
         <!-- Column 1: Brand & Engineering Center -->
-        <div data-lower-reveal class="space-y-4">
+        <div data-lower-reveal class="col-span-2 md:col-span-1 space-y-3.5">
           <RouterLink to="/" class="inline-flex items-center" aria-label="Taikisha India Home">
             <BrandLogo variant="dark" />
           </RouterLink>
-          <p class="text-base text-[#E2E8F0] leading-relaxed max-w-sm">
-            In-house industrial IoT platforms, computer vision, spatial digital twins, and applied
-            robotics engineered by Taikisha India.
+          <p class="text-sm sm:text-base text-[#E2E8F0] leading-relaxed max-w-sm">
+            In-house Industrial IoT platforms, Visual AI, On-Premise AI, spatial digital twins, and
+            Physical AI engineered by Taikisha India.
           </p>
-          <div class="space-y-1 text-sm font-medium text-[#FFFFFF]">
+          <div class="space-y-0.5 text-xs sm:text-sm font-medium text-[#FFFFFF]">
             <p>{{ company.location }}</p>
             <p class="text-[#E2E8F0]">{{ company.department }}</p>
           </div>
         </div>
 
-        <!-- Column 2: Products -->
-        <div data-lower-reveal>
-          <h3 class="font-sans text-sm font-medium uppercase tracking-[0.14em] text-[#FFFFFF]">
+        <!-- Column 2: Products (Side-by-Side with Research on Mobile in 2-Column Grid) -->
+        <div data-lower-reveal class="col-span-1">
+          <h3 class="font-sans text-xs sm:text-sm font-medium uppercase tracking-[0.14em] text-[#FFFFFF]">
             Products
           </h3>
-          <ul class="mt-4 space-y-3 text-base">
+          <ul class="mt-3 sm:mt-4 space-y-2.5 sm:space-y-3 text-sm sm:text-base">
             <li v-for="mod in products" :key="mod.id">
               <RouterLink
                 :to="mod.routePath"
-                class="group inline-flex flex-wrap items-baseline gap-1.5 text-[#E2E8F0] hover:text-[#FFFFFF] transition-colors"
+                class="group inline-flex flex-wrap items-baseline gap-1 text-[#E2E8F0] hover:text-[#FFFFFF] transition-colors"
               >
                 <span class="font-semibold text-[#FFFFFF] group-hover:text-[#38BDF8] transition-colors">{{ mod.name }}</span>
-                <span class="text-sm text-[#E2E8F0]">({{ mod.shortTitle }})</span>
+                <span class="hidden sm:inline text-sm text-[#E2E8F0]">({{ mod.shortTitle }})</span>
               </RouterLink>
             </li>
           </ul>
         </div>
 
-        <!-- Column 3: Research & Platform -->
-        <div data-lower-reveal>
-          <h3 class="font-sans text-sm font-medium uppercase tracking-[0.14em] text-[#FFFFFF]">
-            Research &amp; Platform
+        <!-- Column 3: Research & Platform (Side-by-Side with Products on Mobile) -->
+        <div data-lower-reveal class="col-span-1">
+          <h3 class="font-sans text-xs sm:text-sm font-medium uppercase tracking-[0.14em] text-[#FFFFFF]">
+            Research
           </h3>
-          <ul class="mt-4 space-y-3 text-base">
+          <ul class="mt-3 sm:mt-4 space-y-2.5 sm:space-y-3 text-sm sm:text-base">
             <li v-for="mod in research" :key="mod.id">
               <RouterLink
                 :to="mod.routePath"
-                class="group inline-flex flex-wrap items-baseline gap-1.5 text-[#E2E8F0] hover:text-[#FFFFFF] transition-colors"
+                class="group inline-flex flex-wrap items-baseline gap-1 text-[#E2E8F0] hover:text-[#FFFFFF] transition-colors"
               >
                 <span class="font-semibold text-[#FFFFFF] group-hover:text-[#38BDF8] transition-colors">{{ mod.name }}</span>
-                <span class="text-sm text-[#E2E8F0]">({{ mod.shortTitle }})</span>
+                <span class="hidden sm:inline text-sm text-[#E2E8F0]">({{ mod.shortTitle }})</span>
               </RouterLink>
             </li>
             <li>
@@ -99,18 +99,18 @@ async function jumpToHomeSection(sectionId: string): Promise<void> {
                 class="font-medium text-[#E2E8F0] hover:text-[#FFFFFF] transition-colors text-left"
                 @click="jumpToHomeSection('architecture')"
               >
-                Modular Architecture
+                Architecture
               </button>
             </li>
           </ul>
         </div>
 
-        <!-- Column 4: Connect (Clean, Non-Wrapping Email, No Duplicate Legal Links) -->
-        <div data-lower-reveal>
-          <h3 class="font-sans text-sm font-medium uppercase tracking-[0.14em] text-[#FFFFFF]">
+        <!-- Column 4: Connect -->
+        <div data-lower-reveal class="col-span-2 md:col-span-1">
+          <h3 class="font-sans text-xs sm:text-sm font-medium uppercase tracking-[0.14em] text-[#FFFFFF]">
             Connect
           </h3>
-          <ul class="mt-4 space-y-3 text-base">
+          <ul class="mt-3 sm:mt-4 space-y-2.5 sm:space-y-3 text-sm sm:text-base">
             <li>
               <button
                 type="button"

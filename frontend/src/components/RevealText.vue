@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { prefersReducedMotionNow } from '@/composables/useWebGLSupport';
+import { isDesktopViewportNow, prefersReducedMotionNow } from '@/composables/useWebGLSupport';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -17,6 +17,8 @@ interface Props {
   immediate?: boolean;
   /** Keep text at opacity 1 across long CSS position:sticky tracks instead of reversing mid-track */
   sticky?: boolean;
+  /** When true, parent section's unified GSAP timeline controls entrance (no competing ScrollTrigger) */
+  managed?: boolean;
   delay?: number;
   start?: string;
   stagger?: number;
@@ -27,10 +29,11 @@ const props = withDefaults(defineProps<Props>(), {
   tag: 'h2',
   immediate: false,
   sticky: false,
+  managed: false,
   delay: 0,
-  start: 'top 85%',
-  stagger: 0.08,
-  duration: 0.95,
+  start: 'top 88%',
+  stagger: 0.06,
+  duration: 0.65,
 });
 
 const rootRef = ref<HTMLElement | null>(null);
@@ -48,7 +51,7 @@ onMounted(() => {
   const lineEls = Array.from(el.querySelectorAll<HTMLElement>('.reveal-line'));
   if (!lineEls.length) return;
 
-  if (prefersReducedMotionNow()) {
+  if (props.managed || prefersReducedMotionNow()) {
     gsap.set(lineEls, {
       yPercent: 0,
       opacity: 1,
@@ -57,15 +60,18 @@ onMounted(() => {
     return;
   }
 
+  const mobile = !isDesktopViewportNow();
+  const effectiveDuration = mobile ? Math.min(0.4, props.duration) : props.duration;
+
   ctx = gsap.context(() => {
-    gsap.set(lineEls, { yPercent: 115, opacity: 0 });
+    gsap.set(lineEls, { yPercent: mobile ? 36 : 105, opacity: 0 });
 
     const targetVars: gsap.TweenVars = {
       yPercent: 0,
       opacity: 1,
-      duration: props.duration,
-      ease: 'power4.out',
-      stagger: props.stagger,
+      duration: effectiveDuration,
+      ease: mobile ? 'power2.out' : 'power3.out',
+      stagger: mobile ? 0.04 : props.stagger,
       delay: props.delay,
       clearProps: 'transform,filter',
     };
@@ -82,8 +88,8 @@ onMounted(() => {
       scrollTrigger: {
         trigger: el,
         start: props.start,
-        end: props.sticky ? 'bottom top' : 'bottom 8%',
-        toggleActions: props.sticky ? 'play none none reverse' : 'play reverse play reverse',
+        once: false,
+        toggleActions: 'play none none reverse',
         invalidateOnRefresh: true,
       },
     });

@@ -20,7 +20,7 @@ const RULER_STOPS: RulerStop[] = [
   { id: 'approach', label: 'Approach', code: '01', dark: true },
   { id: 'products', label: 'Products', code: '02', dark: false },
   { id: 'xr', label: 'XR', code: '03', dark: true, moduleId: 'xr' },
-  { id: 'i-motion', label: 'i-Motion', code: '04', dark: false, moduleId: 'i-motion' },
+  { id: 'physical-ai', label: 'Physical AI', code: '04', dark: false, moduleId: 'physical-ai' },
   { id: 'architecture', label: 'Architecture', code: '05', dark: false },
   { id: 'contact', label: 'Contact', code: '06', dark: false },
 ];

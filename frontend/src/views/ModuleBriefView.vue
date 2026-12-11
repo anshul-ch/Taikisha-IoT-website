@@ -11,6 +11,50 @@ import { useSiteContent } from '@/composables/useSiteContent';
 import type { ModuleId } from '@/types/content';
 import { scrollToModule, scrollToTarget } from '@/composables/useLenisScroll';
 
+interface UmbrellaModuleItem {
+  code: string;
+  name: string;
+  detail: string;
+}
+
+const ITIPS_UMBRELLA_MODULES: UmbrellaModuleItem[] = [
+  {
+    code: '01',
+    name: 'Live Dashboards',
+    detail: 'Real-time equipment condition charts (3-axis current, spindle vibration, hydraulic oil temp, and tank KPI tiles) tailored for operators and plant leadership.',
+  },
+  {
+    code: '02',
+    name: 'SCADA Screen Monitoring',
+    detail: 'Interactive plant-floor mimic screens providing live process state, interlock status, and station visibility across automated lines.',
+  },
+  {
+    code: '03',
+    name: 'EMS (Energy Management)',
+    detail: 'Continuous utility, load, and power-factor monitoring across booths, ovens, chillers, and compressors to track specific energy consumption.',
+  },
+  {
+    code: '04',
+    name: 'PPMS (Production & Process Management)',
+    detail: 'Shift-wise throughput, takt time, cycle compliance, and process workflow coordination bridging shop-floor equipment with management.',
+  },
+  {
+    code: '05',
+    name: 'SCADA Designer',
+    detail: 'Visual drag-and-drop HMI layout editor enabling plant engineers to author and update custom SCADA screens without redeployment.',
+  },
+  {
+    code: '06',
+    name: 'Automated Alerting & Time-Series Explorer',
+    detail: 'Configurable rule pipelines (Alert Rule → Alert Instances → Notification Policy → Contact Point) paired with high-resolution historical telemetry tables.',
+  },
+  {
+    code: '07',
+    name: 'Multi-PLC & System Configurations',
+    detail: 'Unified onboarding and diagnostics for multi-vendor PLCs, industrial sensors, and data acquisition gateways over OPC-UA, Modbus TCP, and plant LAN.',
+  },
+];
+
 interface SpecimenPlate {
   id: 'rig' | 'conveyor';
   calloutLine: string;
@@ -156,8 +200,44 @@ async function requestBriefing(): Promise<void> {
         </div>
       </div>
 
-      <!-- Extended i-Motion Hardware Prototype Roadmap & Expandable Engineering Plates -->
-      <div v-if="mod.id === 'i-motion'" class="space-y-5">
+      <!-- i-TIPS Official Umbrella Modules Suite (Integrated Plant Suite) -->
+      <div v-if="mod.id === 'i-tips'" class="space-y-5">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p class="font-sans text-xs font-semibold uppercase tracking-[0.14em] text-[#2678C5]">
+              Integrated Plant Suite · Taikisha Engineering India Pvt. Ltd.
+            </p>
+            <h2 class="mt-1 text-2xl/[1.18] font-bold text-[#0F172A]">
+              i-TIPS Umbrella Modules
+            </h2>
+          </div>
+          <span class="inline-flex items-center rounded-full bg-[#EBF4FC] border border-[#BFDBFE] px-3.5 py-1 text-xs font-semibold text-[#1D5FA0]">
+            7 Integrated Modules · Shop Floor to Management
+          </span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <article
+            v-for="um in ITIPS_UMBRELLA_MODULES"
+            :key="um.code"
+            class="rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] p-5 space-y-2 hover:border-[#2678C5]/50 hover:bg-white transition-colors"
+          >
+            <div class="flex items-center gap-2.5">
+              <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-[#EBF4FC] text-xs font-bold text-[#2678C5] tabular-nums">
+                {{ um.code }}
+              </span>
+              <h3 class="font-display text-base font-bold text-[#0F172A] leading-snug">
+                {{ um.name }}
+              </h3>
+            </div>
+            <p class="text-sm leading-[1.6] text-[#475569]">
+              {{ um.detail }}
+            </p>
+          </article>
+        </div>
+      </div>
+
+      <!-- Extended Physical AI Hardware Prototype Roadmap & Expandable Engineering Plates -->
+      <div v-if="mod.id === 'physical-ai'" class="space-y-5">
         <h2 class="text-2xl/[1.18] font-bold text-[#0F172A]">Prototype Milestones &amp; Hardware Specs</h2>
         <div class="rounded-2xl bg-white border border-[#E2E8F0] divide-y divide-[#E2E8F0] overflow-hidden shadow-xs">
           <article

@@ -158,8 +158,8 @@ def test_public_contact_route_accepts_interest_and_website_fields(client: TestCl
             "name": "Aarav Sharma",
             "company": "Apex Automotive India",
             "email": "a.sharma@apex-auto.example",
-            "interest": "i-Motion",
-            "message": "Interested in reviewing the i-Motion robotics prototype and XR twin.",
+            "interest": "Physical AI",
+            "message": "Interested in reviewing the Physical AI conveyor cell prototype and XR twin.",
             "website": "",
         },
     )
@@ -358,7 +358,7 @@ def test_content_api_returns_authoritative_catalog_with_cache_header(client: Tes
 
     data = resp.json()
     assert [p["id"] for p in data["products"]] == ["i-tips", "i-vision", "i-assist"]
-    assert [r["id"] for r in data["research"]] == ["xr", "i-motion"]
+    assert [r["id"] for r in data["research"]] == ["xr", "physical-ai"]
     assert len(data["architecture"]["modules"]) == 5
     assert len(data["architecture"]["hardware"]) == 3
 

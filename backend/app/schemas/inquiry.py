@@ -14,7 +14,7 @@ InterestArea = Literal[
     "i-Vision",
     "i-Assist",
     "XR",
-    "i-Motion",
+    "Physical AI",
     "General Inquiry",
 ]
 

@@ -15,7 +15,7 @@ const routes: RouteRecordRaw[] = [
     name: 'product-i-tips',
     component: () => import('@/views/ModuleBriefView.vue'),
     props: { moduleId: 'i-tips' },
-    meta: { title: 'i-TIPS — Integrated Plant Suite | Taikisha India' },
+    meta: { title: 'i-TIPS — Industrial IoT Suite (Integrated Plant Suite) | Taikisha India' },
   },
   {
     path: '/products/i-vision',
@@ -39,11 +39,15 @@ const routes: RouteRecordRaw[] = [
     meta: { title: 'XR — Extended Reality | Taikisha India' },
   },
   {
-    path: '/research/i-motion',
-    name: 'research-i-motion',
+    path: '/research/physical-ai',
+    name: 'research-physical-ai',
     component: () => import('@/views/ModuleBriefView.vue'),
-    props: { moduleId: 'i-motion' },
-    meta: { title: 'i-Motion — Autonomous Motion & Robotics | Taikisha India' },
+    props: { moduleId: 'physical-ai' },
+    meta: { title: 'Physical AI — Embodied Control & Motion | Taikisha India' },
+  },
+  {
+    path: '/research/i-motion',
+    redirect: '/research/physical-ai',
   },
   {
     path: '/privacy',

@@ -22,6 +22,7 @@ interface Props {
   expansion?: number;
   clipMode?: boolean;
   expanded?: boolean;
+  portraitMode?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -29,6 +30,7 @@ const props = withDefaults(defineProps<Props>(), {
   expansion: 0,
   clipMode: false,
   expanded: false,
+  portraitMode: false,
 });
 
 const isFullscreen = ref(false);
@@ -37,23 +39,24 @@ const effectiveExpansion = computed<number>(() =>
   isFullscreen.value ? 1 : Math.max(0, Math.min(1, props.expansion)),
 );
 
-// In GPU clip-path circular portal mode, fade HUD overlays smoothly in as portal expands toward full-screen
+// Fade Horizon OS spatial HUD cleanly in as Meta Quest lenses expand into full-screen immersion
 const clipTopBarStyle = computed<CSSProperties>(() => {
   const e = effectiveExpansion.value;
   if (isFullscreen.value) {
     return {
-      top: '20px',
-      left: '24px',
-      right: '24px',
+      top: '18px',
+      left: '20px',
+      right: '20px',
       opacity: '1',
     };
   }
-  const hudOpacity = Math.max(0, Math.min(1, (e - 0.34) / 0.36));
+  const hudOpacity = Math.max(0, Math.min(1, (e - 0.56) / 0.28));
   return {
-    top: '28px',
-    left: '28px',
-    right: '28px',
+    top: '20px',
+    left: '16px',
+    right: '16px',
     opacity: hudOpacity.toFixed(3),
+    pointerEvents: hudOpacity > 0.35 ? 'auto' : 'none',
   };
 });
 
@@ -61,18 +64,19 @@ const clipHotspotBarStyle = computed<CSSProperties>(() => {
   const e = effectiveExpansion.value;
   if (isFullscreen.value) {
     return {
-      bottom: '24px',
-      left: '16px',
-      right: '16px',
+      bottom: '22px',
+      left: '12px',
+      right: '12px',
       opacity: '1',
     };
   }
-  const hudOpacity = Math.max(0, Math.min(1, (e - 0.34) / 0.36));
+  const hudOpacity = Math.max(0, Math.min(1, (e - 0.54) / 0.28));
   return {
-    bottom: '28px',
-    left: '24px',
-    right: '24px',
+    bottom: '22px',
+    left: '12px',
+    right: '12px',
     opacity: hudOpacity.toFixed(3),
+    pointerEvents: hudOpacity > 0.35 ? 'auto' : 'none',
   };
 });
 
@@ -80,15 +84,16 @@ const clipDetailCardStyle = computed<CSSProperties>(() => {
   const e = effectiveExpansion.value;
   if (isFullscreen.value) {
     return {
-      left: '24px',
-      bottom: '88px',
+      left: '20px',
+      bottom: '84px',
       opacity: '1',
     };
   }
-  const hudOpacity = Math.max(0, Math.min(1, (e - 0.34) / 0.36));
+  const hudOpacity = Math.max(0, Math.min(1, (e - 0.56) / 0.28));
   return {
-    left: '28px',
-    bottom: '88px',
+    left: '16px',
+    right: '16px',
+    bottom: '82px',
     opacity: hudOpacity.toFixed(3),
   };
 });
@@ -172,16 +177,80 @@ let userManualOverride = false;
 const desiredCamPos = new THREE.Vector3(0.0, 2.55, 11.4);
 const desiredTarget = new THREE.Vector3(0.0, 1.9, -2.5);
 
+// Authentic Meta Quest Head-Tracking Look-Around (Desktop cursor parallax + Mobile touch horizontal look)
+let headLookTargetX = 0;
+let headLookTargetY = 0;
+let headLookX = 0;
+let headLookY = 0;
+let touchStartX = 0;
+let touchStartY = 0;
+let isTouchLooking = false;
+const tempLookTarget = new THREE.Vector3();
+const tempLookCamPos = new THREE.Vector3();
+
+function handleHeadTrackPointerMove(e: PointerEvent): void {
+  if (e.pointerType === 'touch' || effectiveExpansion.value < 0.52) return;
+  const el = wrapperRef.value;
+  if (!el) return;
+  const rect = el.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return;
+  const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+  headLookTargetX = Math.max(-1, Math.min(1, nx));
+  headLookTargetY = Math.max(-1, Math.min(1, ny));
+}
+
+function handleHeadTrackPointerLeave(): void {
+  headLookTargetX = 0;
+  headLookTargetY = 0;
+}
+
+function handleTouchStart(e: TouchEvent): void {
+  if (e.touches.length !== 1 || effectiveExpansion.value < 0.52) return;
+  touchStartX = e.touches[0].clientX;
+  touchStartY = e.touches[0].clientY;
+  isTouchLooking = false;
+}
+
+function handleTouchMove(e: TouchEvent): void {
+  if (e.touches.length !== 1 || effectiveExpansion.value < 0.52) return;
+  const dx = e.touches[0].clientX - touchStartX;
+  const dy = e.touches[0].clientY - touchStartY;
+  // Only engage horizontal head-tracking look-around if drag is predominantly horizontal (never block vertical scroll!)
+  if (!isTouchLooking && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+    isTouchLooking = true;
+  }
+  if (isTouchLooking) {
+    headLookTargetX = Math.max(-1.4, Math.min(1.4, headLookTargetX - dx * 0.0065));
+    headLookTargetY = Math.max(-0.6, Math.min(0.6, headLookTargetY + dy * 0.0025));
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+  }
+}
+
+function handleTouchEnd(): void {
+  isTouchLooking = false;
+}
+
 function applyProjectionOffset(): void {
   if (!camera || !lastWidth || !lastHeight) return;
   if (props.clipMode && !isFullscreen.value) {
-    // Shift perspective vanishing point smoothly from 71% (center of docked right inset 46%..96%) -> 50% (full-screen center) without resizing WebGL buffer
     const e = effectiveExpansion.value;
-    const shiftX = -0.21 * (1 - e) * lastWidth;
-    if (Math.abs(shiftX) > 0.5) {
-      camera.setViewOffset(lastWidth, lastHeight, shiftX, 0, lastWidth, lastHeight);
+    if (props.portraitMode) {
+      const shiftY = -0.22 * (1 - e) * lastHeight;
+      if (Math.abs(shiftY) > 0.5) {
+        camera.setViewOffset(lastWidth, lastHeight, 0, shiftY, lastWidth, lastHeight);
+      } else {
+        camera.clearViewOffset();
+      }
     } else {
-      camera.clearViewOffset();
+      // Shift perspective vanishing point smoothly from 71% -> 50% without resizing WebGL buffer
+      const shiftX = -0.21 * (1 - e) * lastWidth;
+      if (Math.abs(shiftX) > 0.5) {
+        camera.setViewOffset(lastWidth, lastHeight, shiftX, 0, lastWidth, lastHeight);
+      } else {
+        camera.clearViewOffset();
+      }
     }
   } else {
     camera.clearViewOffset();
@@ -654,10 +723,13 @@ function updateScrollCameraPose(progress: number): void {
 }
 
 watch(
-  () => [props.scrollProgress, props.expansion, props.clipMode] as const,
-  ([val]) => {
+  () => [props.scrollProgress, props.expansion, props.clipMode, props.portraitMode] as const,
+  ([val, , , portrait]) => {
     updateScrollCameraPose(val);
     applyProjectionOffset();
+    if (controls) {
+      controls.enableRotate = !portrait || isFullscreen.value;
+    }
     if (camera) {
       camera.updateProjectionMatrix();
     }
@@ -752,6 +824,8 @@ function initXrScene(): void {
     controls.dampingFactor = 0.065;
     controls.enableZoom = false;
     controls.enablePan = false;
+    // Keep OrbitControls desktop-only in clipMode so mobile vertical page scroll stays 100% native & unobstructed
+    controls.enableRotate = !props.portraitMode || isFullscreen.value;
     controls.maxPolarAngle = Math.PI * 0.58;
     controls.minPolarAngle = Math.PI * 0.22;
     controls.target.copy(desiredTarget);
@@ -807,9 +881,22 @@ function initXrScene(): void {
         gantryBridgeGroup.position.z = -3.8 + Math.sin(elapsed * 0.32) * 3.6;
       }
 
+      // Smooth damped Meta Quest head-tracking look-around when inside headset
+      const immersionWeight = Math.max(0, Math.min(1, (effectiveExpansion.value - 0.5) / 0.35));
+      headLookX += (headLookTargetX * immersionWeight - headLookX) * 0.065;
+      headLookY += (headLookTargetY * immersionWeight - headLookY) * 0.065;
+
       if (!userManualOverride || activeHotspotId.value !== null) {
-        camera.position.lerp(desiredCamPos, 0.085);
-        controls.target.lerp(desiredTarget, 0.085);
+        tempLookCamPos.copy(desiredCamPos);
+        tempLookCamPos.x += headLookX * 0.75;
+        tempLookCamPos.y -= headLookY * 0.32;
+
+        tempLookTarget.copy(desiredTarget);
+        tempLookTarget.x += headLookX * 2.1;
+        tempLookTarget.y -= headLookY * 0.85;
+
+        camera.position.lerp(tempLookCamPos, 0.085);
+        controls.target.lerp(tempLookTarget, 0.085);
       }
 
       controls.update();
@@ -864,16 +951,18 @@ onUnmounted(() => {
       :class="
         isFullscreen
           ? 'fixed inset-0 z-[95] w-screen h-screen bg-[#0B111E] overflow-hidden flex flex-col'
-          : 'relative w-full h-full bg-[#0B111E] overflow-hidden flex flex-col'
+          : clipMode
+            ? 'relative w-full h-full bg-[#0B111E] overflow-hidden flex flex-col'
+            : 'relative w-full bg-transparent flex flex-col gap-3'
       "
-      :style="clipMode && !isFullscreen ? undefined : mobileFrameStyle"
+      :style="clipMode || !isFullscreen ? undefined : mobileFrameStyle"
       :role="isFullscreen ? 'dialog' : undefined"
       :aria-modal="isFullscreen ? 'true' : undefined"
       :aria-label="isFullscreen ? 'XR Spatial Factory Fullscreen Inspection' : undefined"
     >
-      <!-- Mobile / Non-Clip-Mode Dark Architectural Header Bar -->
+      <!-- Fullscreen Dialog Top Header Bar (Only in Fullscreen Modal — Never Overlays Inline Mobile Preview) -->
       <div
-        v-if="!clipMode || isFullscreen"
+        v-if="isFullscreen"
         class="shrink-0 px-5 py-3 bg-[#101827] text-[#F8FAFC] border-b border-white/[0.10] flex flex-wrap items-center justify-between gap-2"
       >
         <div class="flex items-center gap-2.5">
@@ -895,24 +984,10 @@ onUnmounted(() => {
           <button
             type="button"
             class="min-h-[34px] px-4 rounded-xl bg-[#2678C5] text-white font-sans text-[13px] font-medium inline-flex items-center gap-1.5 hover:bg-[#38BDF8] hover:text-[#0A0F1C] transition-colors shadow-xs"
-            :aria-label="isFullscreen ? 'Exit Fullscreen' : 'Expand Fullscreen'"
+            aria-label="Exit Fullscreen"
             @click="toggleFullscreen"
           >
             <svg
-              v-if="!isFullscreen"
-              class="w-3.5 h-3.5"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
-            </svg>
-            <svg
-              v-else
               class="w-3.5 h-3.5"
               viewBox="0 0 24 24"
               fill="none"
@@ -924,23 +999,31 @@ onUnmounted(() => {
             >
               <path d="M4 14h6v6M20 10h-6V4M14 10l7-7M10 14l-7 7" />
             </svg>
-            <span>{{ isFullscreen ? 'Exit Fullscreen' : 'Expand Fullscreen' }}</span>
+            <span>Exit Fullscreen</span>
           </button>
         </div>
       </div>
 
-      <div class="relative flex-1 min-h-0">
+      <div
+        class="relative"
+        :class="!clipMode && !isFullscreen ? 'w-full h-[220px] sm:h-[260px] rounded-2xl overflow-hidden border border-white/15' : 'flex-1 min-h-0'"
+        @pointermove="handleHeadTrackPointerMove"
+        @pointerleave="handleHeadTrackPointerLeave"
+        @touchstart.passive="handleTouchStart"
+        @touchmove.passive="handleTouchMove"
+        @touchend.passive="handleTouchEnd"
+      >
         <template v-if="webglSupported">
           <div
             ref="canvasMountRef"
-            class="w-full h-full bg-[#0B111E] cursor-grab active:cursor-grabbing"
+            class="w-full h-full bg-[#0B111E] touch-pan-y lg:cursor-grab lg:active:cursor-grabbing"
             role="img"
             aria-label="Interactive 3D Extended Reality factory floor interior"
           />
 
           <!-- Subtle Spatial Wireframe Coordinate Grid Overlay -->
           <svg
-            class="pointer-events-none absolute inset-0 w-full h-full opacity-[0.08]"
+            class="pointer-events-none absolute inset-0 w-full h-full opacity-[0.07]"
             viewBox="0 0 800 500"
             preserveAspectRatio="none"
             fill="none"
@@ -954,23 +1037,27 @@ onUnmounted(() => {
             <rect width="800" height="500" fill="url(#xr-coord-grid)" />
           </svg>
 
-          <!-- GPU Clip-Path Floating Top Bar (Safely Below Fixed Navbar at top-24 When Full-Screen) -->
+          <!-- Floating Meta Quest Horizon OS Spatial Top Pill -->
           <div
             v-if="clipMode && !isFullscreen"
             class="absolute z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none"
             :style="clipTopBarStyle"
           >
-            <div class="inline-flex items-center gap-2.5 rounded-2xl bg-[#101827] border border-white/20 px-4 py-2 text-white shadow-lg pointer-events-auto">
-              <span class="w-2.5 h-2.5 rounded-full bg-[#38BDF8]" aria-hidden="true" />
-              <span class="font-sans text-sm font-medium uppercase tracking-[0.1em]">
-                XR · Spatial Factory Hall
+            <div class="inline-flex items-center gap-2 rounded-full bg-[#0B111E]/55 backdrop-blur-xl border border-white/22 shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] px-3.5 py-1.5 text-white pointer-events-auto">
+              <span class="w-2 h-2 rounded-full bg-[#38BDF8]" aria-hidden="true" />
+              <span class="font-sans text-[11px] sm:text-xs font-semibold uppercase tracking-[0.1em]">
+                XR · Spatial Plant Twin
               </span>
             </div>
 
-            <div v-if="activeHotspot" class="flex items-center gap-2 pointer-events-auto">
+            <div class="flex items-center gap-2 pointer-events-auto">
+              <span class="hidden sm:inline-flex items-center rounded-full bg-[#0B111E]/45 backdrop-blur-lg border border-white/15 px-3 py-1 text-[11px] font-medium text-sky-100/90">
+                Move cursor or drag to look around
+              </span>
               <button
+                v-if="activeHotspot"
                 type="button"
-                class="min-h-[38px] px-4 rounded-xl bg-[#101827] border border-white/20 font-sans text-sm font-medium text-white hover:border-[#38BDF8] shadow-md transition-colors"
+                class="min-h-[34px] px-3.5 rounded-full bg-[#0B111E]/55 backdrop-blur-xl border border-white/25 font-sans text-xs font-semibold text-white hover:border-[#38BDF8] shadow-md transition-colors"
                 @click="resetWalkthrough"
               >
                 Reset View
@@ -978,7 +1065,7 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <!-- Active Hotspot Detail Card -->
+          <!-- Active Hotspot Frosted Spatial Glass Card (No Heavy Opaque Black Box) -->
           <Transition
             enter-active-class="transition duration-200 ease-out"
             enter-from-class="opacity-0 translate-y-2"
@@ -988,55 +1075,137 @@ onUnmounted(() => {
             leave-to-class="opacity-0 translate-y-1"
           >
             <div
-              v-if="activeHotspot"
-              class="absolute max-w-md rounded-2xl bg-[#101827] border border-white/20 border-t-4 border-t-[#38BDF8] p-5 shadow-2xl z-20"
-              :style="clipMode ? clipDetailCardStyle : { left: '20px', bottom: '80px' }"
+              v-if="activeHotspot && (clipMode || isFullscreen)"
+              class="absolute max-w-md rounded-2xl bg-[#0F172A]/60 backdrop-blur-xl border border-white/25 shadow-[0_20px_50px_-14px_rgba(2,6,23,0.7),inset_0_1px_0_rgba(255,255,255,0.24)] p-4 sm:p-5 z-20"
+              :style="clipMode && !isFullscreen ? clipDetailCardStyle : { left: '20px', bottom: '80px' }"
             >
               <div class="flex items-center justify-between gap-2 font-sans">
-                <span class="text-[13px] font-medium uppercase tracking-[0.1em] text-[#38BDF8]">
+                <span class="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.1em] text-[#38BDF8]">
                   {{ activeHotspot.tag }}
                 </span>
-                <span class="text-[13px] font-medium text-[#E2E8F0]">
+                <span class="text-[11px] sm:text-xs font-medium text-[#E2E8F0]">
                   {{ activeHotspot.metric }}
                 </span>
               </div>
-              <h4 class="mt-1.5 font-display text-lg font-bold text-white leading-[1.2]">{{ activeHotspot.label }}</h4>
-              <p class="mt-1.5 text-sm sm:text-base text-[#E2E8F0] leading-[1.6]">
+              <h4 class="mt-1 font-display text-base sm:text-lg font-bold text-white leading-[1.2]">{{ activeHotspot.label }}</h4>
+              <p class="mt-1 text-xs sm:text-sm text-[#E2E8F0] leading-[1.55]">
                 {{ activeHotspot.summary }}
               </p>
             </div>
           </Transition>
 
-          <!-- 3 Clickable VR Hotspots -->
+          <!-- Floating Meta Quest Horizon OS Spatial Dock Pill (Bottom Center, Touch-Friendly) -->
           <div
-            class="absolute flex flex-wrap items-center justify-center gap-2 z-20 pointer-events-none"
-            :style="clipMode ? clipHotspotBarStyle : { bottom: '20px', left: '16px', right: '16px' }"
+            v-if="clipMode || isFullscreen"
+            class="absolute flex items-center justify-center z-20 pointer-events-none"
+            :style="clipMode && !isFullscreen ? clipHotspotBarStyle : { bottom: '20px', left: '12px', right: '12px' }"
           >
             <div
-              class="inline-flex flex-wrap items-center justify-center gap-1.5 rounded-2xl bg-[#101827] border border-white/20 p-1.5 shadow-xl pointer-events-auto"
+              class="inline-flex items-center justify-center gap-1 rounded-full bg-[#0B111E]/58 backdrop-blur-xl border border-white/25 shadow-[0_18px_45px_-12px_rgba(2,6,23,0.7),inset_0_1px_0_rgba(255,255,255,0.24)] p-1 sm:p-1.5 pointer-events-auto max-w-full overflow-x-auto no-scrollbar"
               role="group"
-              aria-label="XR Interior Hotspots"
+              aria-label="XR Spatial Walkthrough Modes"
             >
               <button
-                v-for="(spot, sIdx) in HOTSPOTS"
+                v-for="spot in HOTSPOTS"
                 :key="spot.id"
                 type="button"
-                class="min-h-[40px] px-4 rounded-xl text-sm font-semibold inline-flex items-center gap-2 transition-colors"
+                class="shrink-0 min-h-[36px] sm:min-h-[38px] px-3 sm:px-4 rounded-full text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-all duration-200 whitespace-nowrap"
                 :class="
                   activeHotspotId === spot.id
                     ? 'bg-[#2678C5] text-white shadow-sm'
-                    : 'text-[#F1F5F9] hover:bg-white/10'
+                    : 'text-[#F1F5F9]/90 hover:bg-white/12 hover:text-white'
                 "
                 @click="selectHotspot(spot)"
               >
-                <span class="font-sans text-[13px] font-medium tabular-nums opacity-90">0{{ sIdx + 1 }}</span>
-                <span>{{ spot.label }}</span>
+                <span
+                  class="w-1.5 h-1.5 rounded-full shrink-0"
+                  :class="activeHotspotId === spot.id ? 'bg-white' : 'bg-[#38BDF8]/75'"
+                  aria-hidden="true"
+                />
+                <span class="sm:hidden">
+                  {{ spot.id === 'walkthrough' ? 'Walkthrough' : spot.id === 'maintenance' ? 'Maintenance' : 'Safety' }}
+                </span>
+                <span class="hidden sm:inline">{{ spot.label }}</span>
               </button>
             </div>
           </div>
         </template>
 
         <WebGLFallback v-else mode="xr-interior" accent="#0284C7" />
+      </div>
+
+      <!-- Mobile / Tablet (< 1024px) Controls Docked Cleanly BELOW the 3D Viewport (Zero Overlays on Canvas) -->
+      <div
+        v-if="!clipMode && !isFullscreen && webglSupported"
+        class="shrink-0 rounded-2xl bg-[#101827] border border-white/12 p-3.5 space-y-2.5"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-white/10">
+          <div class="inline-flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-[#38BDF8]" aria-hidden="true" />
+            <span class="font-sans text-xs font-semibold uppercase tracking-[0.09em] text-white">
+              XR Walkthrough Controls
+            </span>
+          </div>
+          <div class="inline-flex items-center gap-2">
+            <button
+              v-if="activeHotspot"
+              type="button"
+              class="min-h-[32px] px-3 rounded-lg bg-white/10 border border-white/15 text-xs font-semibold text-slate-200 hover:bg-white/15 transition-colors"
+              @click="resetWalkthrough"
+            >
+              Reset View
+            </button>
+            <button
+              type="button"
+              class="min-h-[32px] px-3 rounded-lg bg-[#2678C5] text-white text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#38BDF8] hover:text-[#0A0F1C] transition-colors"
+              @click="toggleFullscreen"
+            >
+              <span>Fullscreen</span>
+            </button>
+          </div>
+        </div>
+
+        <div
+          class="grid grid-cols-1 sm:grid-cols-3 gap-2"
+          role="group"
+          aria-label="XR Interior Hotspots"
+        >
+          <button
+            v-for="(spot, sIdx) in HOTSPOTS"
+            :key="`mob-${spot.id}`"
+            type="button"
+            class="w-full min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center justify-between sm:justify-center gap-2 transition-colors border"
+            :class="
+              activeHotspotId === spot.id
+                ? 'bg-[#2678C5] border-[#38BDF8]/60 text-white shadow-sm'
+                : 'bg-[#0B111E] border-white/10 text-[#E2E8F0] hover:border-white/25'
+            "
+            @click="selectHotspot(spot)"
+          >
+            <span class="inline-flex items-center gap-1.5">
+              <span class="font-sans text-[11px] font-bold tabular-nums opacity-85">0{{ sIdx + 1 }}</span>
+              <span>{{ spot.label }}</span>
+            </span>
+            <span class="sm:hidden text-[11px] opacity-80 font-medium">{{ spot.metric }}</span>
+          </button>
+        </div>
+
+        <div
+          v-if="activeHotspot"
+          class="rounded-xl bg-[#0B111E] border border-white/15 border-l-4 border-l-[#38BDF8] px-3.5 py-2.5"
+        >
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#38BDF8]">
+              {{ activeHotspot.tag }}
+            </span>
+            <span class="text-[11px] font-medium text-slate-300">
+              {{ activeHotspot.metric }}
+            </span>
+          </div>
+          <p class="mt-1 text-xs text-[#E2E8F0] leading-relaxed">
+            {{ activeHotspot.summary }}
+          </p>
+        </div>
       </div>
     </div>
   </div>

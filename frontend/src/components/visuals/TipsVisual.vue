@@ -66,7 +66,7 @@ onUnmounted(() => {
       <div class="flex items-center gap-2.5">
         <span class="w-2.5 h-2.5 rounded-full bg-[#38BDF8] shadow-[0_0_8px_#38BDF8]" aria-hidden="true" />
         <span class="font-sans text-xs font-medium uppercase tracking-[0.12em] text-white">
-          i-TIPS · Industrial SCADA &amp; OEE
+          i-TIPS · Industrial IoT Suite
         </span>
       </div>
       <span class="inline-flex items-center gap-1.5 rounded-full bg-[#2678C5]/20 border border-[#38BDF8]/30 px-3 py-1 font-sans text-xs font-medium text-[#7DD3FC]">

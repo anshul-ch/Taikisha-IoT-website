@@ -6,86 +6,149 @@ import { prefersReducedMotionNow } from './useWebGLSupport';
 gsap.registerPlugin(ScrollTrigger);
 
 /**
- * Restrained, Crystal-Sharp Section Choreography (pin: false, snap: false, ZERO blur filters):
+ * Unified Headings-First Section Choreography:
  *
- * - Showcase chapters (Hero, Approach, Products, XR, i-Motion) use unobstructed pure CSS
- *   position:sticky tracks and scroll-scrubbed timelines directly inside each stage—never
- *   putting transform / clip-path / filter / overflow:hidden on sticky ancestors.
- * - Lower sections (Modular Architecture, Contact Us, Footer) flow cleanly with NO curtain
- *   overlap or receding card shrink: instead they animate crisp 1px top hairlines
- *   ([data-hairline-draw]) and staggered element entrances ([data-lower-reveal]), always
- *   clearing transform at rest (`clearProps: 'transform'`) and replaying both scroll directions.
+ * Every `[data-unified-section]` runs ONE single unified GSAP timeline
+ * (`start: 'top 88%'`, `once: false`, `toggleActions: 'play none none reverse'`)
+ * in strict top-to-bottom order:
+ *   1. `[data-anim="heading"]` — Eyebrow + Main Heading FIRST (0.00s)
+ *   2. `[data-anim="desc"]`    — Short Description (+0.08s)
+ *   3. `[data-anim="stage"]`   — Visual / 3D Stage, Controls & CTA (+0.16s)
+ *
+ * Mobile (< 1024px): lightweight & fast (`duration: 0.4`, `y: 16 -> 0`, ZERO scrubbed timelines).
+ * Desktop (>= 1024px): crisp architectural reveal (`duration: 0.58`, `y: 22 -> 0`).
  */
 export function useSectionChoreography(rootRef: Ref<HTMLElement | null>): void {
-  let ctx: gsap.Context | null = null;
+  let mm: gsap.MatchMedia | null = null;
 
   onMounted(() => {
     const root = rootRef.value;
     if (!root || prefersReducedMotionNow()) return;
 
-    void nextTick(() => {
-      if (!rootRef.value) return;
+    const setupForMode = (isMobile: boolean): (() => void) => {
+      let cancelled = false;
+      let innerCtx: gsap.Context | null = null;
 
-      ctx = gsap.context(() => {
-        const lowerSections = Array.from(
-          document.querySelectorAll<HTMLElement>('[data-lower-section]'),
-        );
+      void nextTick(() => {
+        if (cancelled || !rootRef.value) return;
 
-        lowerSections.forEach((section) => {
-          const hairlines = Array.from(
-            section.querySelectorAll<HTMLElement>('[data-hairline-draw]'),
-          );
-          if (hairlines.length) {
+        innerCtx = gsap.context(() => {
+          const yOffset = isMobile ? 16 : 22;
+          const duration = isMobile ? 0.4 : 0.58;
+          const ease = isMobile ? 'power2.out' : 'power3.out';
+
+          const hairlines = Array.from(root.querySelectorAll<HTMLElement>('[data-hairline-draw]'));
+          hairlines.forEach((hairline) => {
             gsap.fromTo(
-              hairlines,
+              hairline,
               { scaleX: 0, transformOrigin: 'left center' },
               {
                 scaleX: 1,
-                duration: 0.85,
-                ease: 'power3.out',
+                duration: isMobile ? 0.45 : 0.72,
+                ease: 'power2.out',
                 clearProps: 'transform',
                 scrollTrigger: {
-                  trigger: section,
+                  trigger: hairline.parentElement ?? hairline,
                   start: 'top 88%',
-                  end: 'bottom 8%',
-                  toggleActions: 'play reverse play reverse',
+                  once: false,
+                  toggleActions: 'play none none reverse',
                   invalidateOnRefresh: true,
                 },
               },
             );
-          }
+          });
 
-          const reveals = Array.from(
-            section.querySelectorAll<HTMLElement>('[data-lower-reveal]'),
+          const sections = Array.from(
+            root.querySelectorAll<HTMLElement>('[data-unified-section]'),
           );
-          if (reveals.length) {
-            gsap.fromTo(
-              reveals,
-              { y: 20, opacity: 0 },
-              {
-                y: 0,
-                opacity: 1,
-                duration: 0.65,
-                stagger: 0.08,
-                ease: 'power3.out',
-                clearProps: 'transform',
-                scrollTrigger: {
-                  trigger: section,
-                  start: 'top 86%',
-                  end: 'bottom 8%',
-                  toggleActions: 'play reverse play reverse',
-                  invalidateOnRefresh: true,
-                },
-              },
+          sections.forEach((section) => {
+            const headingEls = Array.from(
+              section.querySelectorAll<HTMLElement>('[data-anim="heading"]'),
             );
-          }
-        });
-      }, root);
-    });
+            const descEls = Array.from(
+              section.querySelectorAll<HTMLElement>('[data-anim="desc"]'),
+            );
+            const stageEls = Array.from(
+              section.querySelectorAll<HTMLElement>('[data-anim="stage"]'),
+            );
+
+            if (!headingEls.length && !descEls.length && !stageEls.length) return;
+
+            const tl = gsap.timeline({
+              scrollTrigger: {
+                trigger: section,
+                start: 'top 88%',
+                once: false,
+                toggleActions: 'play none none reverse',
+                invalidateOnRefresh: true,
+              },
+            });
+
+            if (headingEls.length) {
+              tl.fromTo(
+                headingEls,
+                { y: yOffset, opacity: 0 },
+                {
+                  y: 0,
+                  opacity: 1,
+                  duration,
+                  ease,
+                  clearProps: 'transform',
+                },
+                0,
+              );
+            }
+
+            if (descEls.length) {
+              tl.fromTo(
+                descEls,
+                { y: yOffset, opacity: 0 },
+                {
+                  y: 0,
+                  opacity: 1,
+                  duration,
+                  ease,
+                  clearProps: 'transform',
+                },
+                0.08,
+              );
+            }
+
+            if (stageEls.length) {
+              tl.fromTo(
+                stageEls,
+                { y: yOffset, opacity: 0 },
+                {
+                  y: 0,
+                  opacity: 1,
+                  duration,
+                  stagger: 0.05,
+                  ease,
+                  clearProps: 'transform',
+                },
+                0.16,
+              );
+            }
+          });
+        }, root);
+
+        ScrollTrigger.refresh();
+      });
+
+      return () => {
+        cancelled = true;
+        innerCtx?.revert();
+        innerCtx = null;
+      };
+    };
+
+    mm = gsap.matchMedia();
+    mm.add('(max-width: 1023px)', () => setupForMode(true));
+    mm.add('(min-width: 1024px)', () => setupForMode(false));
   });
 
   onUnmounted(() => {
-    ctx?.revert();
-    ctx = null;
+    mm?.revert();
+    mm = null;
   });
 }

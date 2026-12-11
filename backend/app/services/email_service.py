@@ -28,7 +28,7 @@ _INTEREST_BADGE_STYLES: dict[str, tuple[str, str, str]] = {
     "i-Vision": ("#EEF2FF", "#4338CA", "#C7D2FE"),
     "i-Assist": ("#F0FDFA", "#0F766E", "#99F6E4"),
     "XR": ("#E0F2FE", "#0369A1", "#BAE6FD"),
-    "i-Motion": ("#FFFBEB", "#B45309", "#FDE68A"),
+    "Physical AI": ("#FFFBEB", "#B45309", "#FDE68A"),
     "General Inquiry": ("#F1F5F9", "#334155", "#CBD5E1"),
 }
 

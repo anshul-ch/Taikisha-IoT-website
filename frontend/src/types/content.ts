@@ -1,12 +1,12 @@
 import type { TechIconName } from '@/components/common/TechIcon.vue';
 
-export type ModuleId = 'i-tips' | 'i-vision' | 'i-assist' | 'xr' | 'i-motion';
+export type ModuleId = 'i-tips' | 'i-vision' | 'i-assist' | 'xr' | 'physical-ai';
 export type InterestAreaOption =
   | 'i-TIPS'
   | 'i-Vision'
   | 'i-Assist'
   | 'XR'
-  | 'i-Motion'
+  | 'Physical AI'
   | 'General Inquiry';
 
 export interface NavSubItem {

@@ -18,8 +18,27 @@ const isScrolled = ref(false);
 // Always initialize immediately to dark Hero polarity when landing on `/` at scrollY === 0 (zero white flash)
 const isDarkHeader = ref(route.path === '/');
 const mobileDrawerOpen = ref(false);
-const mobileProductsExpanded = ref(true);
-const mobileResearchExpanded = ref(true);
+const mobileProductsExpanded = ref(false);
+const mobileResearchExpanded = ref(false);
+
+function resetMobileAccordions(): void {
+  mobileProductsExpanded.value = false;
+  mobileResearchExpanded.value = false;
+}
+
+function closeMobileDrawer(): void {
+  mobileDrawerOpen.value = false;
+  resetMobileAccordions();
+}
+
+function toggleMobileDrawer(): void {
+  resetMobileAccordions();
+  mobileDrawerOpen.value = !mobileDrawerOpen.value;
+}
+
+watch(mobileDrawerOpen, () => {
+  resetMobileAccordions();
+});
 
 const headerRef = ref<HTMLElement | null>(null);
 const productsBtnRef = ref<HTMLButtonElement | null>(null);
@@ -65,13 +84,27 @@ function toggleDropdown(menu: 'products' | 'research'): void {
 }
 
 async function ensureHomeThenRun(action: () => void): Promise<void> {
+  const wasMobileOpen = mobileDrawerOpen.value;
   closeAllMenus();
-  mobileDrawerOpen.value = false;
+  closeMobileDrawer();
 
   if (route.path !== '/') {
     await router.push('/');
     await nextTick();
-    window.setTimeout(action, 140);
+    window.setTimeout(() => {
+      action();
+    }, 180);
+    return;
+  }
+
+  if (wasMobileOpen) {
+    // Allow fixed mobile drawer to detach before smooth-scrolling on touch viewports
+    await nextTick();
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        action();
+      });
+    });
   } else {
     action();
   }
@@ -91,7 +124,7 @@ function navigateToModule(moduleId: ModuleId): void {
 
 function handleLogoClick(): void {
   closeAllMenus();
-  mobileDrawerOpen.value = false;
+  closeMobileDrawer();
   if (route.path !== '/') {
     void router.push('/');
   } else {
@@ -111,7 +144,7 @@ function handleKeyDown(event: KeyboardEvent): void {
     const previousMenu = openMenu.value;
     closeAllMenus();
     if (mobileDrawerOpen.value) {
-      mobileDrawerOpen.value = false;
+      closeMobileDrawer();
     }
     if (previousMenu === 'products') {
       productsBtnRef.value?.focus();
@@ -314,7 +347,7 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <!-- Our Research Dropdown (XR, i-Motion ONLY — Zero Flicker) -->
+        <!-- Our Research Dropdown (XR, Physical AI ONLY — Zero Flicker) -->
         <div
           class="relative"
           @mouseenter="openDropdown('research')"
@@ -429,7 +462,7 @@ onUnmounted(() => {
           :aria-expanded="mobileDrawerOpen"
           aria-controls="mobile-nav-drawer"
           aria-label="Toggle navigation menu"
-          @click="mobileDrawerOpen = !mobileDrawerOpen"
+          @click="toggleMobileDrawer"
         >
           <svg
             v-if="!mobileDrawerOpen"
@@ -461,15 +494,15 @@ onUnmounted(() => {
         enter-active-class="transition duration-200 ease-out"
         enter-from-class="opacity-0"
         enter-to-class="opacity-100"
-        leave-active-class="transition duration-150 ease-in"
+        leave-active-class="transition duration-150 ease-in pointer-events-none"
         leave-from-class="opacity-100"
         leave-to-class="opacity-0"
       >
         <div
           v-if="mobileDrawerOpen"
           id="mobile-nav-drawer"
-          class="lg:hidden fixed inset-x-0 top-20 bottom-0 z-50 bg-slate-900/25 backdrop-blur-xs"
-          @click.self="mobileDrawerOpen = false"
+          class="lg:hidden fixed inset-x-0 top-20 bottom-0 z-[95] bg-slate-900/35 backdrop-blur-xs"
+          @click.self="closeMobileDrawer"
         >
           <div
             class="ml-auto h-full w-full max-w-sm bg-white border-l border-[#E2E8F0] shadow-elevated overflow-y-auto px-5 py-6 flex flex-col gap-2.5"
@@ -477,6 +510,14 @@ onUnmounted(() => {
             aria-modal="true"
             aria-label="Mobile Navigation"
           >
+            <button
+              type="button"
+              class="min-h-[44px] px-3 rounded-xl text-left text-base font-semibold text-[#0F172A] hover:bg-[#F4F7FB]"
+              @click="handleLogoClick"
+            >
+              Overview
+            </button>
+
             <div class="rounded-2xl border border-[#E2E8F0] bg-[#F4F7FB] p-2">
               <button
                 type="button"

@@ -11,7 +11,6 @@ import {
   type InquiryFormPayload,
   type InquirySuccessResult,
 } from '@/composables/useInquiryApi';
-import { useTextChoreography } from '@/composables/useTextChoreography';
 import type { ToastPayload } from '@/components/common/ToastNotice.vue';
 
 const route = useRoute();
@@ -20,7 +19,6 @@ const { company, interestAreas } = useSiteContent();
 
 const { isSubmitting, staticModeDetected, submitInquiry } = useInquiryApi();
 const sectionRef = ref<HTMLElement | null>(null);
-useTextChoreography(sectionRef);
 
 const primaryOffice = computed(
   () =>
@@ -213,12 +211,13 @@ function resetForm(): void {
 </script>
 
 <template>
-  <!-- Crisp White Contact Section (#FFFFFF) — Clean Lower-Page Flow with Hairline Draw-In & Staggered Reveals -->
+  <!-- Crisp White Contact Section (#FFFFFF) — Uniform Vertical Rhythm & Unified Heading-First Reveal -->
   <section
     id="contact"
     ref="sectionRef"
     data-lower-section="contact"
-    class="scroll-mt-20 relative z-[20] bg-white py-24 md:py-32 text-[#0F172A]"
+    data-unified-section="true"
+    class="scroll-mt-20 relative z-[20] bg-white py-10 md:py-24 text-[#0F172A]"
   >
     <div
       data-hairline-draw
@@ -230,22 +229,25 @@ function resetForm(): void {
         <!-- Left 5 Cols: "Let's talk." Editorial Lockup + One-Click Copy Email Pill + Gurugram HQ Card -->
         <div class="lg:col-span-5 space-y-7">
           <div class="space-y-4">
-            <p data-choreo="kicker" class="section-kicker">
-              CONTACT US
-            </p>
-            <RevealText
-              tag="h2"
-              :lines="contactHeadlineLines"
-              class="font-display text-fluid-hero font-bold"
-            />
-            <p data-choreo="lead" class="text-fluid-lead text-[#334155]">
+            <div data-anim="heading" class="space-y-3">
+              <p class="section-kicker">
+                CONTACT US
+              </p>
+              <RevealText
+                tag="h2"
+                managed
+                :lines="contactHeadlineLines"
+                class="font-display text-fluid-hero font-bold"
+              />
+            </div>
+            <p data-anim="desc" class="text-fluid-lead text-[#334155]">
               Schedule a live platform walkthrough, plant-floor architecture briefing, or on-premise
               pilot scoping session directly with Taikisha India.
             </p>
           </div>
 
           <!-- One-Click Copy Email Pill + Direct Mailto Action (Clean Geometric Sans-Serif) -->
-          <div data-choreo="item" class="rounded-2xl bg-[#F4F7FB] border border-[#E2E8F0] p-6 space-y-4">
+          <div data-anim="stage" class="rounded-2xl bg-[#F4F7FB] border border-[#E2E8F0] p-4 sm:p-6 space-y-3.5 sm:space-y-4">
             <div class="flex items-center justify-between gap-2">
               <span class="font-sans font-medium text-xs uppercase tracking-wider text-[#475569]">
                 DIRECT ENGINEERING DESK
@@ -290,8 +292,8 @@ function resetForm(): void {
 
           <!-- Refined #F4F7FB Gurugram HQ Card (Clean Geometric Sans-Serif) -->
           <div
-            data-choreo="item"
-            class="rounded-2xl bg-[#F4F7FB] text-[#0F172A] border border-[#E2E8F0] p-6 flex items-start justify-between gap-4 hover:border-[#2678C5]/45 transition-colors"
+            data-anim="stage"
+            class="rounded-2xl bg-[#F4F7FB] text-[#0F172A] border border-[#E2E8F0] p-4 sm:p-6 flex items-start justify-between gap-4 hover:border-[#2678C5]/45 transition-colors"
           >
             <div class="flex items-start gap-3.5 min-w-0">
               <div
@@ -314,8 +316,8 @@ function resetForm(): void {
         </div>
 
         <!-- Right 7 Cols: Soft-Rounded Elevated Contact Form Wired to POST /api/contact -->
-        <div data-choreo="item" class="lg:col-span-7">
-          <div class="w-full rounded-2xl bg-white border border-[#E2E8F0] shadow-[0_20px_48px_-24px_rgba(15,23,42,0.14)] p-7 sm:p-9">
+        <div data-anim="stage" class="lg:col-span-7">
+          <div class="w-full rounded-2xl bg-white border border-[#E2E8F0] shadow-[0_20px_48px_-24px_rgba(15,23,42,0.14)] p-4 sm:p-8 lg:p-9">
             <div
               v-if="submittedResult"
               role="status"

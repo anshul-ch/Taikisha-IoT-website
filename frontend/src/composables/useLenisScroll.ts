@@ -2,7 +2,7 @@ import { ref } from 'vue';
 import Lenis from 'lenis';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { isDesktopViewportNow, prefersReducedMotionNow } from './useWebGLSupport';
+import { isCoarsePointerNow, isDesktopViewportNow, prefersReducedMotionNow } from './useWebGLSupport';
 
 gsap.registerPlugin(ScrollTrigger);
 ScrollTrigger.config({ ignoreMobileResize: true });
@@ -41,12 +41,17 @@ export function getStickyTrackScrollY(trackEl: HTMLElement, targetProgress: numb
   return Math.max(0, Math.round(trackTop + scrollable * clamped));
 }
 
+function shouldEnableDesktopLenis(): boolean {
+  // Strictly desktop (>= 1024px) with fine pointer; phones & touch tablets use 100% native scroll
+  return isDesktopViewportNow() && !isCoarsePointerNow() && !prefersReducedMotionNow();
+}
+
 export function initLenisScroll(): void {
   if (typeof window === 'undefined') {
     return;
   }
 
-  const shouldEnable = isDesktopViewportNow() && !prefersReducedMotionNow();
+  const shouldEnable = shouldEnableDesktopLenis();
   if (!shouldEnable) {
     destroyLenisScroll();
     return;
@@ -111,7 +116,7 @@ export function syncLenisWithViewport(): void {
     window.clearTimeout(resizeTimer);
   }
   resizeTimer = window.setTimeout(() => {
-    const shouldEnable = isDesktopViewportNow() && !prefersReducedMotionNow();
+    const shouldEnable = shouldEnableDesktopLenis();
     if (shouldEnable && !lenisInstance) {
       initLenisScroll();
     } else if (!shouldEnable && lenisInstance) {

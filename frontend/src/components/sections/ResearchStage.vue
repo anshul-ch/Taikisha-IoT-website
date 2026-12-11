@@ -10,26 +10,31 @@ const researchHeadlineLines: RevealLineSpec[] = [
 </script>
 
 <template>
-  <!-- Executive Graphite Dark (#0B111E) Research Header + Unobstructed Sticky XR & i-Motion Tracks -->
+  <!-- Executive Graphite Dark (#0B111E) Research Header + Unobstructed Sticky XR & Physical AI Tracks -->
   <section
     id="research"
     class="scroll-mt-20 relative z-[40] bg-[#0B111E] border-t border-white/[0.10] text-[#FFFFFF]"
     aria-label="Taikisha India Research Initiatives"
   >
-    <div id="research-head" class="bg-[#0B111E] taikisha-container relative z-10 pt-24 md:pt-28 pb-6">
+    <div
+      id="research-head"
+      data-unified-section="true"
+      class="bg-[#0B111E] taikisha-container relative z-10 py-10 md:py-24 pb-6 md:pb-10"
+    >
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-12 items-end border-b border-white/[0.12] pb-8">
-        <div class="lg:col-span-7 space-y-3.5">
+        <div data-anim="heading" class="lg:col-span-7 space-y-3.5">
           <p class="section-kicker-dark">
             OUR RESEARCH
           </p>
           <RevealText
             tag="h2"
+            managed
             :lines="researchHeadlineLines"
             class="font-display text-fluid-h2 font-bold"
           />
         </div>
 
-        <div class="lg:col-span-5 lg:pb-1">
+        <div data-anim="desc" class="lg:col-span-5 lg:pb-1">
           <p class="text-fluid-lead text-[#E2E8F0]">
             From full-scale spatial digital twins to real-time embedded robotic control prototypes
             engineered for live manufacturing floors.
@@ -38,10 +43,10 @@ const researchHeadlineLines: RevealLineSpec[] = [
       </div>
     </div>
 
-    <!-- PART 1: XR (Extended Reality) — Executive Graphite #0B111E 300vh Circular Portal Fullscreen Expansion -->
+    <!-- PART 1: XR (Extended Reality) — Meta Quest-Styled Binocular Dual-Lens Expansion (210vh) -->
     <XRStage />
 
-    <!-- PART 2: i-Motion — Dedicated Light #FFFFFF 220vh Unobstructed Sticky Specimen Stage -->
+    <!-- PART 2: Physical AI — Dedicated Light #FFFFFF Sticky Stage -->
     <IMotionStage />
   </section>
 </template>

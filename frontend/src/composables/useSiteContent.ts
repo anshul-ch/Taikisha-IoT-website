@@ -33,7 +33,7 @@ const EMPTY_CONTENT: SiteContentPayload = {
     headlineAccent: 'Meets Intelligence.',
     subheadline: 'In-house IoT platforms & applied R&D by Taikisha India.',
   },
-  interestAreas: ['i-TIPS', 'i-Vision', 'i-Assist', 'XR', 'i-Motion', 'General Inquiry'],
+  interestAreas: ['i-TIPS', 'i-Vision', 'i-Assist', 'XR', 'Physical AI', 'General Inquiry'],
   products: [],
   research: [],
   architecture: {
@@ -130,27 +130,40 @@ export function useSiteContent() {
     return map;
   });
 
-  const productsNavItems = computed<NavSubItem[]>(() =>
-    contentState.value.products.map((m) => ({
-      id: m.id,
-      label: m.name,
-      subtitle: m.shortTitle,
-      accent: m.accent,
-      icon: m.icon,
-      routePath: m.routePath,
-    })),
-  );
+  const productsNavItems = computed<NavSubItem[]>(() => {
+    if (contentState.value.products.length > 0) {
+      return contentState.value.products.map((m) => ({
+        id: m.id,
+        label: m.name,
+        subtitle: m.shortTitle,
+        accent: m.accent,
+        icon: m.icon,
+        routePath: m.routePath,
+      }));
+    }
+    return [
+      { id: 'i-tips', label: 'i-TIPS', subtitle: 'Industrial IoT Suite', accent: '#2678C5', icon: 'activity', routePath: '/products/i-tips' },
+      { id: 'i-vision', label: 'i-Vision', subtitle: 'Visual AI Studio', accent: '#4F46E5', icon: 'scan-eye', routePath: '/products/i-vision' },
+      { id: 'i-assist', label: 'i-Assist', subtitle: 'On-Premise AI', accent: '#0D9488', icon: 'mic', routePath: '/products/i-assist' },
+    ];
+  });
 
-  const researchNavItems = computed<NavSubItem[]>(() =>
-    contentState.value.research.map((m) => ({
-      id: m.id,
-      label: m.name,
-      subtitle: m.shortTitle,
-      accent: m.accent,
-      icon: m.icon,
-      routePath: m.routePath,
-    })),
-  );
+  const researchNavItems = computed<NavSubItem[]>(() => {
+    if (contentState.value.research.length > 0) {
+      return contentState.value.research.map((m) => ({
+        id: m.id,
+        label: m.name,
+        subtitle: m.shortTitle,
+        accent: m.accent,
+        icon: m.icon,
+        routePath: m.routePath,
+      }));
+    }
+    return [
+      { id: 'xr', label: 'XR', subtitle: 'Spatial Digital Twin', accent: '#0284C7', icon: 'box-3d', routePath: '/research/xr' },
+      { id: 'physical-ai', label: 'Physical AI', subtitle: 'Embodied Control', accent: '#38BDF8', icon: 'bot', routePath: '/research/physical-ai' },
+    ];
+  });
 
   return {
     content: contentState,

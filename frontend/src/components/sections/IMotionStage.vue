@@ -16,9 +16,9 @@ const { research } = useSiteContent();
 
 const motionMod = computed(
   () =>
-    research.value.find((m) => m.id === 'i-motion') ?? {
-      id: 'i-motion' as const,
-      routePath: '/research/i-motion',
+    research.value.find((m) => m.id === 'physical-ai') ?? {
+      id: 'physical-ai' as const,
+      routePath: '/research/physical-ai',
       stageSentence:
         'Vision-guided robotic arms for moving factory conveyors, backed by deterministic Raspberry Pi motion control.',
       chips: ['Conveyor Robotics', 'i-Vision Pose Sync', 'Inverted Pendulum'] as [
@@ -42,8 +42,8 @@ const motionChips = computed<string[]>(() =>
 );
 
 const motionHeadlineLines: RevealLineSpec[] = [
-  { text: 'i-Motion — Autonomous', class: 'text-[#64748B]' },
-  { text: 'Motion & Robotics.', class: 'text-[#0F172A]' },
+  { text: 'Physical AI —', class: 'text-[#64748B]' },
+  { text: 'Embodied Control.', class: 'text-[#0F172A]' },
 ];
 
 const motionTrackRef = ref<HTMLElement | null>(null);
@@ -55,7 +55,7 @@ const useStickyDesktop = ref(
 );
 
 /**
- * Keep i-Motion heading, description, and prototype controls crisp at full opacity: 1
+ * Keep Physical AI heading, description, and prototype controls crisp at full opacity: 1
  * throughout the sticky track so there is never an empty white void before Modular Architecture.
  */
 const motionStageOpacityStyle = computed<CSSProperties>(() => {
@@ -67,11 +67,11 @@ let mm: gsap.MatchMedia | null = null;
 const cleanups: Array<() => void> = [];
 
 onMounted(() => {
-  const motionUnreg = registerModuleAnchor('i-motion', () => {
+  const motionUnreg = registerModuleAnchor('physical-ai', () => {
     if (useStickyDesktop.value && motionTrackRef.value && isDesktopViewportNow()) {
       return getStickyTrackScrollY(motionTrackRef.value, 0.28);
     }
-    return document.getElementById('i-motion');
+    return document.getElementById('physical-ai');
   });
   cleanups.push(motionUnreg);
 
@@ -128,33 +128,30 @@ onUnmounted(() => {
 <template>
   <!-- Dedicated Crisp White (#FFFFFF) Tightened 148vh Unobstructed Sticky Stage (Zero Blank Exit Void) -->
   <div
-    id="i-motion"
+    id="physical-ai"
     ref="motionTrackRef"
+    :data-unified-section="!useStickyDesktop ? 'true' : undefined"
     class="scroll-mt-20 relative z-[45] bg-white border-t border-slate-200 text-[#0F172A]"
-    :class="useStickyDesktop ? 'lg:h-[148vh]' : ''"
+    :class="useStickyDesktop ? 'lg:h-[148vh]' : 'py-10 md:py-24'"
   >
+    <!-- Desktop (>= 1024px): Sticky 8/4 Split Stage -->
     <div
-      class="relative z-10 w-full bg-white"
-      :class="
-        useStickyDesktop
-          ? 'lg:sticky lg:top-0 lg:h-screen lg:flex lg:items-center lg:pt-20'
-          : 'py-20 md:py-24'
-      "
+      v-if="useStickyDesktop"
+      class="relative z-10 w-full bg-white lg:sticky lg:top-0 lg:min-h-screen lg:h-screen lg:flex lg:items-center lg:pt-16 lg:pb-4"
     >
       <div class="taikisha-container relative z-10 w-full" :style="motionStageOpacityStyle">
-        <!-- Visual-First 8 / 4 Split: Expansive 3D Studio Viewport (8 cols) + Minimal Editorial Copy (4 cols) -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 xl:gap-12 items-center">
           <!-- Left 8 Cols: Clean Light #F4F7FB 3D Studio Viewport -->
-          <div class="lg:col-span-8 order-2 lg:order-1">
+          <div class="lg:col-span-8">
             <div class="relative rounded-[24px] border border-slate-200 bg-[#F4F7FB] shadow-[0_22px_52px_-28px_rgba(15,23,42,0.16)] overflow-hidden">
               <MotionVisual ref="motionVisualRef" :scroll-progress="scrollProgress" />
             </div>
           </div>
 
           <!-- Right 4 Cols: Decluttered Eyebrow + Title + 1 Sentence + 3 Keyword Tags + Explore More CTA -->
-          <div class="lg:col-span-4 order-1 lg:order-2 space-y-6">
+          <div class="lg:col-span-4 space-y-6">
             <p class="font-sans text-sm font-medium uppercase tracking-[0.14em] text-[#0284C7]">
-              02 · AUTONOMOUS MOTION &amp; ROBOTICS
+              02 · PHYSICAL AI
             </p>
 
             <RevealText
@@ -191,6 +188,51 @@ onUnmounted(() => {
               </RouterLink>
             </div>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mobile / Tablet (< 1024px): Compact Viewport-Fitted Top-to-Bottom Order -->
+    <div v-else class="taikisha-container relative z-10 w-full space-y-4 sm:space-y-6">
+      <div data-anim="heading" class="space-y-1.5 sm:space-y-2.5 max-w-2xl">
+        <p class="font-sans text-[11px] sm:text-sm font-semibold uppercase tracking-[0.14em] text-[#0284C7]">
+          02 · PHYSICAL AI
+        </p>
+
+        <h3 class="font-display text-2xl sm:text-4xl font-bold leading-[1.08] tracking-[-0.03em]">
+          <span class="text-[#64748B]">Physical AI — </span>
+          <span class="text-[#0F172A]">Embodied Control.</span>
+        </h3>
+      </div>
+
+      <p data-anim="desc" class="text-sm sm:text-base leading-[1.55] text-[#334155] max-w-2xl">
+        {{ motionSentence }}
+      </p>
+
+      <div data-anim="stage" class="space-y-4">
+        <div class="relative rounded-2xl border border-slate-200 bg-[#F4F7FB] shadow-[0_18px_44px_-24px_rgba(15,23,42,0.14)] overflow-hidden">
+          <MotionVisual ref="motionVisualRef" :scroll-progress="0" />
+        </div>
+
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar">
+          <span
+            v-for="chip in motionChips"
+            :key="`mob-mot-${chip}`"
+            class="shrink-0 inline-flex items-center rounded-full bg-[#F4F7FB] border border-slate-200 px-3 py-1 font-sans text-xs font-medium text-[#0F172A] whitespace-nowrap"
+          >
+            <span class="w-1.5 h-1.5 rounded-full bg-[#0284C7] mr-1.5 shrink-0" aria-hidden="true" />
+            {{ chip }}
+          </span>
+        </div>
+
+        <div>
+          <RouterLink
+            :to="motionMod.routePath"
+            class="group inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-xl bg-[#0284C7] text-white text-sm font-semibold shadow-sm hover:bg-[#0369A1] transition-all duration-200"
+          >
+            <ScrambleText text="Explore More" />
+            <span class="inline-block transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true">→</span>
+          </RouterLink>
         </div>
       </div>
     </div>
