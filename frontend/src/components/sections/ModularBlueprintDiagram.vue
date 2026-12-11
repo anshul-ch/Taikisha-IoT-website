@@ -354,7 +354,7 @@ function packetDur(sat: BlueprintSatelliteKey): string {
       style="left: 32.875%; top: 15.2%;"
       :style="{ opacity: isConduitActive('i-tips') ? 1 : 0.5 }"
     >
-      <span class="inline-flex items-center gap-1.5 rounded-full bg-[#091122] border border-[#38BDF8]/65 px-2.5 py-1 text-xs font-sans font-semibold text-white shadow-lg whitespace-nowrap">
+      <span class="inline-flex items-center gap-1.5 rounded-full bg-[#0B111E]/95 border border-white/20 px-2.5 py-1 text-xs font-sans font-semibold text-white shadow-lg whitespace-nowrap">
         <span class="w-1.5 h-1.5 rounded-full bg-[#38BDF8] shrink-0" />
         SCADA Telemetry
       </span>
@@ -365,7 +365,7 @@ function packetDur(sat: BlueprintSatelliteKey): string {
       style="left: 67.125%; top: 15.2%;"
       :style="{ opacity: isConduitActive('i-vision') ? 1 : 0.5 }"
     >
-      <span class="inline-flex items-center gap-1.5 rounded-full bg-[#091122] border border-[#A78BFA]/65 px-2.5 py-1 text-xs font-sans font-semibold text-white shadow-lg whitespace-nowrap">
+      <span class="inline-flex items-center gap-1.5 rounded-full bg-[#0B111E]/95 border border-white/20 px-2.5 py-1 text-xs font-sans font-semibold text-white shadow-lg whitespace-nowrap">
         <span class="w-1.5 h-1.5 rounded-full bg-[#A78BFA] shrink-0" />
         Defect Alerts
       </span>
@@ -376,7 +376,7 @@ function packetDur(sat: BlueprintSatelliteKey): string {
       style="left: 32.875%; top: 43.2%;"
       :style="{ opacity: isConduitActive('physical-ai') ? 1 : 0.5 }"
     >
-      <span class="inline-flex items-center gap-1.5 rounded-full bg-[#091122] border border-[#FBBF24]/65 px-2.5 py-1 text-xs font-sans font-semibold text-white shadow-lg whitespace-nowrap">
+      <span class="inline-flex items-center gap-1.5 rounded-full bg-[#0B111E]/95 border border-white/20 px-2.5 py-1 text-xs font-sans font-semibold text-white shadow-lg whitespace-nowrap">
         <span class="w-1.5 h-1.5 rounded-full bg-[#FBBF24] shrink-0" />
         Pose Commands
       </span>
@@ -387,7 +387,7 @@ function packetDur(sat: BlueprintSatelliteKey): string {
       style="left: 67.125%; top: 43.2%;"
       :style="{ opacity: isConduitActive('xr') ? 1 : 0.5 }"
     >
-      <span class="inline-flex items-center gap-1.5 rounded-full bg-[#091122] border border-[#22D3EE]/65 px-2.5 py-1 text-xs font-sans font-semibold text-white shadow-lg whitespace-nowrap">
+      <span class="inline-flex items-center gap-1.5 rounded-full bg-[#0B111E]/95 border border-white/20 px-2.5 py-1 text-xs font-sans font-semibold text-white shadow-lg whitespace-nowrap">
         <span class="w-1.5 h-1.5 rounded-full bg-[#22D3EE] shrink-0" />
         Spatial Sync
       </span>
@@ -395,12 +395,12 @@ function packetDur(sat: BlueprintSatelliteKey): string {
 
     <!-- SHOP-FLOOR BUS LABEL CHIPS (Solid dark backdrop over bus line) -->
     <div class="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-1/2" style="left: 33.5%; top: 72.41%;">
-      <span class="rounded-md bg-[#091122] border border-slate-600/80 px-2.5 py-1 text-xs font-sans font-semibold tracking-wide text-[#E2E8F0] shadow-md whitespace-nowrap">
+      <span class="rounded-md bg-[#0B111E]/95 border border-white/20 px-2.5 py-1 text-xs font-sans font-semibold tracking-wide text-[#E2E8F0] shadow-md whitespace-nowrap">
         OT Shop-Floor Bus
       </span>
     </div>
     <div class="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-1/2" style="left: 66.5%; top: 72.41%;">
-      <span class="rounded-md bg-[#091122] border border-slate-600/80 px-2.5 py-1 text-xs font-sans font-semibold tracking-wide text-[#E2E8F0] shadow-md whitespace-nowrap">
+      <span class="rounded-md bg-[#0B111E]/95 border border-white/20 px-2.5 py-1 text-xs font-sans font-semibold tracking-wide text-[#E2E8F0] shadow-md whitespace-nowrap">
         Air-Gapped Plant LAN
       </span>
     </div>
@@ -408,45 +408,45 @@ function packetDur(sat: BlueprintSatelliteKey): string {
     <!-- ==================== CENTER CORE: i-Assist · MCP Host ==================== -->
     <button
       type="button"
-      class="arch-card arch-core-card absolute z-10 text-left rounded-2xl p-4 xl:p-5 flex flex-col justify-between transition-colors duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#2DD4BF]"
+      class="arch-card arch-core-card absolute z-10 text-left rounded-2xl p-4 xl:p-5 flex flex-col justify-between transition-colors duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#34D399]"
       style="left: 38.75%; top: 11%; width: 22.5%; height: 45%;"
       :aria-pressed="isPillarFocused('i-assist')"
       :class="
         isPillarFocused('i-assist')
-          ? 'ring-2 ring-[#2DD4BF] shadow-[0_0_40px_-8px_rgba(13,148,136,0.65)]'
-          : 'hover:border-[#2DD4BF]/75'
+          ? 'ring-2 ring-[#34D399] shadow-[0_0_44px_-6px_rgba(5,150,105,0.75)]'
+          : 'hover:border-[#34D399]/75'
       "
       @click="emit('toggle-node', 'i-assist')"
     >
       <div class="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl" aria-hidden="true">
         <div
-          class="arch-pulse-ring absolute left-1/2 top-[40%] -translate-x-1/2 -translate-y-1/2 w-28 h-28 rounded-full border border-[#2DD4BF]/30"
+          class="arch-pulse-ring absolute left-1/2 top-[40%] -translate-x-1/2 -translate-y-1/2 w-28 h-28 rounded-full border border-[#34D399]/35"
           :class="{ 'arch-pulse-paused': reducedMotion }"
         />
         <div
-          class="arch-pulse-ring arch-pulse-ring-delayed absolute left-1/2 top-[40%] -translate-x-1/2 -translate-y-1/2 w-40 h-40 rounded-full border border-[#38BDF8]/20"
+          class="arch-pulse-ring arch-pulse-ring-delayed absolute left-1/2 top-[40%] -translate-x-1/2 -translate-y-1/2 w-40 h-40 rounded-full border border-[#0D9488]/25"
           :class="{ 'arch-pulse-paused': reducedMotion }"
         />
       </div>
 
       <div class="relative z-10 flex items-center justify-between gap-2">
-        <span class="inline-flex items-center gap-1.5 rounded-full bg-[#091122] border border-[#2DD4BF]/55 px-2.5 py-0.5 text-xs font-sans font-semibold text-teal-200">
-          <span class="w-1.5 h-1.5 rounded-full bg-[#2DD4BF]" />
+        <span class="inline-flex items-center gap-1.5 rounded-full bg-[#0B111E]/95 border border-white/20 px-2.5 py-0.5 text-xs font-sans font-semibold text-emerald-200">
+          <span class="w-1.5 h-1.5 rounded-full bg-[#10B981]" />
           MCP Host
         </span>
-        <span class="font-sans text-xs font-semibold uppercase tracking-wide text-[#CBD5E1]">Core Hub</span>
+        <span class="font-sans text-xs font-semibold uppercase tracking-wide text-[#E2E8F0]">Core Hub</span>
       </div>
 
       <div class="relative z-10 flex flex-col items-center text-center my-auto py-1">
-        <div class="w-12 h-12 rounded-2xl bg-[#091122] border border-[#2DD4BF]/60 shadow-[0_0_24px_-4px_rgba(45,212,191,0.45)] flex items-center justify-center mb-2.5">
+        <div class="w-12 h-12 rounded-2xl bg-[#0B111E] border border-[#34D399]/60 shadow-[0_0_26px_-4px_rgba(5,150,105,0.65)] flex items-center justify-center mb-2.5">
           <svg class="w-7 h-7" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-            <polygon points="24,4 42,14 42,34 24,44 6,34 6,14" fill="#0B1220" stroke="#2DD4BF" stroke-width="2.4" />
-            <circle cx="24" cy="24" r="10" stroke="#38BDF8" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="3 3" />
-            <line x1="15" y1="19" x2="24" y2="24" stroke="#5EEAD4" stroke-width="1.8" />
-            <line x1="33" y1="19" x2="24" y2="24" stroke="#5EEAD4" stroke-width="1.8" />
-            <line x1="15" y1="29" x2="24" y2="24" stroke="#38BDF8" stroke-width="1.8" />
-            <line x1="33" y1="29" x2="24" y2="24" stroke="#38BDF8" stroke-width="1.8" />
-            <circle cx="24" cy="24" r="4.5" fill="#2DD4BF" stroke="#FFFFFF" stroke-width="1.5" />
+            <polygon points="24,4 42,14 42,34 24,44 6,34 6,14" fill="#0B111E" stroke="#34D399" stroke-width="2.4" />
+            <circle cx="24" cy="24" r="10" stroke="#2DD4BF" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="3 3" />
+            <line x1="15" y1="19" x2="24" y2="24" stroke="#6EE7B7" stroke-width="1.8" />
+            <line x1="33" y1="19" x2="24" y2="24" stroke="#6EE7B7" stroke-width="1.8" />
+            <line x1="15" y1="29" x2="24" y2="24" stroke="#2DD4BF" stroke-width="1.8" />
+            <line x1="33" y1="29" x2="24" y2="24" stroke="#2DD4BF" stroke-width="1.8" />
+            <circle cx="24" cy="24" r="4.5" fill="#10B981" stroke="#FFFFFF" stroke-width="1.5" />
           </svg>
         </div>
         <h3 class="font-display text-[17px] xl:text-[19px] font-bold tracking-tight text-white leading-tight">
@@ -457,8 +457,8 @@ function packetDur(sat: BlueprintSatelliteKey): string {
         </p>
       </div>
 
-      <div class="relative z-10 rounded-xl bg-[#091122] border border-[#2DD4BF]/45 px-2.5 py-2 text-center">
-        <span class="block font-sans text-xs font-semibold text-teal-200 tracking-normal">
+      <div class="relative z-10 rounded-xl bg-[#0B111E]/95 border border-white/20 px-2.5 py-2 text-center">
+        <span class="block font-sans text-xs font-semibold text-emerald-200 tracking-normal">
           Local LLM · MCP · 0 Cloud
         </span>
       </div>
@@ -723,11 +723,11 @@ function packetDur(sat: BlueprintSatelliteKey): string {
 }
 
 .arch-core-card {
-  background: linear-gradient(155deg, rgba(13, 38, 49, 0.99) 0%, rgba(10, 20, 38, 0.99) 58%, rgba(15, 31, 56, 0.99) 100%);
-  border: 1px solid rgba(45, 212, 191, 0.55);
+  background: linear-gradient(155deg, rgba(11, 42, 38, 0.99) 0%, rgba(11, 20, 36, 0.99) 58%, rgba(14, 32, 52, 0.99) 100%);
+  border: 1px solid rgba(52, 211, 153, 0.58);
   box-shadow:
-    0 20px 44px -14px rgba(13, 148, 136, 0.36),
-    inset 0 1px 0 rgba(94, 234, 212, 0.25);
+    0 20px 44px -12px rgba(5, 150, 105, 0.45),
+    inset 0 1px 0 rgba(110, 231, 183, 0.25);
 }
 
 .arch-hw-card {

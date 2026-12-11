@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import ModularBlueprintDiagram from '@/components/sections/ModularBlueprintDiagram.vue';
+import ModularLandscapeBlueprint from '@/components/sections/ModularLandscapeBlueprint.vue';
 import { pauseLenisScroll, resumeLenisScroll } from '@/composables/useLenisScroll';
 
 type ArchitectureMode = 'integrated' | 'standalone';
@@ -145,8 +146,6 @@ const PILLAR_SPECS: Record<PillarKey, PillarSpec> = {
 
 const STANDALONE_ORDER: PillarKey[] = ['i-tips', 'i-vision', 'i-assist', 'xr', 'physical-ai'];
 const SATELLITE_ORDER: SatelliteKey[] = ['i-tips', 'i-vision', 'physical-ai', 'xr'];
-const LEFT_SATELLITES: SatelliteKey[] = ['i-tips', 'physical-ai'];
-const RIGHT_SATELLITES: SatelliteKey[] = ['i-vision', 'xr'];
 
 const SHOP_HARDWARE: ShopHardwareSpec[] = [
   {
@@ -179,18 +178,24 @@ const SHOP_HARDWARE: ShopHardwareSpec[] = [
 ];
 
 const viewportW = ref<number>(typeof window !== 'undefined' ? window.innerWidth : 1440);
+const viewportH = ref<number>(typeof window !== 'undefined' ? window.innerHeight : 900);
 const isMobileViewport = computed<boolean>(() => viewportW.value < 768);
+const isCompactPhoneLandscape = computed<boolean>(
+  () => viewportW.value >= 768 && viewportW.value < 1024 && viewportH.value <= 540,
+);
 
 // Device-aware default: Mobile (< 768px) -> Standalone Mode; Tablet/Desktop/4K (>= 768px) -> MCP Host Mode
 const mode = ref<ArchitectureMode>(
   typeof window !== 'undefined' && window.innerWidth < 768 ? 'standalone' : 'integrated',
 );
 const mobileBlueprintOpen = ref<boolean>(false);
+const blueprintExitBtnRef = ref<HTMLButtonElement | null>(null);
 const selectedTarget = ref<SelectedTarget>('all');
 const selectedStandalone = ref<PillarKey>('i-tips');
 const activeCarouselIndex = ref<number>(0);
 const standaloneCarouselRef = ref<HTMLElement | null>(null);
 const reducedMotion = ref(false);
+let savedScrollY = 0;
 
 const SHOP_SOURCES_MAP: Record<PillarKey, ShopKey[]> = {
   'i-tips': PILLAR_SPECS['i-tips'].shopSources,
@@ -208,7 +213,11 @@ const syncReducedMotion = () => {
 function syncViewportSize(): void {
   if (typeof window === 'undefined') return;
   viewportW.value = window.innerWidth;
-  if (viewportW.value >= 768 && mobileBlueprintOpen.value) {
+  viewportH.value = window.innerHeight;
+  // Only auto-dismiss the full-screen phone overlay when moving to a true tablet/desktop viewport;
+  // physically rotating a phone from portrait (<768w) to landscape (<=540h) keeps it open smoothly.
+  const isTabletOrDesktop = Math.min(viewportW.value, viewportH.value) >= 768 || viewportW.value >= 1024;
+  if (isTabletOrDesktop && mobileBlueprintOpen.value) {
     closeMobileBlueprint();
     mode.value = 'integrated';
   }
@@ -251,11 +260,17 @@ onUnmounted(() => {
 });
 
 function openMobileBlueprint(): void {
+  if (typeof window !== 'undefined') {
+    savedScrollY = window.scrollY;
+  }
   mobileBlueprintOpen.value = true;
   if (typeof document !== 'undefined') {
     document.body.style.overflow = 'hidden';
   }
   pauseLenisScroll();
+  void nextTick(() => {
+    blueprintExitBtnRef.value?.focus({ preventScroll: true });
+  });
 }
 
 function closeMobileBlueprint(): void {
@@ -264,13 +279,16 @@ function closeMobileBlueprint(): void {
     document.body.style.overflow = '';
   }
   resumeLenisScroll();
-  if (isMobileViewport.value) {
+  if (isMobileViewport.value || isCompactPhoneLandscape.value) {
     mode.value = 'standalone';
+  }
+  if (typeof window !== 'undefined' && Math.abs(window.scrollY - savedScrollY) > 2) {
+    window.scrollTo({ top: savedScrollY, behavior: 'instant' });
   }
 }
 
 function setMode(next: ArchitectureMode) {
-  if (next === 'integrated' && isMobileViewport.value) {
+  if (next === 'integrated' && (isMobileViewport.value || isCompactPhoneLandscape.value)) {
     openMobileBlueprint();
     return;
   }
@@ -1019,220 +1037,127 @@ const activeStandaloneSpec = computed<PillarSpec>(() => PILLAR_SPECS[selectedSta
       </div>
     </div>
 
-    <!-- ================================================================================ -->
-    <!-- MOBILE (< 768px) FULL-SCREEN NATIVE-DPR MCP HOST BLUEPRINT MODAL (ZERO SCALING!) -->
-    <!-- ================================================================================ -->
+    <!-- ================================================================================== -->
+    <!-- MOBILE (< 768px) FULL-SCREEN LANDSCAPE-ORIENTED MCP HOST BLUEPRINT OVERLAY          -->
+    <!-- Portrait phones: rotated 90deg cleanly (100svh x 100vw, zero CSS downscaling)       -->
+    <!-- Landscape phones: renders natively full-screen without rotation                     -->
+    <!-- ================================================================================== -->
     <Teleport to="body">
       <Transition name="arch-mode-fade">
         <div
           v-if="mobileBlueprintOpen"
-          class="fixed inset-0 z-[120] bg-[#0B1220] text-white flex flex-col font-sans antialiased overflow-hidden"
+          class="arch-landscape-overlay fixed inset-0 z-[120] bg-[#0B111E] text-white font-sans antialiased overflow-hidden overscroll-contain"
           role="dialog"
           aria-modal="true"
-          aria-label="Full-Screen MCP Host Architecture Blueprint"
+          aria-label="Full-screen MCP Host Mode architecture blueprint"
         >
-          <!-- Subtle Precision Gridlines -->
-          <div class="arch-grid-bg pointer-events-none absolute inset-0" aria-hidden="true" />
+          <div class="arch-landscape-surface flex flex-col bg-[#0B111E] overflow-hidden">
+            <!-- Subtle Precision Gridlines -->
+            <div class="arch-grid-bg pointer-events-none absolute inset-0" aria-hidden="true" />
 
-          <!-- Safe-Area Top Header + Crisp Exit Pill -->
-          <div
-            class="relative z-20 shrink-0 flex items-center justify-between gap-2 px-4 py-2.5 bg-[#0E172A] border-b border-white/15"
-            style="padding-top: max(0.625rem, env(safe-area-inset-top, 0px));"
-          >
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="w-2.5 h-2.5 rounded-full bg-[#2DD4BF] shadow-[0_0_8px_#2DD4BF] shrink-0" aria-hidden="true" />
-              <span class="font-sans text-[13px] font-bold tracking-tight text-white truncate">
-                MCP Host · Full Plant Blueprint
-              </span>
-              <span class="hidden min-[440px]:inline-block rounded-full bg-[#091122] border border-emerald-400/45 px-2.5 py-0.5 text-xs font-semibold text-emerald-200 shrink-0">
-                100% On-Premise
-              </span>
-            </div>
-
-            <button
-              type="button"
-              class="min-h-[40px] px-3.5 rounded-full bg-[#091122] hover:bg-[#2678C5] border border-white/40 hover:border-[#38BDF8] text-white font-sans text-xs font-semibold inline-flex items-center gap-1.5 shadow-lg transition-colors cursor-pointer shrink-0"
-              aria-label="Exit Full-Screen MCP Blueprint"
-              @click="closeMobileBlueprint"
+            <!-- Landscape Header + High-Contrast Top-Right Exit Button -->
+            <div
+              class="relative z-20 shrink-0 flex items-center justify-between gap-3 border-b border-white/15 bg-[#0E172A]"
+              style="
+                padding-left: var(--ls-pad-l);
+                padding-right: var(--ls-pad-r);
+                padding-top: calc(0.375rem + var(--ls-pad-t));
+                padding-bottom: 0.375rem;
+              "
             >
-              <span>Exit</span>
-              <span aria-hidden="true" class="text-sm leading-none">✕</span>
-            </button>
-          </div>
-
-          <!-- Native-DPR Responsive Hub-and-Spoke Blueprint (Zero CSS Scale / Zero Blur) -->
-          <div class="relative z-10 flex-1 min-h-0 overflow-y-auto px-3.5 py-3 space-y-3" style="-webkit-overflow-scrolling: touch;">
-            <!-- Landscape (>= 560px) 3-Column Hub-and-Spoke Schematic | Portrait (< 560px) Stacked Core + 2x2 Grid -->
-            <div class="grid grid-cols-1 min-[560px]:grid-cols-[1fr_minmax(185px,1.05fr)_1fr] gap-3 items-stretch">
-              <!-- Left Spokes (Desktop/Landscape Left Column; on Portrait rendered cleanly in grid below core via order) -->
-              <div class="order-2 min-[560px]:order-1 grid grid-cols-1 min-[380px]:grid-cols-2 min-[560px]:grid-cols-1 gap-2.5">
-                <button
-                  v-for="satKey in LEFT_SATELLITES"
-                  :key="`mob-left-${satKey}`"
-                  type="button"
-                  class="arch-card text-left rounded-2xl p-3.5 flex flex-col justify-between gap-2 transition-opacity cursor-pointer"
-                  :style="{
-                    opacity: isPillarActive(satKey) ? 1 : 0.56,
-                    borderColor: isPillarFocused(satKey) ? PILLAR_SPECS[satKey].roleTextColor : 'rgba(148,163,184,0.3)',
-                  }"
-                  @click="toggleInspectNode(satKey)"
-                >
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="font-display text-[15px] font-bold text-white">{{ PILLAR_SPECS[satKey].name }}</span>
-                    <span
-                      class="rounded-full bg-[#091122] border px-2 py-0.5 text-xs font-semibold text-white shrink-0"
-                      :style="{ borderColor: `${PILLAR_SPECS[satKey].roleTextColor}88` }"
-                    >
-                      {{ PILLAR_SPECS[satKey].protocolBadge }}
-                    </span>
-                  </div>
-                  <p class="text-xs font-semibold" :style="{ color: PILLAR_SPECS[satKey].roleTextColor }">
-                    {{ PILLAR_SPECS[satKey].role }}
-                  </p>
-                  <p class="text-[13px] text-[#E2E8F0] leading-snug">
-                    {{ PILLAR_SPECS[satKey].tagline }}
-                  </p>
-                </button>
-              </div>
-
-              <!-- Center Core Hub: i-Assist · MCP Host -->
-              <button
-                type="button"
-                class="order-1 min-[560px]:order-2 arch-card arch-core-card text-center rounded-2xl p-4 flex flex-col items-center justify-between gap-2.5 cursor-pointer"
-                :class="isPillarFocused('i-assist') ? 'ring-2 ring-[#2DD4BF]' : ''"
-                @click="toggleInspectNode('i-assist')"
-              >
-                <div class="w-full flex items-center justify-between gap-2">
-                  <span class="inline-flex items-center gap-1.5 rounded-full bg-[#091122] border border-[#2DD4BF]/55 px-2.5 py-0.5 text-xs font-semibold text-teal-200">
-                    <span class="w-1.5 h-1.5 rounded-full bg-[#2DD4BF]" />
-                    MCP Host
-                  </span>
-                  <span class="text-xs font-semibold uppercase tracking-wide text-[#CBD5E1]">Core</span>
-                </div>
-
-                <div class="flex flex-col items-center py-1">
-                  <div class="w-11 h-11 rounded-2xl bg-[#091122] border border-[#2DD4BF]/60 flex items-center justify-center mb-2">
-                    <svg class="w-6 h-6" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-                      <polygon points="24,4 42,14 42,34 24,44 6,34 6,14" fill="#0B1220" stroke="#2DD4BF" stroke-width="2.4" />
-                      <circle cx="24" cy="24" r="5" fill="#2DD4BF" stroke="#FFFFFF" stroke-width="1.5" />
-                    </svg>
-                  </div>
-                  <h3 class="font-display text-base font-bold text-white leading-tight">
-                    i-Assist · MCP Host
-                  </h3>
-                  <p class="mt-0.5 text-[13px] text-[#E2E8F0] leading-snug">
-                    Unified Local AI Orchestrator
-                  </p>
-                </div>
-
-                <div class="w-full rounded-xl bg-[#091122] border border-[#2DD4BF]/45 px-2.5 py-1.5 text-xs font-semibold text-teal-200">
-                  Local LLM · MCP · 0 Cloud
-                </div>
-              </button>
-
-              <!-- Right Spokes -->
-              <div class="order-3 grid grid-cols-1 min-[380px]:grid-cols-2 min-[560px]:grid-cols-1 gap-2.5">
-                <button
-                  v-for="satKey in RIGHT_SATELLITES"
-                  :key="`mob-right-${satKey}`"
-                  type="button"
-                  class="arch-card text-left rounded-2xl p-3.5 flex flex-col justify-between gap-2 transition-opacity cursor-pointer"
-                  :style="{
-                    opacity: isPillarActive(satKey) ? 1 : 0.56,
-                    borderColor: isPillarFocused(satKey) ? PILLAR_SPECS[satKey].roleTextColor : 'rgba(148,163,184,0.3)',
-                  }"
-                  @click="toggleInspectNode(satKey)"
-                >
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="font-display text-[15px] font-bold text-white">{{ PILLAR_SPECS[satKey].name }}</span>
-                    <span
-                      class="rounded-full bg-[#091122] border px-2 py-0.5 text-xs font-semibold text-white shrink-0"
-                      :style="{ borderColor: `${PILLAR_SPECS[satKey].roleTextColor}88` }"
-                    >
-                      {{ PILLAR_SPECS[satKey].protocolBadge }}
-                    </span>
-                  </div>
-                  <p class="text-xs font-semibold" :style="{ color: PILLAR_SPECS[satKey].roleTextColor }">
-                    {{ PILLAR_SPECS[satKey].role }}
-                  </p>
-                  <p class="text-[13px] text-[#E2E8F0] leading-snug">
-                    {{ PILLAR_SPECS[satKey].tagline }}
-                  </p>
-                </button>
-              </div>
-            </div>
-
-            <!-- Shop-Floor Infrastructure Bus Strip -->
-            <div class="rounded-2xl bg-[#0E172A] border border-white/15 p-3.5 space-y-2.5">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="text-xs font-semibold uppercase tracking-wide text-[#CBD5E1]">
-                  OT Shop-Floor Bus · Air-Gapped Plant LAN
+              <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#10B981] shadow-[0_0_10px_#10B981] shrink-0" aria-hidden="true" />
+                <span class="text-[15px] font-bold leading-tight text-white">
+                  MCP Host Mode · Plant Blueprint
                 </span>
-                <span class="text-xs font-semibold text-teal-200">
-                  Direct Local Telemetry
+                <span class="rounded-full bg-[#0B111E]/95 border border-white/20 px-2.5 py-0.5 text-xs font-semibold text-emerald-200">
+                  100% On-Premise · 0 Cloud
                 </span>
               </div>
-              <div class="grid grid-cols-1 min-[500px]:grid-cols-3 gap-2">
-                <div
-                  v-for="hw in SHOP_HARDWARE"
-                  :key="`mob-hw-${hw.id}`"
-                  class="rounded-xl bg-[#091122] border px-3 py-2.5 transition-opacity"
-                  :style="{
-                    opacity: isShopActive(hw.id) ? 1 : 0.54,
-                    borderColor: isShopActive(hw.id) ? `${hw.accent}88` : 'rgba(148,163,184,0.2)',
-                  }"
-                >
-                  <p class="font-display text-[13px] font-bold text-white leading-snug">{{ hw.title }}</p>
-                  <p class="mt-0.5 text-xs font-medium" :style="{ color: hw.protocolTextColor }">
-                    {{ hw.protocols }}
-                  </p>
-                </div>
-              </div>
+
+              <button
+                ref="blueprintExitBtnRef"
+                type="button"
+                class="min-h-[44px] px-4 rounded-full bg-white/15 hover:bg-white/25 text-white border border-white/25 text-sm font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer shrink-0"
+                aria-label="Exit full-screen blueprint"
+                @click="closeMobileBlueprint"
+              >
+                <span>Exit</span>
+                <span aria-hidden="true" class="text-base leading-none">✕</span>
+              </button>
             </div>
-          </div>
 
-          <!-- Safe-Area Footer Readout & Quick Pillar Isolator -->
-          <div
-            class="relative z-20 shrink-0 flex flex-col gap-2 px-4 py-2.5 bg-[#0E172A] border-t border-white/15"
-            style="padding-bottom: max(0.625rem, env(safe-area-inset-bottom, 0px));"
-          >
-            <p class="font-sans text-xs sm:text-[13px] font-semibold text-white leading-snug">
-              <span class="text-[#5EEAD4] font-bold mr-1" aria-hidden="true">&gt;</span>
-              {{ activeInspectionSpec.mcpResponse }}
-            </p>
+            <!-- Native-DOM Hub-and-Spoke Blueprint (Measured SVG Conduits, Zero Scaling Blur) -->
+            <div
+              class="relative z-10 flex-1 min-h-0 overflow-y-auto overscroll-contain"
+              style="
+                padding-left: max(0px, calc(var(--ls-pad-l) - 0.875rem));
+                padding-right: max(0px, calc(var(--ls-pad-r) - 0.875rem));
+              "
+            >
+              <ModularLandscapeBlueprint
+                :selected-target="selectedTarget"
+                :reduced-motion="reducedMotion"
+                :shop-sources-map="SHOP_SOURCES_MAP"
+                :pillars="PILLAR_SPECS"
+                :shop-hardware="SHOP_HARDWARE"
+                @toggle-node="toggleInspectNode"
+              />
+            </div>
 
-            <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter blueprint pathways">
-              <button
-                type="button"
-                class="min-h-[34px] px-2.5 rounded-lg text-xs font-sans font-semibold border cursor-pointer"
-                :class="
-                  selectedTarget === 'all'
-                    ? 'bg-white text-[#0B1220] border-white'
-                    : 'bg-[#091122] text-[#E2E8F0] border-white/20'
-                "
-                @click="selectTarget('all')"
-              >
-                All
-              </button>
-              <button
-                v-for="key in STANDALONE_ORDER"
-                :key="`fs-filter-${key}`"
-                type="button"
-                class="min-h-[34px] px-2.5 rounded-lg text-xs font-sans font-semibold border cursor-pointer"
-                :style="
-                  selectedTarget === key
-                    ? {
-                        backgroundColor: PILLAR_SPECS[key].accent,
-                        borderColor: PILLAR_SPECS[key].accent,
-                        color: '#FFFFFF',
-                      }
-                    : undefined
-                "
-                :class="selectedTarget === key ? '' : 'bg-[#091122] text-[#E2E8F0] border-white/20'"
-                @click="toggleInspectNode(key)"
-              >
-                {{ PILLAR_SPECS[key].name }}
-              </button>
+            <!-- Compact Bottom Inspection Bar + Pathway Isolator -->
+            <div
+              class="relative z-20 shrink-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-t border-white/15 bg-[#0E172A] pt-2"
+              style="
+                padding-left: var(--ls-pad-l);
+                padding-right: var(--ls-pad-r);
+                padding-bottom: calc(0.5rem + var(--ls-pad-b));
+              "
+            >
+              <p class="min-w-0 flex-1 basis-[260px] text-[13px] font-semibold leading-snug text-white" aria-live="polite">
+                <span class="mr-1.5 text-emerald-300">
+                  {{ selectedTarget === 'all' ? 'All MCP Pathways' : activeInspectionSpec.mcpRouteLabel }} ·
+                </span>
+                <span>{{ activeInspectionSpec.mcpResponse }}</span>
+              </p>
+
+              <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Isolate blueprint pathway">
+                <button
+                  type="button"
+                  class="min-h-[36px] px-3 rounded-lg text-xs font-semibold border cursor-pointer transition-colors"
+                  :class="
+                    selectedTarget === 'all'
+                      ? 'bg-white text-[#0B111E] border-white'
+                      : 'bg-[#0B111E]/95 text-[#E2E8F0] border-white/20 hover:border-white/45'
+                  "
+                  @click="selectTarget('all')"
+                >
+                  All
+                </button>
+                <button
+                  v-for="key in STANDALONE_ORDER"
+                  :key="`fs-filter-${key}`"
+                  type="button"
+                  class="min-h-[36px] px-3 rounded-lg text-xs font-semibold border cursor-pointer transition-colors"
+                  :style="
+                    selectedTarget === key
+                      ? {
+                          backgroundColor: PILLAR_SPECS[key].accent,
+                          borderColor: PILLAR_SPECS[key].accent,
+                          color: '#FFFFFF',
+                        }
+                      : undefined
+                  "
+                  :class="
+                    selectedTarget === key
+                      ? ''
+                      : 'bg-[#0B111E]/95 text-[#E2E8F0] border-white/20 hover:border-white/45'
+                  "
+                  @click="toggleInspectNode(key)"
+                >
+                  {{ PILLAR_SPECS[key].name }}
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -1290,5 +1215,38 @@ const activeStandaloneSpec = computed<PillarSpec>(() => PILLAR_SPECS[selectedSta
 .arch-mode-fade-enter-from,
 .arch-mode-fade-leave-to {
   opacity: 0;
+}
+
+.arch-landscape-overlay {
+  --ls-pad-l: max(0.875rem, env(safe-area-inset-left, 0px));
+  --ls-pad-r: max(0.875rem, env(safe-area-inset-right, 0px));
+  --ls-pad-t: env(safe-area-inset-top, 0px);
+  --ls-pad-b: env(safe-area-inset-bottom, 0px);
+}
+
+.arch-landscape-surface {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+@media (orientation: portrait) {
+  .arch-landscape-overlay {
+    /* Clockwise 90deg rotation maps physical top -> visual left and physical bottom -> visual right */
+    --ls-pad-l: max(0.875rem, env(safe-area-inset-top, 0px));
+    --ls-pad-r: max(0.875rem, env(safe-area-inset-bottom, 0px));
+    --ls-pad-t: env(safe-area-inset-right, 0px);
+    --ls-pad-b: env(safe-area-inset-left, 0px);
+  }
+
+  .arch-landscape-surface {
+    inset: auto;
+    top: 50%;
+    left: 50%;
+    width: 100svh;
+    height: 100vw;
+    transform: translate(-50%, -50%) rotate(90deg);
+  }
 }
 </style>
