@@ -224,7 +224,7 @@ onUnmounted(() => {
 <template>
   <header
     ref="headerRef"
-    class="z-[90] w-full h-20 transition-all duration-300"
+    class="z-[90] w-full h-16 lg:h-20 transition-all duration-300"
     :class="[
       route.path === '/' ? 'fixed top-0 inset-x-0' : 'sticky top-0',
       isDarkHeader
@@ -239,7 +239,7 @@ onUnmounted(() => {
         : 'opacity-100 translate-y-0',
     ]"
   >
-    <div class="w-full px-6 md:px-12 lg:px-16 h-full flex items-center justify-between gap-4">
+    <div class="w-full px-4 sm:px-6 md:px-12 lg:px-16 h-full flex items-center justify-between gap-4">
       <!-- Extreme Left: Adaptive Official Taikisha Logo (blue-white over dark / blue-black over light) -->
       <a
         href="#/"
@@ -501,33 +501,33 @@ onUnmounted(() => {
         <div
           v-if="mobileDrawerOpen"
           id="mobile-nav-drawer"
-          class="lg:hidden fixed inset-x-0 top-20 bottom-0 z-[95] bg-slate-900/35 backdrop-blur-xs"
+          class="lg:hidden fixed inset-0 z-[94] bg-black/25 backdrop-blur-[2px]"
           @click.self="closeMobileDrawer"
         >
           <div
-            class="ml-auto h-full w-full max-w-sm bg-white border-l border-[#E2E8F0] shadow-elevated overflow-y-auto px-5 py-6 flex flex-col gap-2.5"
+            class="fixed top-16 left-4 right-4 z-[95] rounded-2xl bg-white shadow-2xl border border-slate-200 max-h-[75svh] overflow-y-auto p-4 flex flex-col gap-1.5"
             role="dialog"
             aria-modal="true"
             aria-label="Mobile Navigation"
           >
             <button
               type="button"
-              class="min-h-[44px] px-3 rounded-xl text-left text-base font-semibold text-[#0F172A] hover:bg-[#F4F7FB]"
+              class="min-h-[40px] px-3 py-2 rounded-xl text-left text-sm font-semibold text-[#0F172A] hover:bg-[#F4F7FB] transition-colors"
               @click="handleLogoClick"
             >
               Overview
             </button>
 
-            <div class="rounded-2xl border border-[#E2E8F0] bg-[#F4F7FB] p-2">
+            <div class="rounded-xl border border-slate-200/90 bg-[#F8FAFC] p-1.5">
               <button
                 type="button"
-                class="w-full min-h-[44px] px-2 flex items-center justify-between text-left font-display text-sm font-bold text-[#0F172A]"
+                class="w-full min-h-[38px] px-2.5 flex items-center justify-between text-left font-display text-sm font-bold text-[#0F172A]"
                 :aria-expanded="mobileProductsExpanded"
                 @click="mobileProductsExpanded = !mobileProductsExpanded"
               >
                 <span>Products</span>
                 <svg
-                  class="w-4 h-4 text-[#64748B] transition-transform"
+                  class="w-4 h-4 text-[#64748B] transition-transform duration-200"
                   :class="{ 'rotate-180': mobileProductsExpanded }"
                   viewBox="0 0 16 16"
                   fill="none"
@@ -542,11 +542,11 @@ onUnmounted(() => {
                   v-for="item in productsNavItems"
                   :key="item.id"
                   type="button"
-                  class="w-full min-h-[50px] px-2.5 py-2 rounded-xl text-left flex items-center gap-3 hover:bg-white transition-colors"
+                  class="w-full px-2.5 py-2 rounded-lg text-left flex items-center gap-2.5 hover:bg-white transition-colors"
                   @click="navigateToModule(item.id)"
                 >
                   <span
-                    class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                    class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
                     :style="{
                       color: item.accent,
                       backgroundColor: `${item.accent}14`,
@@ -554,26 +554,26 @@ onUnmounted(() => {
                     }"
                     aria-hidden="true"
                   >
-                    <TechIcon :name="item.icon" size-class="w-4 h-4" />
+                    <TechIcon :name="item.icon" size-class="w-3.5 h-3.5" />
                   </span>
                   <span class="min-w-0">
-                    <span class="block font-display text-base font-bold text-[#0F172A]">{{ item.label }}</span>
-                    <span class="block text-sm text-[#475569] truncate">{{ item.subtitle }}</span>
+                    <span class="block font-display text-sm font-bold text-[#0F172A] leading-tight">{{ item.label }}</span>
+                    <span class="block text-xs text-[#475569] truncate">{{ item.subtitle }}</span>
                   </span>
                 </button>
               </div>
             </div>
 
-            <div class="rounded-2xl border border-[#E2E8F0] bg-[#F4F7FB] p-2">
+            <div class="rounded-xl border border-slate-200/90 bg-[#F8FAFC] p-1.5">
               <button
                 type="button"
-                class="w-full min-h-[44px] px-2 flex items-center justify-between text-left font-display text-sm font-bold text-[#0F172A]"
+                class="w-full min-h-[38px] px-2.5 flex items-center justify-between text-left font-display text-sm font-bold text-[#0F172A]"
                 :aria-expanded="mobileResearchExpanded"
                 @click="mobileResearchExpanded = !mobileResearchExpanded"
               >
                 <span>Our Research</span>
                 <svg
-                  class="w-4 h-4 text-[#64748B] transition-transform"
+                  class="w-4 h-4 text-[#64748B] transition-transform duration-200"
                   :class="{ 'rotate-180': mobileResearchExpanded }"
                   viewBox="0 0 16 16"
                   fill="none"
@@ -588,11 +588,11 @@ onUnmounted(() => {
                   v-for="item in researchNavItems"
                   :key="item.id"
                   type="button"
-                  class="w-full min-h-[50px] px-2.5 py-2 rounded-xl text-left flex items-center gap-3 hover:bg-white transition-colors"
+                  class="w-full px-2.5 py-2 rounded-lg text-left flex items-center gap-2.5 hover:bg-white transition-colors"
                   @click="navigateToModule(item.id)"
                 >
                   <span
-                    class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                    class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
                     :style="{
                       color: item.accent,
                       backgroundColor: `${item.accent}14`,
@@ -600,11 +600,11 @@ onUnmounted(() => {
                     }"
                     aria-hidden="true"
                   >
-                    <TechIcon :name="item.icon" size-class="w-4 h-4" />
+                    <TechIcon :name="item.icon" size-class="w-3.5 h-3.5" />
                   </span>
                   <span class="min-w-0">
-                    <span class="block font-display text-base font-bold text-[#0F172A]">{{ item.label }}</span>
-                    <span class="block text-sm text-[#475569] truncate">{{ item.subtitle }}</span>
+                    <span class="block font-display text-sm font-bold text-[#0F172A] leading-tight">{{ item.label }}</span>
+                    <span class="block text-xs text-[#475569] truncate">{{ item.subtitle }}</span>
                   </span>
                 </button>
               </div>
@@ -612,20 +612,20 @@ onUnmounted(() => {
 
             <button
               type="button"
-              class="min-h-[46px] px-3 rounded-xl text-left text-base font-semibold text-[#0F172A] hover:bg-[#F4F7FB]"
+              class="min-h-[40px] px-3 py-2 rounded-xl text-left text-sm font-semibold text-[#0F172A] hover:bg-[#F4F7FB] transition-colors"
               @click="navigateToSection('architecture')"
             >
               Architecture
             </button>
 
-            <div class="mt-auto pt-4 border-t border-[#E2E8F0]">
+            <div class="pt-2.5 mt-1 border-t border-slate-200">
               <button
                 type="button"
-                class="w-full btn-taikisha text-sm"
+                class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#2678C5] text-white text-xs sm:text-sm font-semibold px-3 py-2.5 shadow-sm hover:bg-[#1D62A3] transition-colors"
                 @click="navigateToSection('contact')"
               >
                 <span>Contact Us</span>
-                <span class="btn-arrow" aria-hidden="true">→</span>
+                <span aria-hidden="true">→</span>
               </button>
             </div>
           </div>

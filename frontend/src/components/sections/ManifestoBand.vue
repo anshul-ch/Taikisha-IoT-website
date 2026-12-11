@@ -102,7 +102,7 @@ onUnmounted(() => {
         <p
           ref="textRef"
           class="font-display font-semibold tracking-[-0.03em] leading-[1.16]"
-          style="font-size: clamp(1.75rem, 3.6vw, 3.4rem);"
+          style="font-size: clamp(1.45rem, 3.8vw, 3.4rem);"
         >
           <span
             v-for="(word, idx) in STATEMENT_WORDS"

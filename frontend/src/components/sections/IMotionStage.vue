@@ -158,19 +158,19 @@ onUnmounted(() => {
               tag="h3"
               sticky
               :lines="motionHeadlineLines"
-              class="font-display text-fluid-h2 font-bold"
+              class="font-display text-fluid-h3 font-bold"
             />
 
-            <p class="text-base sm:text-lg leading-[1.6] text-[#334155]">
+            <p class="text-sm sm:text-base lg:text-lg leading-[1.6] text-[#334155]">
               {{ motionSentence }}
             </p>
 
-            <!-- 3 Minimal Keyword Chips (>= 13px-14px) -->
+            <!-- 3 Minimal Keyword Chips -->
             <div class="flex flex-wrap items-center gap-2.5 pt-1">
               <span
                 v-for="chip in motionChips"
                 :key="chip"
-                class="inline-flex items-center rounded-full bg-[#F4F7FB] border border-slate-200 px-4 py-1.5 font-sans text-sm font-medium text-[#0F172A]"
+                class="inline-flex items-center rounded-full bg-[#F4F7FB] border border-slate-200 px-3 py-1.5 sm:px-4 sm:py-2 font-sans text-xs sm:text-sm font-medium text-[#0F172A]"
               >
                 <span class="w-2 h-2 rounded-full bg-[#0284C7] mr-2 shrink-0" aria-hidden="true" />
                 {{ chip }}
@@ -181,7 +181,7 @@ onUnmounted(() => {
             <div class="pt-2">
               <RouterLink
                 :to="motionMod.routePath"
-                class="group inline-flex items-center justify-center gap-2.5 min-h-[48px] px-6 rounded-xl bg-[#0284C7] text-white text-base font-semibold shadow-sm hover:bg-[#0369A1] hover:-translate-y-0.5 transition-all duration-200"
+                class="group inline-flex items-center justify-center gap-2 min-h-[40px] sm:min-h-[46px] px-3 py-1.5 sm:px-5 sm:py-2 rounded-xl bg-[#0284C7] text-white text-xs sm:text-sm font-semibold shadow-sm hover:bg-[#0369A1] hover:-translate-y-0.5 transition-all duration-200"
               >
                 <ScrambleText text="Explore More" />
                 <span class="inline-block transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true">→</span>
@@ -195,17 +195,17 @@ onUnmounted(() => {
     <!-- Mobile / Tablet (< 1024px): Compact Viewport-Fitted Top-to-Bottom Order -->
     <div v-else class="taikisha-container relative z-10 w-full space-y-4 sm:space-y-6">
       <div data-anim="heading" class="space-y-1.5 sm:space-y-2.5 max-w-2xl">
-        <p class="font-sans text-[11px] sm:text-sm font-semibold uppercase tracking-[0.14em] text-[#0284C7]">
+        <p class="font-sans text-xs sm:text-sm font-semibold uppercase tracking-[0.14em] text-[#0284C7]">
           02 · PHYSICAL AI
         </p>
 
-        <h3 class="font-display text-2xl sm:text-4xl font-bold leading-[1.08] tracking-[-0.03em]">
+        <h3 class="font-display text-fluid-h3 font-bold leading-[1.08] tracking-[-0.03em]">
           <span class="text-[#64748B]">Physical AI — </span>
           <span class="text-[#0F172A]">Embodied Control.</span>
         </h3>
       </div>
 
-      <p data-anim="desc" class="text-sm sm:text-base leading-[1.55] text-[#334155] max-w-2xl">
+      <p data-anim="desc" class="text-sm sm:text-base lg:text-lg leading-[1.55] text-[#334155] max-w-2xl">
         {{ motionSentence }}
       </p>
 
@@ -218,7 +218,7 @@ onUnmounted(() => {
           <span
             v-for="chip in motionChips"
             :key="`mob-mot-${chip}`"
-            class="shrink-0 inline-flex items-center rounded-full bg-[#F4F7FB] border border-slate-200 px-3 py-1 font-sans text-xs font-medium text-[#0F172A] whitespace-nowrap"
+            class="shrink-0 inline-flex items-center rounded-full bg-[#F4F7FB] border border-slate-200 px-3 py-1.5 sm:px-4 sm:py-2 font-sans text-xs sm:text-sm font-medium text-[#0F172A] whitespace-nowrap"
           >
             <span class="w-1.5 h-1.5 rounded-full bg-[#0284C7] mr-1.5 shrink-0" aria-hidden="true" />
             {{ chip }}
@@ -228,7 +228,7 @@ onUnmounted(() => {
         <div>
           <RouterLink
             :to="motionMod.routePath"
-            class="group inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-xl bg-[#0284C7] text-white text-sm font-semibold shadow-sm hover:bg-[#0369A1] transition-all duration-200"
+            class="group inline-flex items-center justify-center gap-2 min-h-[40px] sm:min-h-[44px] px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-[#0284C7] text-white text-xs sm:text-sm font-semibold shadow-sm hover:bg-[#0369A1] transition-all duration-200"
           >
             <ScrambleText text="Explore More" />
             <span class="inline-block transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true">→</span>

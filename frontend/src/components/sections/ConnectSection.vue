@@ -237,10 +237,10 @@ function resetForm(): void {
                 tag="h2"
                 managed
                 :lines="contactHeadlineLines"
-                class="font-display text-fluid-hero font-bold"
+                class="font-display text-fluid-h2 font-bold"
               />
             </div>
-            <p data-anim="desc" class="text-fluid-lead text-[#334155]">
+            <p data-anim="desc" class="text-sm sm:text-base lg:text-lg leading-[1.6] text-[#334155]">
               Schedule a live platform walkthrough, plant-floor architecture briefing, or on-premise
               pilot scoping session directly with Taikisha India.
             </p>
@@ -260,7 +260,7 @@ function resetForm(): void {
 
             <a
               :href="`mailto:${company.contactEmail}`"
-              class="block font-sans font-semibold text-xl md:text-2xl tracking-tight text-[#0F172A] hover:text-[#2678C5] transition-colors sm:whitespace-nowrap"
+              class="block font-sans font-semibold text-base sm:text-xl md:text-2xl tracking-tight text-[#0F172A] hover:text-[#2678C5] transition-colors sm:whitespace-nowrap"
             >
               {{ company.contactEmail }}
             </a>
@@ -268,7 +268,7 @@ function resetForm(): void {
             <div class="flex flex-wrap items-center gap-3 pt-1">
               <button
                 type="button"
-                class="inline-flex items-center gap-2 min-h-[42px] px-4 rounded-full text-sm font-semibold transition-all duration-200 border"
+                class="inline-flex items-center gap-2 min-h-[38px] sm:min-h-[42px] px-3 py-1.5 sm:px-4 sm:py-2 rounded-full text-xs sm:text-sm font-semibold transition-all duration-200 border"
                 :class="
                   emailCopied
                     ? 'bg-[#0D9488] text-white border-[#0D9488]'
@@ -329,11 +329,11 @@ function resetForm(): void {
                 Inquiry Received
               </span>
 
-              <h3 class="font-display text-2xl sm:text-3xl font-bold text-[#0F172A]">
+              <h3 class="font-display text-fluid-h3 font-bold text-[#0F172A]">
                 Thank you for contacting Taikisha India.
               </h3>
 
-              <p class="text-base sm:text-lg text-[#334155] leading-relaxed">
+              <p class="text-sm sm:text-base lg:text-lg text-[#334155] leading-relaxed">
                 {{ submittedResult.message }}
               </p>
 

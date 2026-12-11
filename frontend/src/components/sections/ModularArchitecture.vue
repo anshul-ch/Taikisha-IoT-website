@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
+import gsap from 'gsap';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -12,6 +13,29 @@ import {
 type ArchitectureMode = 'integrated' | 'standalone';
 type StationKey = 'i-tips' | 'i-vision' | 'physical-ai' | 'xr';
 type AllNodeKey = 'i-assist' | StationKey;
+type ShopKey = 'shop-plc' | 'shop-gpu' | 'shop-conv';
+
+const PILLAR_HEX: Record<AllNodeKey, number> = {
+  'i-assist': 0x0d9488,
+  'i-tips': 0x2678c5,
+  'i-vision': 0x4f46e5,
+  'physical-ai': 0xf59e0b,
+  xr: 0x0284c7,
+};
+
+const PILLAR_CSS: Record<AllNodeKey, string> = {
+  'i-assist': '#0D9488',
+  'i-tips': '#2678C5',
+  'i-vision': '#4F46E5',
+  'physical-ai': '#F59E0B',
+  xr: '#0284C7',
+};
+
+const SHOP_PILLAR_CSS: Record<ShopKey, string> = {
+  'shop-plc': '#2678C5',
+  'shop-gpu': '#0D9488',
+  'shop-conv': '#F59E0B',
+};
 
 interface McpCommandSpec {
   id: string;
@@ -21,6 +45,7 @@ interface McpCommandSpec {
   targetName: string;
   routeLabel: string;
   result: string;
+  shopSources: ShopKey[];
 }
 
 interface StandaloneModuleSpec {
@@ -40,6 +65,7 @@ const MCP_COMMANDS: McpCommandSpec[] = [
     targetName: 'i-TIPS',
     routeLabel: 'i-Assist ↔ i-TIPS',
     result: 'OEE 94.2% · 0 Critical Faults · 18ms Local',
+    shopSources: ['shop-plc', 'shop-gpu'],
   },
   {
     id: 'vision-defects',
@@ -49,6 +75,7 @@ const MCP_COMMANDS: McpCommandSpec[] = [
     targetName: 'i-Vision',
     routeLabel: 'i-Assist ↔ i-Vision',
     result: '2 Surface Anomalies Flagged · Cam-04',
+    shopSources: ['shop-gpu', 'shop-conv'],
   },
   {
     id: 'pick-offset',
@@ -58,6 +85,7 @@ const MCP_COMMANDS: McpCommandSpec[] = [
     targetName: 'Physical AI',
     routeLabel: 'i-Assist ↔ Physical AI',
     result: 'Pose Delta ±0.3mm Synced · 1kHz Loop',
+    shopSources: ['shop-plc', 'shop-conv'],
   },
   {
     id: 'spatial-twin',
@@ -67,6 +95,7 @@ const MCP_COMMANDS: McpCommandSpec[] = [
     targetName: 'XR',
     routeLabel: 'i-Assist ↔ XR',
     result: 'Loaded Booth A1 1:1 CAD Twin',
+    shopSources: ['shop-gpu'],
   },
 ];
 
@@ -122,23 +151,24 @@ const stageHostRef = ref<HTMLDivElement | null>(null);
 const canvasMountRef = ref<HTMLDivElement | null>(null);
 
 interface ProjectedLabel {
-  id: AllNodeKey | 'shop-plc' | 'shop-gpu' | 'shop-conv';
+  id: AllNodeKey | ShopKey;
   title: string;
   subtitle: string;
+  accent: string;
   x: number;
   y: number;
   visible: boolean;
 }
 
 const projectedLabels = reactive<ProjectedLabel[]>([
-  { id: 'i-assist', title: 'i-Assist', subtitle: 'MCP Host', x: 50, y: 50, visible: false },
-  { id: 'i-tips', title: 'i-TIPS', subtitle: 'Industrial IoT Suite', x: 24, y: 30, visible: false },
-  { id: 'i-vision', title: 'i-Vision', subtitle: 'Visual AI', x: 76, y: 30, visible: false },
-  { id: 'physical-ai', title: 'Physical AI', subtitle: '6-Axis Cell', x: 24, y: 68, visible: false },
-  { id: 'xr', title: 'XR', subtitle: 'Spatial Twin', x: 76, y: 68, visible: false },
-  { id: 'shop-plc', title: 'PLCs', subtitle: '', x: 28, y: 88, visible: false },
-  { id: 'shop-gpu', title: 'Edge GPUs', subtitle: '', x: 50, y: 88, visible: false },
-  { id: 'shop-conv', title: 'Conveyors', subtitle: '', x: 72, y: 88, visible: false },
+  { id: 'i-assist', title: 'i-Assist', subtitle: 'MCP Host', accent: PILLAR_CSS['i-assist'], x: 50, y: 31, visible: false },
+  { id: 'i-tips', title: 'i-TIPS', subtitle: 'Industrial IoT Suite', accent: PILLAR_CSS['i-tips'], x: 24, y: 12, visible: false },
+  { id: 'i-vision', title: 'i-Vision', subtitle: 'Visual AI', accent: PILLAR_CSS['i-vision'], x: 76, y: 12, visible: false },
+  { id: 'physical-ai', title: 'Physical AI', subtitle: '6-Axis Cell', accent: PILLAR_CSS['physical-ai'], x: 22, y: 53, visible: false },
+  { id: 'xr', title: 'XR', subtitle: 'Spatial Twin', accent: PILLAR_CSS.xr, x: 78, y: 53, visible: false },
+  { id: 'shop-plc', title: 'PLCs', subtitle: '', accent: SHOP_PILLAR_CSS['shop-plc'], x: 26, y: 88, visible: false },
+  { id: 'shop-gpu', title: 'Edge GPUs', subtitle: '', accent: SHOP_PILLAR_CSS['shop-gpu'], x: 50, y: 88, visible: false },
+  { id: 'shop-conv', title: 'Conveyors', subtitle: '', accent: SHOP_PILLAR_CSS['shop-conv'], x: 74, y: 88, visible: false },
 ]);
 
 function selectMode(next: ArchitectureMode): void {
@@ -160,7 +190,10 @@ function selectStandalone(id: AllNodeKey): void {
 }
 
 function isNodeHighlighted(id: ProjectedLabel['id']): boolean {
-  if (id === 'shop-plc' || id === 'shop-gpu' || id === 'shop-conv') return false;
+  if (id === 'shop-plc' || id === 'shop-gpu' || id === 'shop-conv') {
+    if (mode.value === 'standalone') return false;
+    return activeCommand.value.shopSources.includes(id);
+  }
   if (mode.value === 'standalone') {
     return activeStandaloneId.value === id;
   }
@@ -180,56 +213,269 @@ let rafId: number | null = null;
 let isVisible = true;
 let disposed = false;
 
-const DEFAULT_CAM_POS = new THREE.Vector3(0, 6.2, 8.2);
-const DEFAULT_TARGET = new THREE.Vector3(0, 0.35, 0.35);
+const INTEGRATED_TARGET = new THREE.Vector3(0, 0.32, 0.25);
+const STANDALONE_TARGET = new THREE.Vector3(0, 0.56, -0.08);
 let resettingCamera = false;
-const targetCamPos = new THREE.Vector3().copy(DEFAULT_CAM_POS);
+const targetCamPos = new THREE.Vector3(0, 6.85, 10.5);
+const targetLookAt = new THREE.Vector3().copy(INTEGRATED_TARGET);
+let activeModeTweens: gsap.core.Tween[] = [];
 
-function computeResponsiveCameraPos(aspect: number, width: number): THREE.Vector3 {
-  const narrowBoost = width < 640 ? 2.4 : aspect < 1.2 ? 1.55 : 0;
-  return new THREE.Vector3(0, 6.1 + narrowBoost * 0.55, 8.05 + narrowBoost * 1.1);
+function killModeTweens(): void {
+  activeModeTweens.forEach((tw) => tw.kill());
+  activeModeTweens = [];
+}
+
+function getActiveCameraTarget(currentMode: ArchitectureMode = mode.value): THREE.Vector3 {
+  return currentMode === 'standalone' ? STANDALONE_TARGET : INTEGRATED_TARGET;
+}
+
+function computeResponsiveCameraPos(
+  aspect: number,
+  width: number,
+  currentMode: ArchitectureMode = mode.value,
+): THREE.Vector3 {
+  const safeAspect = Math.max(0.75, aspect);
+  const mobileExtra = width < 640 ? 1.08 : 1;
+  if (currentMode === 'standalone') {
+    const k = Math.max(1, 1.54 / safeAspect) * mobileExtra;
+    return new THREE.Vector3(0, 5.45 * k, 12.85 * k);
+  }
+  const k = Math.max(1, 1.38 / safeAspect) * mobileExtra;
+  return new THREE.Vector3(0, 6.85 * k, 10.5 * k);
 }
 
 function resetCameraView(): void {
   if (!camera || !controls || !stageHostRef.value) return;
+  killModeTweens();
   const w = Math.max(1, stageHostRef.value.clientWidth);
   const h = Math.max(1, stageHostRef.value.clientHeight);
-  targetCamPos.copy(computeResponsiveCameraPos(w / h, w));
+  targetCamPos.copy(computeResponsiveCameraPos(w / h, w, mode.value));
+  targetLookAt.copy(getActiveCameraTarget(mode.value));
   resettingCamera = true;
 }
 
 // Animated references
+interface LocalLoopRig {
+  group: THREE.Group;
+  ringMat: THREE.MeshStandardMaterial;
+  coreMat: THREE.MeshStandardMaterial;
+  haloMesh: THREE.Mesh;
+  pulses: Array<{ mesh: THREE.Group; dir: 1 | -1; railX: number; phaseOffset: number }>;
+}
+
 interface StationRig {
   key: AllNodeKey;
+  accentHex: number;
   group: THREE.Group;
   integratedPos: THREE.Vector3;
+  integratedRotY: number;
   standalonePos: THREE.Vector3;
   plinthRingMat: THREE.MeshStandardMaterial;
   labelAnchorOffset: THREE.Vector3;
+  localLoop: LocalLoopRig;
 }
 
 interface ConduitRig {
   target: StationKey;
+  accentHex: number;
   curve: THREE.CatmullRomCurve3;
   channelMat: THREE.MeshStandardMaterial;
   glowMat: THREE.MeshStandardMaterial;
-  pulses: THREE.Mesh[];
+  pulses: THREE.Group[];
+}
+
+interface ShopConduitRig {
+  source: ShopKey;
+  accentHex: number;
+  curve: THREE.CatmullRomCurve3;
+  channelMat: THREE.MeshStandardMaterial;
+  glowMat: THREE.MeshStandardMaterial;
+  pulses: THREE.Group[];
 }
 
 const stationRigs: StationRig[] = [];
 const conduitRigs: ConduitRig[] = [];
-const shopAnchors = new Map<'shop-plc' | 'shop-gpu' | 'shop-conv', THREE.Object3D>();
+const shopConduitRigs: ShopConduitRig[] = [];
+const shopAnchors = new Map<ShopKey, THREE.Object3D>();
+let mcpConduitsGroup: THREE.Group | null = null;
 let shopBusGroup: THREE.Group | null = null;
+let shopFloorStripGroup: THREE.Group | null = null;
 let assistCoreRing: THREE.Mesh | null = null;
+let assistHaloRing: THREE.Mesh | null = null;
 let assistLogoMesh: THREE.Mesh | null = null;
+let assistCornerMat: THREE.MeshStandardMaterial | null = null;
+let tipsTrendCtx: CanvasRenderingContext2D | null = null;
+let tipsTrendTex: THREE.CanvasTexture | null = null;
+let tipsHmiCtx: CanvasRenderingContext2D | null = null;
+let tipsHmiTex: THREE.CanvasTexture | null = null;
+let tipsOkLampMat: THREE.MeshStandardMaterial | null = null;
 let visionParts: THREE.Mesh[] = [];
 let visionScannerMat: THREE.MeshBasicMaterial | null = null;
+let visionLaserPlane: THREE.Mesh | null = null;
 let robotBaseJoint: THREE.Group | null = null;
 let robotShoulderJoint: THREE.Group | null = null;
 let robotElbowJoint: THREE.Group | null = null;
-let robotConveyorBox: THREE.Mesh | null = null;
-let shopConveyorBlock: THREE.Mesh | null = null;
+let robotJawL: THREE.Mesh | null = null;
+let robotJawR: THREE.Mesh | null = null;
+let robotConveyorBoxes: THREE.Mesh[] = [];
+let shopConveyorBlocks: THREE.Mesh[] = [];
+let plcLedMats: THREE.MeshStandardMaterial[] = [];
+let gpuBarMat: THREE.MeshStandardMaterial | null = null;
 let xrHeadsetGroup: THREE.Group | null = null;
+let xrHoloScanRing: THREE.Mesh | null = null;
+let xrHoloCrane: THREE.Mesh | null = null;
+let xrHoloMats: THREE.MeshStandardMaterial[] = [];
+
+function drawTipsTrendCanvas(ctx: CanvasRenderingContext2D, phase = 0): void {
+  ctx.fillStyle = '#071527';
+  ctx.fillRect(0, 0, 512, 320);
+
+  // Top Taikisha Blue Header
+  ctx.fillStyle = '#1D5FA0';
+  ctx.fillRect(0, 0, 512, 42);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = 'bold 18px sans-serif';
+  ctx.fillText('i-TIPS · Live Telemetry', 18, 27);
+  ctx.fillStyle = '#22C55E';
+  ctx.beginPath();
+  ctx.arc(482, 21, 7, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Crisp Luminous Trend Panel
+  ctx.fillStyle = '#0C213D';
+  ctx.strokeStyle = '#38BDF8';
+  ctx.lineWidth = 2;
+  ctx.fillRect(16, 56, 308, 246);
+  ctx.strokeRect(16, 56, 308, 246);
+
+  // Subtle Gridlines
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.16)';
+  ctx.lineWidth = 1;
+  for (let gy = 96; gy <= 260; gy += 40) {
+    ctx.beginPath();
+    ctx.moveTo(26, gy);
+    ctx.lineTo(314, gy);
+    ctx.stroke();
+  }
+
+  // Animated Bright Blue & Emerald Live Curves
+  ctx.strokeStyle = '#38BDF8';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  for (let x = 0; x <= 276; x += 12) {
+    const y = 165 + Math.sin(x * 0.042 + phase * 1.9) * 32 - x * 0.08;
+    if (x === 0) ctx.moveTo(30 + x, y);
+    else ctx.lineTo(30 + x, y);
+  }
+  ctx.stroke();
+
+  ctx.strokeStyle = '#22C55E';
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  for (let x = 0; x <= 276; x += 12) {
+    const y = 228 + Math.cos(x * 0.036 - phase * 1.45) * 22;
+    if (x === 0) ctx.moveTo(30 + x, y);
+    else ctx.lineTo(30 + x, y);
+  }
+  ctx.stroke();
+
+  // Pulsing Mini Bar Spectrum along bottom of Trend Panel
+  for (let b = 0; b < 9; b++) {
+    const h = 18 + Math.round((Math.sin(phase * 2.6 + b * 0.75) * 0.5 + 0.5) * 34);
+    ctx.fillStyle = b % 2 === 0 ? '#22C55E' : '#38BDF8';
+    ctx.fillRect(34 + b * 30, 294 - h, 18, h);
+  }
+
+  // Bright Glowing Green & Blue KPI Tiles
+  const oeeVal = (93.8 + Math.sin(phase * 1.1) * 0.8).toFixed(1);
+  ctx.fillStyle = '#16A34A';
+  ctx.fillRect(338, 56, 158, 114);
+  ctx.fillStyle = '#DCFCE7';
+  ctx.font = 'bold 14px sans-serif';
+  ctx.fillText('LINE OEE', 354, 84);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = 'bold 38px sans-serif';
+  ctx.fillText(`${oeeVal}%`, 352, 142);
+
+  const kwVal = Math.round(86 + Math.cos(phase * 1.3) * 4);
+  ctx.fillStyle = '#2678C5';
+  ctx.fillRect(338, 188, 158, 114);
+  ctx.fillStyle = '#DBEAFE';
+  ctx.font = 'bold 14px sans-serif';
+  ctx.fillText('EMS LOAD', 354, 216);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = 'bold 38px sans-serif';
+  ctx.fillText(`${kwVal}%`, 354, 274);
+}
+
+function drawTipsHmiCanvas(ctx: CanvasRenderingContext2D, phase = 0): void {
+  ctx.fillStyle = '#09182D';
+  ctx.fillRect(0, 0, 512, 320);
+
+  // Header
+  ctx.fillStyle = '#2678C5';
+  ctx.fillRect(0, 0, 512, 42);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = 'bold 18px sans-serif';
+  ctx.fillText('i-TIPS · SCADA Process HMI', 18, 27);
+  ctx.fillStyle = '#4ADE80';
+  ctx.beginPath();
+  ctx.arc(482, 21, 7, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Process Pipe Flow with animated luminous pulses
+  ctx.strokeStyle = '#38BDF8';
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.moveTo(80, 156);
+  ctx.lineTo(432, 156);
+  ctx.stroke();
+
+  const flowX = 88 + ((phase * 95) % 330);
+  ctx.fillStyle = '#4ADE80';
+  ctx.beginPath();
+  ctx.arc(flowX, 156, 8, 0, Math.PI * 2);
+  ctx.fill();
+
+  const tempBooth = (24.4 + Math.sin(phase * 1.2) * 0.3).toFixed(1);
+  const tempOven = (183.8 + Math.cos(phase * 0.9) * 0.6).toFixed(1);
+  const boxes = [
+    { x: 26, w: 138, title: 'AHU-01', pv: `${tempBooth}°C`, color: '#22C55E', fill: 0.74 + Math.sin(phase) * 0.08 },
+    { x: 186, w: 140, title: 'BOOTH A1', pv: '0.44 m/s', color: '#38BDF8', fill: 0.82 + Math.cos(phase * 1.3) * 0.06 },
+    { x: 348, w: 138, title: 'OVEN Z2', pv: `${tempOven}°C`, color: '#10B981', fill: 0.68 + Math.sin(phase * 1.5) * 0.1 },
+  ];
+  boxes.forEach((b) => {
+    ctx.fillStyle = '#0F2744';
+    ctx.strokeStyle = b.color;
+    ctx.lineWidth = 3;
+    ctx.fillRect(b.x, 76, b.w, 214);
+    ctx.strokeRect(b.x, 76, b.w, 214);
+
+    ctx.fillStyle = '#E2E8F0';
+    ctx.font = 'bold 16px monospace';
+    ctx.fillText(b.title, b.x + 12, 108);
+
+    // Status LED
+    ctx.fillStyle = b.color;
+    ctx.beginPath();
+    ctx.arc(b.x + b.w - 18, 102, 7, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Digital readout
+    ctx.fillStyle = '#06101E';
+    ctx.fillRect(b.x + 10, 128, b.w - 20, 48);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 19px monospace';
+    ctx.fillText(b.pv, b.x + 18, 160);
+
+    // Live vertical level bar
+    ctx.fillStyle = '#1E3A5F';
+    ctx.fillRect(b.x + 14, 194, b.w - 28, 76);
+    const barW = Math.round((b.w - 28) * Math.max(0.2, Math.min(0.96, b.fill)));
+    ctx.fillStyle = b.color;
+    ctx.fillRect(b.x + 14, 194, barW, 76);
+  });
+}
 
 function createTipsScreenTexture(variant: 'trend' | 'hmi'): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -237,164 +483,75 @@ function createTipsScreenTexture(variant: 'trend' | 'hmi'): THREE.CanvasTexture 
   canvas.height = 320;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    ctx.fillStyle = '#F8FAFC';
-    ctx.fillRect(0, 0, 512, 320);
-
-    // Top Navy Header
-    ctx.fillStyle = '#0B1F3A';
-    ctx.fillRect(0, 0, 512, 42);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'bold 18px sans-serif';
-    ctx.fillText(variant === 'trend' ? 'i-TIPS · Live Telemetry' : 'i-TIPS · ISA-101 HMI', 18, 27);
-    ctx.fillStyle = '#16A34A';
-    ctx.beginPath();
-    ctx.arc(482, 21, 7, 0, Math.PI * 2);
-    ctx.fill();
-
     if (variant === 'trend') {
-      // Crisp Trend Card
-      ctx.fillStyle = '#FFFFFF';
-      ctx.strokeStyle = '#CBD5E1';
-      ctx.lineWidth = 2;
-      ctx.fillRect(18, 58, 306, 240);
-      ctx.strokeRect(18, 58, 306, 240);
-
-      // Threshold dashed line
-      ctx.strokeStyle = '#D97706';
-      ctx.setLineDash([8, 6]);
-      ctx.beginPath();
-      ctx.moveTo(30, 118);
-      ctx.lineTo(312, 118);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // Trend curves
-      ctx.strokeStyle = '#2678C5';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      for (let x = 0; x <= 270; x += 15) {
-        const y = 195 + Math.sin(x * 0.04) * 34 - x * 0.12;
-        if (x === 0) ctx.moveTo(34 + x, y);
-        else ctx.lineTo(34 + x, y);
-      }
-      ctx.stroke();
-
-      ctx.strokeStyle = '#0D9488';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      for (let x = 0; x <= 270; x += 15) {
-        const y = 235 + Math.cos(x * 0.035) * 20;
-        if (x === 0) ctx.moveTo(34 + x, y);
-        else ctx.lineTo(34 + x, y);
-      }
-      ctx.stroke();
-
-      // Right Tank KPI Tiles
-      ctx.fillStyle = '#16A34A';
-      ctx.fillRect(340, 58, 154, 112);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.font = 'bold 14px sans-serif';
-      ctx.fillText('LUBE TANK', 356, 86);
-      ctx.font = 'bold 42px sans-serif';
-      ctx.fillText('87%', 356, 146);
-
-      ctx.fillStyle = '#15803D';
-      ctx.fillRect(340, 186, 154, 112);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.font = 'bold 14px sans-serif';
-      ctx.fillText('HYD TANK', 356, 214);
-      ctx.font = 'bold 42px sans-serif';
-      ctx.fillText('90%', 356, 274);
+      tipsTrendCtx = ctx;
+      drawTipsTrendCanvas(ctx, 0);
     } else {
-      // ISA-101 Steel HMI Faceplate
-      ctx.fillStyle = '#E5E7EB';
-      ctx.fillRect(16, 56, 480, 246);
-      ctx.strokeStyle = '#334155';
-      ctx.lineWidth = 3;
-      ctx.strokeRect(16, 56, 480, 246);
-
-      // Process pipe
-      ctx.strokeStyle = '#475569';
-      ctx.lineWidth = 10;
-      ctx.beginPath();
-      ctx.moveTo(120, 150);
-      ctx.lineTo(392, 150);
-      ctx.stroke();
-
-      // AHU, Booth & Oven schematic blocks
-      const boxes = [
-        { x: 34, w: 96, title: 'AHU-01', pv: '24.6°C', ok: true },
-        { x: 168, w: 138, title: 'BOOTH A1', pv: '0.42 m/s', ok: true },
-        { x: 344, w: 132, title: 'OVEN Z2', pv: '184.2°C', ok: false },
-      ];
-      boxes.forEach((b) => {
-        ctx.fillStyle = '#F1F5F9';
-        ctx.strokeStyle = '#334155';
-        ctx.lineWidth = 3;
-        ctx.fillRect(b.x, 90, b.w, 174);
-        ctx.strokeRect(b.x, 90, b.w, 174);
-        ctx.fillStyle = '#0F172A';
-        ctx.font = 'bold 16px monospace';
-        ctx.fillText(b.title, b.x + 12, 120);
-        ctx.fillRect(b.x + 12, 156, b.w - 24, 52);
-        ctx.fillStyle = b.ok ? '#F8FAFC' : '#FBBF24';
-        ctx.font = 'bold 20px monospace';
-        ctx.fillText(b.pv, b.x + 20, 190);
-        ctx.fillStyle = b.ok ? '#16A34A' : '#D97706';
-        ctx.beginPath();
-        ctx.arc(b.x + b.w - 18, 114, 7, 0, Math.PI * 2);
-        ctx.fill();
-      });
+      tipsHmiCtx = ctx;
+      drawTipsHmiCanvas(ctx, 0);
     }
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
+  if (variant === 'trend') tipsTrendTex = tex;
+  else tipsHmiTex = tex;
   return tex;
 }
 
 function createAssistLogoPlateTexture(img?: HTMLImageElement): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 768;
-  canvas.height = 384;
+  canvas.width = 1024;
+  canvas.height = 512;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(0, 0, 768, 384);
+    // Rich dark charcoal anodized top plate so white & teal i-Assist logo is 100% crisp and visible
+    const bgGrad = ctx.createLinearGradient(0, 0, 1024, 512);
+    bgGrad.addColorStop(0, '#0F172A');
+    bgGrad.addColorStop(0.5, '#132038');
+    bgGrad.addColorStop(1, '#0B1324');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, 1024, 512);
 
-    // Subtle machined border frame
-    ctx.strokeStyle = '#CBD5E1';
-    ctx.lineWidth = 8;
-    ctx.strokeRect(14, 14, 740, 356);
+    // Glowing emerald/teal machined frame border
+    ctx.strokeStyle = '#0D9488';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(18, 18, 988, 476);
+
+    ctx.strokeStyle = 'rgba(45, 212, 191, 0.35)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(34, 34, 956, 444);
 
     if (img && img.complete && img.naturalWidth > 0) {
-      const maxW = 630;
-      const maxH = 210;
+      const maxW = 840;
+      const maxH = 260;
       const ratio = Math.min(maxW / img.naturalWidth, maxH / img.naturalHeight);
       const dw = img.naturalWidth * ratio;
       const dh = img.naturalHeight * ratio;
-      ctx.drawImage(img, (768 - dw) / 2, 54 + (maxH - dh) / 2, dw, dh);
+      ctx.drawImage(img, (1024 - dw) / 2, 62 + (maxH - dh) / 2, dw, dh);
     } else {
-      ctx.fillStyle = '#0F172A';
-      ctx.font = 'bold 76px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('i-Assist', 384, 182);
-      ctx.fillStyle = '#2678C5';
-      ctx.font = 'bold 24px sans-serif';
-      ctx.fillText('ON-PREMISE INDUSTRIAL AI', 384, 232);
+      ctx.font = 'bold 104px sans-serif';
+      ctx.fillStyle = '#2DD4BF';
+      ctx.fillText('i-', 320, 224);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText('Assist', 555, 224);
+      ctx.fillStyle = '#CBD5E1';
+      ctx.font = '600 28px sans-serif';
+      ctx.fillText('ON-PREMISE INDUSTRIAL AI', 512, 286);
     }
 
-    // Crisp MCP Host subtitle footer strip
-    ctx.fillStyle = '#EBF4FC';
-    ctx.fillRect(180, 294, 408, 46);
-    ctx.fillStyle = '#1D5FA0';
-    ctx.font = 'bold 22px monospace';
+    // Luminous Teal MCP Host Status Strip
+    ctx.fillStyle = '#0D9488';
+    ctx.fillRect(212, 386, 600, 58);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 26px monospace';
     ctx.textAlign = 'center';
-    ctx.fillText('LOCAL MCP HOST · AIR-GAPPED', 384, 325);
+    ctx.fillText('LOCAL MCP HOST · AIR-GAPPED', 512, 424);
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   return tex;
 }
 
@@ -424,84 +581,276 @@ function createStationPlinth(
 ): { base: THREE.Group; ringMat: THREE.MeshStandardMaterial } {
   const base = new THREE.Group();
 
-  const slabGeo = new THREE.BoxGeometry(radiusX * 2, 0.14, radiusZ * 2);
+  // Subtle dark-slate recessed shadow reveal beneath the aluminum pedestal
+  const footGeo = new THREE.BoxGeometry(radiusX * 2 - 0.08, 0.024, radiusZ * 2 - 0.08);
+  const footMat = new THREE.MeshStandardMaterial({
+    color: 0x475569,
+    roughness: 0.48,
+    metalness: 0.42,
+  });
+  const foot = new THREE.Mesh(footGeo, footMat);
+  foot.position.y = 0.012;
+  foot.receiveShadow = true;
+  base.add(foot);
+
+  // Sleek low-profile brushed cool-slate / aluminum architectural slab (#CBD5E1)
+  const slabGeo = new THREE.BoxGeometry(radiusX * 2, 0.092, radiusZ * 2);
   const slabMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    roughness: 0.45,
-    metalness: 0.08,
+    color: 0xcbd5e1,
+    roughness: 0.36,
+    metalness: 0.48,
   });
   const slab = new THREE.Mesh(slabGeo, slabMat);
-  slab.position.y = 0.07;
+  slab.position.y = 0.068;
   slab.receiveShadow = true;
   slab.castShadow = true;
   base.add(slab);
 
-  // Subtle top bevel trim
-  const trimGeo = new THREE.BoxGeometry(radiusX * 2 + 0.06, 0.04, radiusZ * 2 + 0.06);
-  const ringMat = new THREE.MeshStandardMaterial({
-    color: 0xcbd5e1,
-    emissive: accentHex,
-    emissiveIntensity: 0,
-    roughness: 0.35,
-    metalness: 0.35,
+  // Precision machined slate bevel trim collar (#475569)
+  const trimRailGeo = new THREE.BoxGeometry(radiusX * 2 - 0.04, 0.022, radiusZ * 2 - 0.04);
+  const trimRail = new THREE.Mesh(trimRailGeo, footMat);
+  trimRail.position.y = 0.124;
+  trimRail.receiveShadow = true;
+  base.add(trimRail);
+
+  // Clean light cool-silver machined top deck (#E2E8F0)
+  const deckGeo = new THREE.BoxGeometry(radiusX * 2 - 0.14, 0.024, radiusZ * 2 - 0.14);
+  const deckMat = new THREE.MeshStandardMaterial({
+    color: 0xe2e8f0,
+    roughness: 0.42,
+    metalness: 0.24,
   });
-  const trim = new THREE.Mesh(trimGeo, ringMat);
-  trim.position.y = 0.02;
-  trim.receiveShadow = true;
-  base.add(trim);
+  const deck = new THREE.Mesh(deckGeo, deckMat);
+  deck.position.y = 0.146;
+  deck.receiveShadow = true;
+  base.add(deck);
+
+  // Subtle pillar-colored edge indicator strip integrated cleanly into the base reveal
+  const indicatorGeo = new THREE.BoxGeometry(radiusX * 2 + 0.035, 0.028, radiusZ * 2 + 0.035);
+  const ringMat = new THREE.MeshStandardMaterial({
+    color: accentHex,
+    emissive: accentHex,
+    emissiveIntensity: 0.45,
+    roughness: 0.26,
+    metalness: 0.3,
+  });
+  const indicator = new THREE.Mesh(indicatorGeo, ringMat);
+  indicator.position.y = 0.042;
+  indicator.receiveShadow = true;
+  base.add(indicator);
 
   return { base, ringMat };
+}
+
+function createLocalLoopIndicator(accentHex: number, pos: THREE.Vector3): LocalLoopRig {
+  const group = new THREE.Group();
+  group.position.set(pos.x, 0, pos.z);
+  group.scale.set(1, 0.01, 1);
+  group.visible = false;
+
+  // Machined brushed-aluminum local-node floor anchor disc
+  const padMat = new THREE.MeshStandardMaterial({
+    color: 0xcbd5e1,
+    roughness: 0.38,
+    metalness: 0.48,
+  });
+  const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.64, 0.045, 32), padMat);
+  pad.position.y = 0.022;
+  pad.receiveShadow = true;
+  pad.castShadow = true;
+  group.add(pad);
+
+  // Luminous pillar-colored base ring indicating autonomous local loop
+  const ringMat = new THREE.MeshStandardMaterial({
+    color: accentHex,
+    emissive: accentHex,
+    emissiveIntensity: 1.15,
+    roughness: 0.22,
+    metalness: 0.25,
+  });
+  const baseRing = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.026, 12, 40), ringMat);
+  baseRing.rotation.x = Math.PI / 2;
+  baseRing.position.y = 0.05;
+  group.add(baseRing);
+
+  // Subtle pulsing outer floor halo
+  const haloMesh = new THREE.Mesh(
+    new THREE.RingGeometry(0.62, 0.72, 40),
+    new THREE.MeshBasicMaterial({
+      color: accentHex,
+      transparent: true,
+      opacity: 0.42,
+      side: THREE.DoubleSide,
+    }),
+  );
+  haloMesh.rotation.x = -Math.PI / 2;
+  haloMesh.position.y = 0.012;
+  group.add(haloMesh);
+
+  // Vertical translucent local-loop telemetry core connecting station directly to its own local floor node
+  const coreMat = new THREE.MeshStandardMaterial({
+    color: accentHex,
+    emissive: accentHex,
+    emissiveIntensity: 0.95,
+    roughness: 0.2,
+    transparent: true,
+    opacity: 0.45,
+  });
+  const coreCol = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.56, 20), coreMat);
+  coreCol.position.y = 0.3;
+  group.add(coreCol);
+
+  // Twin vertical optical loop rails + bidirectional looping packets
+  const railMat = new THREE.MeshStandardMaterial({
+    color: 0x475569,
+    roughness: 0.34,
+    metalness: 0.55,
+  });
+  for (const rx of [-0.26, 0.26]) {
+    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.54, 10), railMat);
+    rail.position.set(rx, 0.29, 0);
+    group.add(rail);
+  }
+
+  const pulses: LocalLoopRig['pulses'] = [];
+  const specs: Array<{ dir: 1 | -1; railX: number; phaseOffset: number }> = [
+    { dir: 1, railX: -0.26, phaseOffset: 0 },
+    { dir: 1, railX: -0.26, phaseOffset: 0.5 },
+    { dir: -1, railX: 0.26, phaseOffset: 0.25 },
+    { dir: -1, railX: 0.26, phaseOffset: 0.75 },
+  ];
+  specs.forEach((sp) => {
+    const mesh = createOpticalPacketMesh(accentHex);
+    mesh.scale.setScalar(0.74);
+    mesh.visible = true;
+    mesh.position.set(sp.railX, 0.28, 0);
+    group.add(mesh);
+    pulses.push({ mesh, ...sp });
+  });
+
+  return { group, ringMat, coreMat, haloMesh, pulses };
+}
+
+function createOpticalPacketMesh(accentHex: number): THREE.Group {
+  const packet = new THREE.Group();
+  const core = new THREE.Mesh(
+    new THREE.SphereGeometry(0.075, 14, 14),
+    new THREE.MeshBasicMaterial({ color: 0xffffff }),
+  );
+  const halo = new THREE.Mesh(
+    new THREE.SphereGeometry(0.135, 14, 14),
+    new THREE.MeshBasicMaterial({
+      color: accentHex,
+      transparent: true,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }),
+  );
+  packet.add(halo, core);
+  packet.visible = false;
+  return packet;
 }
 
 function buildEcosystemScene(targetScene: THREE.Scene): void {
   stationRigs.length = 0;
   conduitRigs.length = 0;
+  shopConduitRigs.length = 0;
+  mcpConduitsGroup = null;
+  shopBusGroup = null;
+  shopFloorStripGroup = null;
+  assistCornerMat = null;
   visionParts = [];
+  robotConveyorBoxes = [];
+  shopConveyorBlocks = [];
+  plcLedMats = [];
+  xrHoloMats = [];
   shopAnchors.clear();
 
-  // Shared industrial CAD materials (brushed aluminum, matte slate, clean glass, Taikisha Blue)
+  // Rich Architectural Contrast Palette (dark charcoal bases + vibrant distinct pillar materials)
   const brushedAlum = new THREE.MeshStandardMaterial({
-    color: 0xdbe3ec,
+    color: 0xcbd5e1,
     roughness: 0.34,
-    metalness: 0.62,
+    metalness: 0.65,
+  });
+  const darkCharcoal = new THREE.MeshStandardMaterial({
+    color: 0x0f172a,
+    roughness: 0.38,
+    metalness: 0.34,
   });
   const darkSlate = new THREE.MeshStandardMaterial({
     color: 0x1e293b,
-    roughness: 0.44,
-    metalness: 0.32,
+    roughness: 0.42,
+    metalness: 0.36,
   });
   const midSlate = new THREE.MeshStandardMaterial({
-    color: 0x475569,
-    roughness: 0.5,
-    metalness: 0.25,
+    color: 0x334155,
+    roughness: 0.48,
+    metalness: 0.3,
   });
-  const matteWhite = new THREE.MeshStandardMaterial({
+  const crispWhite = new THREE.MeshStandardMaterial({
     color: 0xf8fafc,
-    roughness: 0.38,
-    metalness: 0.08,
+    roughness: 0.32,
+    metalness: 0.1,
   });
   const taikishaBlue = new THREE.MeshStandardMaterial({
     color: 0x2678c5,
-    roughness: 0.32,
-    metalness: 0.28,
+    emissive: 0x1d4ed8,
+    emissiveIntensity: 0.14,
+    roughness: 0.28,
+    metalness: 0.34,
+  });
+  const emeraldTeal = new THREE.MeshStandardMaterial({
+    color: 0x0d9488,
+    emissive: 0x0d9488,
+    emissiveIntensity: 0.55,
+    roughness: 0.26,
+    metalness: 0.3,
+  });
+  assistCornerMat = emeraldTeal;
+  const royalIndigo = new THREE.MeshStandardMaterial({
+    color: 0x4f46e5,
+    emissive: 0x4338ca,
+    emissiveIntensity: 0.22,
+    roughness: 0.28,
+    metalness: 0.36,
+  });
+  const industrialAmber = new THREE.MeshStandardMaterial({
+    color: 0xf59e0b,
+    emissive: 0xd97706,
+    emissiveIntensity: 0.16,
+    roughness: 0.3,
+    metalness: 0.35,
+  });
+  const xrCyan = new THREE.MeshStandardMaterial({
+    color: 0x0284c7,
+    emissive: 0x0284c7,
+    emissiveIntensity: 0.42,
+    roughness: 0.24,
+    metalness: 0.3,
   });
   const beltMat = new THREE.MeshStandardMaterial({
-    color: 0x334155,
-    roughness: 0.72,
-    metalness: 0.12,
+    color: 0x1e293b,
+    roughness: 0.78,
+    metalness: 0.18,
+  });
+  const darkSteelConv = new THREE.MeshStandardMaterial({
+    color: 0x293548,
+    roughness: 0.42,
+    metalness: 0.58,
   });
   const greenLed = new THREE.MeshStandardMaterial({
-    color: 0x16a34a,
-    emissive: 0x16a34a,
-    emissiveIntensity: 0.75,
-    roughness: 0.3,
+    color: 0x22c55e,
+    emissive: 0x22c55e,
+    emissiveIntensity: 0.95,
+    roughness: 0.25,
   });
 
-  // ─── Studio CAD Architectural Floor & Crisp Hairline Grid ───────────────────
-  const floorGeo = new THREE.PlaneGeometry(36, 36);
+  // ─── Clean Light-Studio Floor (#EEF3F9) + Subtle Architectural Grid ───
+  const floorGeo = new THREE.PlaneGeometry(46, 46);
   const floorMat = new THREE.MeshStandardMaterial({
-    color: 0xf4f7fb,
-    roughness: 0.86,
+    color: 0xeef3f9,
+    roughness: 0.88,
     metalness: 0.04,
   });
   const floor = new THREE.Mesh(floorGeo, floorMat);
@@ -509,62 +858,87 @@ function buildEcosystemScene(targetScene: THREE.Scene): void {
   floor.receiveShadow = true;
   targetScene.add(floor);
 
-  const grid = new THREE.GridHelper(22, 22, 0xcbd5e1, 0xe2e8f0);
-  grid.position.y = 0.004;
+  const grid = new THREE.GridHelper(28, 28, 0xcbd5e1, 0xdce4ee);
+  grid.position.y = 0.005;
   const gridMat = grid.material as THREE.Material;
   gridMat.transparent = true;
-  gridMat.opacity = 0.55;
+  gridMat.opacity = 0.58;
   targetScene.add(grid);
 
-  // ─── 1. CENTER HUB: i-Assist (MCP Host) ─────────────────────────────────────
+  // ─── 1. CENTER HUB: i-Assist (MCP Host) — Dark Charcoal #0F172A + Emerald/Teal #0D9488 ───
   const assistGroup = new THREE.Group();
-  const assistPlinth = createStationPlinth(1.18, 1.05, 0x2678c5);
+  const assistPlinth = createStationPlinth(1.2, 1.06, PILLAR_HEX['i-assist']);
   assistGroup.add(assistPlinth.base);
 
-  // Matte-slate & brushed aluminum Edge-AI Compute Chassis
-  const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.78, 1.32), darkSlate);
-  chassis.position.y = 0.54;
+  // Deep charcoal anodized Edge-AI Compute Chassis
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.78, 1.34), darkCharcoal);
+  chassis.position.y = 0.56;
   chassis.castShadow = true;
   chassis.receiveShadow = true;
   assistGroup.add(chassis);
 
-  // Brushed aluminum upper frame & cooling ribs
-  const topBezel = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.1, 1.42), brushedAlum);
-  topBezel.position.y = 0.96;
+  // Anodized graphite & brushed aluminum precision top bezel
+  const topBezel = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.11, 1.44), darkSlate);
+  topBezel.position.y = 0.98;
   topBezel.castShadow = true;
   assistGroup.add(topBezel);
 
+  // Precision cooling ribs along sides
   for (let i = -3; i <= 3; i++) {
-    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.52, 1.38), brushedAlum);
-    fin.position.set(i * 0.21, 0.54, 0);
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.52, 1.39), midSlate);
+    fin.position.set(i * 0.21, 0.56, 0);
     assistGroup.add(fin);
   }
 
-  // Subtle Taikisha Blue status ring around chassis waist
-  const ringGeo = new THREE.BoxGeometry(1.64, 0.055, 1.4);
+  // 4 Glowing Emerald/Teal Corner Fiber Pillars
+  for (const cx of [-0.79, 0.79]) {
+    for (const cz of [-0.67, 0.67]) {
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.72, 0.06), emeraldTeal);
+      pillar.position.set(cx, 0.56, cz);
+      assistGroup.add(pillar);
+    }
+  }
+
+  // Breathing Emerald/Teal Core Waist Ring (#0D9488)
+  const ringGeo = new THREE.BoxGeometry(1.66, 0.065, 1.42);
   const ringGlowMat = new THREE.MeshStandardMaterial({
-    color: 0x2678c5,
-    emissive: 0x2678c5,
-    emissiveIntensity: 0.65,
-    roughness: 0.25,
+    color: 0x14b8a6,
+    emissive: 0x0d9488,
+    emissiveIntensity: 0.95,
+    roughness: 0.2,
   });
   assistCoreRing = new THREE.Mesh(ringGeo, ringGlowMat);
-  assistCoreRing.position.y = 0.24;
+  assistCoreRing.position.y = 0.28;
   assistGroup.add(assistCoreRing);
 
-  // Crisp angled top display plaque carrying the official i-Assist logo
+  // Subtle hovering emerald/teal telemetry halo above the hub
+  const haloMat = new THREE.MeshBasicMaterial({
+    color: 0x14b8a6,
+    transparent: true,
+    opacity: 0.45,
+    side: THREE.DoubleSide,
+  });
+  assistHaloRing = new THREE.Mesh(new THREE.RingGeometry(0.92, 0.99, 48), haloMat);
+  assistHaloRing.rotation.x = -Math.PI / 2;
+  assistHaloRing.position.y = 1.07;
+  assistGroup.add(assistHaloRing);
+
+  // Dark Charcoal #0F172A Top Display Plate carrying crisp white/teal i-Assist logo
   const logoTex = createAssistLogoPlateTexture();
   const logoMat = new THREE.MeshStandardMaterial({
     map: logoTex,
-    roughness: 0.22,
-    metalness: 0.06,
+    emissive: 0xffffff,
+    emissiveMap: logoTex,
+    emissiveIntensity: 0.34,
+    roughness: 0.24,
+    metalness: 0.08,
   });
-  assistLogoMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.42, 0.72), logoMat);
-  assistLogoMesh.position.set(0, 1.045, 0.02);
+  assistLogoMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.48, 0.74), logoMat);
+  assistLogoMesh.position.set(0, 1.06, 0.02);
   assistLogoMesh.rotation.x = -Math.PI * 0.42;
   assistGroup.add(assistLogoMesh);
 
-  // Load real SVG logo asynchronously onto crisp plaque texture
+  // Load official SVG logo asynchronously onto crisp dark charcoal plate texture
   const svgImg = new Image();
   svgImg.crossOrigin = 'anonymous';
   svgImg.onload = () => {
@@ -573,226 +947,303 @@ function buildEcosystemScene(targetScene: THREE.Scene): void {
     const mat = assistLogoMesh.material as THREE.MeshStandardMaterial;
     mat.map?.dispose();
     mat.map = upgradedTex;
+    mat.emissiveMap = upgradedTex;
     mat.needsUpdate = true;
   };
   svgImg.src = `${import.meta.env.BASE_URL}assets/logos/i-assist-logo.svg`;
 
-  const assistIntPos = new THREE.Vector3(0, 0, -0.1);
-  const assistStdPos = new THREE.Vector3(0, 0, -0.15);
+  const assistIntPos = new THREE.Vector3(0, 0, -0.15);
+  const assistStdPos = new THREE.Vector3(0, 0.56, -0.1);
   assistGroup.position.copy(assistIntPos);
   targetScene.add(assistGroup);
+  const assistLoop = createLocalLoopIndicator(PILLAR_HEX['i-assist'], assistStdPos);
+  targetScene.add(assistLoop.group);
   stationRigs.push({
     key: 'i-assist',
+    accentHex: PILLAR_HEX['i-assist'],
     group: assistGroup,
     integratedPos: assistIntPos,
+    integratedRotY: 0,
     standalonePos: assistStdPos,
     plinthRingMat: assistPlinth.ringMat,
-    labelAnchorOffset: new THREE.Vector3(0, 1.48, 0),
+    labelAnchorOffset: new THREE.Vector3(0, 1.54, 0),
+    localLoop: assistLoop,
   });
 
-  // ─── 2. STATION A (Back-Left): i-TIPS — Dual-Screen Industrial Console Stand ──
+  // ─── 2. STATION A (Back-Left): i-TIPS — Taikisha Blue #2678C5 + Glowing Live Dashboards ───
   const tipsGroup = new THREE.Group();
-  const tipsPlinth = createStationPlinth(1.18, 0.95, 0x2678c5);
+  const tipsPlinth = createStationPlinth(1.2, 0.96, PILLAR_HEX['i-tips']);
   tipsGroup.add(tipsPlinth.base);
 
-  // Industrial pedestal base & angled operator desk
-  const pedestal = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.72, 0.62), brushedAlum);
-  pedestal.position.set(0, 0.5, -0.08);
+  // Dark anodized pedestal + Taikisha Blue structural side cheeks
+  const pedestal = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.72, 0.62), darkSlate);
+  pedestal.position.set(0, 0.52, -0.08);
   pedestal.castShadow = true;
   tipsGroup.add(pedestal);
 
-  const deskSlope = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.1, 0.66), darkSlate);
-  deskSlope.position.set(0, 0.88, 0.14);
+  for (const sx of [-0.49, 0.49]) {
+    const cheek = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.72, 0.66), taikishaBlue);
+    cheek.position.set(sx, 0.52, -0.08);
+    cheek.castShadow = true;
+    tipsGroup.add(cheek);
+  }
+
+  const deskSlope = new THREE.Mesh(new THREE.BoxGeometry(1.46, 0.1, 0.68), darkCharcoal);
+  deskSlope.position.set(0, 0.9, 0.14);
   deskSlope.rotation.x = 0.22;
   deskSlope.castShadow = true;
   tipsGroup.add(deskSlope);
 
-  // Stainless steel keyboard pad on console shelf
+  // Taikisha Blue console front trim bar
+  const deskTrim = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.045, 0.05), taikishaBlue);
+  deskTrim.position.set(0, 0.84, 0.47);
+  tipsGroup.add(deskTrim);
+
+  // Brushed aluminum keyboard pad on console shelf
   const keyboard = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.03, 0.26), brushedAlum);
-  keyboard.position.set(-0.1, 0.95, 0.2);
+  keyboard.position.set(-0.1, 0.97, 0.2);
   keyboard.rotation.x = 0.22;
   tipsGroup.add(keyboard);
 
-  // Emergency Stop green/amber indicator buttons
-  const okLamp = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.04, 16), greenLed);
-  okLamp.position.set(0.46, 0.94, 0.18);
+  // Live pulsing green run status lamp
+  tipsOkLampMat = greenLed.clone();
+  const okLamp = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.045, 16), tipsOkLampMat);
+  okLamp.position.set(0.46, 0.96, 0.18);
   tipsGroup.add(okLamp);
 
-  // Dual Monitor VESA Mast
-  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, 0.82, 16), midSlate);
-  mast.position.set(0, 1.24, -0.22);
+  // Dual Monitor VESA Mast + Taikisha Blue Cross-Mount
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.08, 0.82, 16), midSlate);
+  mast.position.set(0, 1.26, -0.22);
   mast.castShadow = true;
   tipsGroup.add(mast);
 
-  // Dual Angled Widescreen Industrial Displays
+  const vesaBar = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.08, 0.07), taikishaBlue);
+  vesaBar.position.set(0, 1.48, -0.2);
+  tipsGroup.add(vesaBar);
+
+  // Dual Angled Widescreen Glowing Live Dashboard Displays
   const leftScreenGroup = new THREE.Group();
-  leftScreenGroup.position.set(-0.48, 1.48, -0.1);
+  leftScreenGroup.position.set(-0.5, 1.5, -0.1);
   leftScreenGroup.rotation.y = 0.16;
-  const leftBezel = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.6, 0.06), darkSlate);
+  const leftBezel = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.62, 0.06), darkCharcoal);
   leftBezel.castShadow = true;
   leftScreenGroup.add(leftBezel);
+  const leftAccent = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.04, 0.07), taikishaBlue);
+  leftAccent.position.y = -0.32;
+  leftScreenGroup.add(leftAccent);
   const leftFace = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.84, 0.52),
+    new THREE.PlaneGeometry(0.88, 0.54),
     new THREE.MeshBasicMaterial({ map: createTipsScreenTexture('trend') }),
   );
-  leftFace.position.z = 0.033;
+  leftFace.position.z = 0.034;
   leftScreenGroup.add(leftFace);
   tipsGroup.add(leftScreenGroup);
 
   const rightScreenGroup = new THREE.Group();
-  rightScreenGroup.position.set(0.48, 1.48, -0.1);
+  rightScreenGroup.position.set(0.5, 1.5, -0.1);
   rightScreenGroup.rotation.y = -0.16;
-  const rightBezel = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.6, 0.06), darkSlate);
+  const rightBezel = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.62, 0.06), darkCharcoal);
   rightBezel.castShadow = true;
   rightScreenGroup.add(rightBezel);
+  const rightAccent = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.04, 0.07), taikishaBlue);
+  rightAccent.position.y = -0.32;
+  rightScreenGroup.add(rightAccent);
   const rightFace = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.84, 0.52),
+    new THREE.PlaneGeometry(0.88, 0.54),
     new THREE.MeshBasicMaterial({ map: createTipsScreenTexture('hmi') }),
   );
-  rightFace.position.z = 0.033;
+  rightFace.position.z = 0.034;
   rightScreenGroup.add(rightFace);
   tipsGroup.add(rightScreenGroup);
 
-  const tipsIntPos = new THREE.Vector3(-2.75, 0, -1.85);
-  const tipsStdPos = new THREE.Vector3(-3.55, 0, -2.35);
+  const tipsIntPos = new THREE.Vector3(-2.3, 0, -1.6);
+  const tipsStdPos = new THREE.Vector3(-4.2, 0.56, -0.1);
   tipsGroup.position.copy(tipsIntPos);
-  tipsGroup.rotation.y = 0.32;
+  tipsGroup.rotation.y = 0.26;
   targetScene.add(tipsGroup);
+  const tipsLoop = createLocalLoopIndicator(PILLAR_HEX['i-tips'], tipsStdPos);
+  targetScene.add(tipsLoop.group);
   stationRigs.push({
     key: 'i-tips',
+    accentHex: PILLAR_HEX['i-tips'],
     group: tipsGroup,
     integratedPos: tipsIntPos,
+    integratedRotY: 0.26,
     standalonePos: tipsStdPos,
     plinthRingMat: tipsPlinth.ringMat,
-    labelAnchorOffset: new THREE.Vector3(0, 2.02, 0),
+    labelAnchorOffset: new THREE.Vector3(0, 2.12, -0.1),
+    localLoop: tipsLoop,
   });
 
-  // ─── 3. STATION B (Back-Right): i-Vision — Overhead Camera Gantry + Mini Conveyor ──
+  // ─── 3. STATION B (Back-Right): i-Vision — Royal Indigo #4F46E5 Camera & Sweeping Frustum ───
   const visionGroup = new THREE.Group();
-  const visionPlinth = createStationPlinth(1.24, 0.95, 0x2678c5);
+  const visionPlinth = createStationPlinth(1.24, 0.96, PILLAR_HEX['i-vision']);
   visionGroup.add(visionPlinth.base);
 
-  // Mini inspection conveyor bed
-  const convFrame = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.24, 0.64), brushedAlum);
-  convFrame.position.set(0, 0.42, 0.05);
+  // Dark steel mini inspection conveyor bed
+  const convFrame = new THREE.Mesh(new THREE.BoxGeometry(2.08, 0.24, 0.66), darkSteelConv);
+  convFrame.position.set(0, 0.44, 0.05);
   convFrame.castShadow = true;
   visionGroup.add(convFrame);
 
-  const convBelt = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.05, 0.52), beltMat);
-  convBelt.position.set(0, 0.56, 0.05);
+  const convBelt = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.05, 0.52), beltMat);
+  convBelt.position.set(0, 0.58, 0.05);
   visionGroup.add(convBelt);
 
-  // Conveyor legs
+  // Indigo conveyor side guide rails
+  for (const rz of [-0.25, 0.35]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(2.08, 0.045, 0.035), royalIndigo);
+    rail.position.set(0, 0.57, rz);
+    visionGroup.add(rail);
+  }
+
   for (const lx of [-0.85, 0.85]) {
     for (const lz of [-0.2, 0.26]) {
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.28, 0.08), midSlate);
-      leg.position.set(lx, 0.22, lz);
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.28, 0.08), darkSlate);
+      leg.position.set(lx, 0.24, lz);
       visionGroup.add(leg);
     }
   }
 
-  // Extruded Aluminum Overhead Camera Gantry Arch
-  for (const gx of [-0.52, 0.52]) {
+  // Extruded Dark Steel + Royal Indigo Overhead Camera Gantry Arch
+  for (const gx of [-0.54, 0.54]) {
     const col = new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.38, 0.11), brushedAlum);
-    col.position.set(gx, 0.86, -0.3);
+    col.position.set(gx, 0.88, -0.3);
     col.castShadow = true;
     visionGroup.add(col);
   }
-  const crossBeam = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.12, 0.42), brushedAlum);
-  crossBeam.position.set(0, 1.54, -0.1);
+  const crossBeam = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.13, 0.44), darkSlate);
+  crossBeam.position.set(0, 1.56, -0.1);
   crossBeam.castShadow = true;
   visionGroup.add(crossBeam);
 
-  // Industrial Machine-Vision Camera Housing & Optical Lens + Ring Light
-  const camBody = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.26, 0.28), darkSlate);
-  camBody.position.set(0, 1.34, 0.05);
+  const gantryStripe = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.05, 0.46), royalIndigo);
+  gantryStripe.position.set(0, 1.63, -0.1);
+  visionGroup.add(gantryStripe);
+
+  // Royal Indigo #4F46E5 Industrial Machine-Vision Camera Housing + Optical Lens + Glowing Ring Light
+  const camBody = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.28, 0.32), royalIndigo);
+  camBody.position.set(0, 1.35, 0.05);
   camBody.castShadow = true;
   visionGroup.add(camBody);
 
-  const camLens = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.16, 20), midSlate);
-  camLens.position.set(0, 1.16, 0.05);
+  const camLens = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.105, 0.16, 20), darkCharcoal);
+  camLens.position.set(0, 1.17, 0.05);
   visionGroup.add(camLens);
 
   const ringLight = new THREE.Mesh(
-    new THREE.TorusGeometry(0.14, 0.025, 10, 24),
+    new THREE.TorusGeometry(0.15, 0.028, 12, 24),
     new THREE.MeshStandardMaterial({
-      color: 0x38bdf8,
-      emissive: 0x2678c5,
-      emissiveIntensity: 0.7,
+      color: 0x818cf8,
+      emissive: 0x4f46e5,
+      emissiveIntensity: 1.35,
     }),
   );
   ringLight.rotation.x = Math.PI / 2;
-  ringLight.position.set(0, 1.07, 0.05);
+  ringLight.position.set(0, 1.08, 0.05);
   visionGroup.add(ringLight);
 
-  // Subtle inspection cone frustum
+  // Luminous Indigo Volumetric Scan Frustum + Active Sweeping Laser Plane
   visionScannerMat = new THREE.MeshBasicMaterial({
-    color: 0x2678c5,
+    color: 0x6366f1,
     transparent: true,
-    opacity: 0.12,
+    opacity: 0.24,
     side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
-  const scanCone = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.48, 4, 1, true), visionScannerMat);
+  const scanCone = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.54, 4, 1, true), visionScannerMat);
   scanCone.position.set(0, 0.82, 0.05);
   scanCone.rotation.y = Math.PI / 4;
   visionGroup.add(scanCone);
 
-  // Moving parts along inspection belt
-  for (let i = 0; i < 3; i++) {
+  visionLaserPlane = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.04, 0.56),
+    new THREE.MeshBasicMaterial({
+      color: 0xa5b4fc,
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }),
+  );
+  visionLaserPlane.position.set(0, 0.82, 0.05);
+  visionLaserPlane.rotation.y = Math.PI / 2;
+  visionGroup.add(visionLaserPlane);
+
+  // 4 Continuous moving workpieces along inspection belt
+  for (let i = 0; i < 4; i++) {
     const part = new THREE.Mesh(
-      new THREE.BoxGeometry(0.26, 0.14, 0.24),
-      i === 1 ? taikishaBlue : matteWhite,
+      new THREE.BoxGeometry(0.24, 0.14, 0.24),
+      i % 2 === 0 ? crispWhite : royalIndigo,
     );
-    part.position.set(-0.7 + i * 0.7, 0.66, 0.05);
+    part.position.set(-0.78 + i * 0.52, 0.68, 0.05);
     part.castShadow = true;
     visionGroup.add(part);
     visionParts.push(part);
   }
 
-  const visionIntPos = new THREE.Vector3(2.75, 0, -1.85);
-  const visionStdPos = new THREE.Vector3(3.55, 0, -2.35);
+  const visionIntPos = new THREE.Vector3(2.3, 0, -1.6);
+  const visionStdPos = new THREE.Vector3(-2.1, 0.56, -0.1);
   visionGroup.position.copy(visionIntPos);
-  visionGroup.rotation.y = -0.32;
+  visionGroup.rotation.y = -0.26;
   targetScene.add(visionGroup);
+  const visionLoop = createLocalLoopIndicator(PILLAR_HEX['i-vision'], visionStdPos);
+  targetScene.add(visionLoop.group);
   stationRigs.push({
     key: 'i-vision',
+    accentHex: PILLAR_HEX['i-vision'],
     group: visionGroup,
     integratedPos: visionIntPos,
+    integratedRotY: -0.26,
     standalonePos: visionStdPos,
     plinthRingMat: visionPlinth.ringMat,
-    labelAnchorOffset: new THREE.Vector3(0, 1.92, 0),
+    labelAnchorOffset: new THREE.Vector3(0, 2.02, -0.1),
+    localLoop: visionLoop,
   });
 
-  // ─── 4. STATION C (Front-Left): Physical AI — 6-Axis Robotic Arm + Conveyor ──
+  // ─── 4. STATION C (Front-Left): Physical AI — Industrial Amber #F59E0B 6-Axis Robot + Dark Steel Conveyor ───
   const physGroup = new THREE.Group();
-  const physPlinth = createStationPlinth(1.24, 0.96, 0x2678c5);
+  const physPlinth = createStationPlinth(1.24, 0.96, PILLAR_HEX['physical-ai']);
   physGroup.add(physPlinth.base);
 
-  // Precision conveyor track beside robot
-  const rConv = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.18, 0.46), brushedAlum);
-  rConv.position.set(0.12, 0.32, 0.42);
+  // Dark steel precision conveyor track beside robotic cell
+  const rConv = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.2, 0.48), darkSteelConv);
+  rConv.position.set(0.12, 0.34, 0.42);
   rConv.castShadow = true;
   physGroup.add(rConv);
-  const rBelt = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.04, 0.36), beltMat);
-  rBelt.position.set(0.12, 0.43, 0.42);
+  const rBelt = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.04, 0.36), beltMat);
+  rBelt.position.set(0.12, 0.46, 0.42);
   physGroup.add(rBelt);
-  robotConveyorBox = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.22), taikishaBlue);
-  robotConveyorBox.position.set(0.12, 0.53, 0.42);
-  robotConveyorBox.castShadow = true;
-  physGroup.add(robotConveyorBox);
 
-  // 6-Axis Industrial Articulated Robot Pedestal & Turret
-  const rPedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.32, 0.34, 24), darkSlate);
-  rPedestal.position.set(-0.36, 0.31, -0.25);
+  // Subtle amber safety trim along front conveyor rail
+  const rRail = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.04, 0.03), industrialAmber);
+  rRail.position.set(0.12, 0.42, 0.66);
+  physGroup.add(rRail);
+
+  for (let b = 0; b < 2; b++) {
+    const box = new THREE.Mesh(
+      new THREE.BoxGeometry(0.22, 0.16, 0.22),
+      b === 0 ? industrialAmber : brushedAlum,
+    );
+    box.position.set(-0.35 + b * 0.85, 0.56, 0.42);
+    box.castShadow = true;
+    physGroup.add(box);
+    robotConveyorBoxes.push(box);
+  }
+
+  // 6-Axis Industrial Amber/Orange Articulated Robotic Arm
+  const rPedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.34, 24), darkCharcoal);
+  rPedestal.position.set(-0.38, 0.34, -0.24);
   rPedestal.castShadow = true;
   physGroup.add(rPedestal);
 
   robotBaseJoint = new THREE.Group();
-  robotBaseJoint.position.set(-0.36, 0.48, -0.25);
+  robotBaseJoint.position.set(-0.38, 0.51, -0.24);
   physGroup.add(robotBaseJoint);
 
-  const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.24, 20), brushedAlum);
+  const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.23, 0.24, 20), industrialAmber);
   turret.position.y = 0.12;
   turret.castShadow = true;
   robotBaseJoint.add(turret);
@@ -801,11 +1252,11 @@ function buildEcosystemScene(targetScene: THREE.Scene): void {
   robotShoulderJoint.position.set(0, 0.24, 0);
   robotBaseJoint.add(robotShoulderJoint);
 
-  const shoulderHub = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.28, 16), taikishaBlue);
+  const shoulderHub = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.3, 16), darkCharcoal);
   shoulderHub.rotation.z = Math.PI / 2;
   robotShoulderJoint.add(shoulderHub);
 
-  const upperArm = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.72, 0.17), matteWhite);
+  const upperArm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.72, 0.18), industrialAmber);
   upperArm.position.y = 0.36;
   upperArm.castShadow = true;
   robotShoulderJoint.add(upperArm);
@@ -814,274 +1265,592 @@ function buildEcosystemScene(targetScene: THREE.Scene): void {
   robotElbowJoint.position.set(0, 0.72, 0);
   robotShoulderJoint.add(robotElbowJoint);
 
-  const elbowHub = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.24, 16), darkSlate);
+  const elbowHub = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.26, 16), darkCharcoal);
   elbowHub.rotation.z = Math.PI / 2;
   robotElbowJoint.add(elbowHub);
 
-  const forearm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.62), brushedAlum);
-  forearm.position.set(0, 0.03, 0.31);
+  const forearm = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.13, 0.64), industrialAmber);
+  forearm.position.set(0, 0.03, 0.32);
   forearm.castShadow = true;
   robotElbowJoint.add(forearm);
 
-  const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.16, 14), taikishaBlue);
-  wrist.position.set(0, -0.05, 0.62);
+  const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.16, 14), darkCharcoal);
+  wrist.position.set(0, -0.05, 0.64);
   robotElbowJoint.add(wrist);
 
-  // Precision parallel gripper jaws
-  const jawL = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.14, 0.05), darkSlate);
-  jawL.position.set(-0.06, -0.16, 0.62);
-  const jawR = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.14, 0.05), darkSlate);
-  jawR.position.set(0.06, -0.16, 0.62);
-  robotElbowJoint.add(jawL, jawR);
+  // Articulated parallel gripper jaws
+  robotJawL = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.15, 0.055), brushedAlum);
+  robotJawL.position.set(-0.065, -0.16, 0.64);
+  robotJawR = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.15, 0.055), brushedAlum);
+  robotJawR.position.set(0.065, -0.16, 0.64);
+  robotElbowJoint.add(robotJawL, robotJawR);
 
-  const physIntPos = new THREE.Vector3(-2.75, 0, 1.35);
-  const physStdPos = new THREE.Vector3(-3.55, 0, 1.75);
+  const physIntPos = new THREE.Vector3(-2.3, 0, 1.15);
+  const physStdPos = new THREE.Vector3(2.1, 0.56, -0.1);
   physGroup.position.copy(physIntPos);
-  physGroup.rotation.y = 0.22;
+  physGroup.rotation.y = 0.2;
   targetScene.add(physGroup);
+  const physLoop = createLocalLoopIndicator(PILLAR_HEX['physical-ai'], physStdPos);
+  targetScene.add(physLoop.group);
   stationRigs.push({
     key: 'physical-ai',
+    accentHex: PILLAR_HEX['physical-ai'],
     group: physGroup,
     integratedPos: physIntPos,
+    integratedRotY: 0.2,
     standalonePos: physStdPos,
     plinthRingMat: physPlinth.ringMat,
-    labelAnchorOffset: new THREE.Vector3(0, 1.85, 0),
+    // Anchored cleanly directly above the 6-axis amber robotic cell
+    labelAnchorOffset: new THREE.Vector3(-0.18, 1.72, 0.18),
+    localLoop: physLoop,
   });
 
-  // ─── 5. STATION D (Front-Right): XR — Meta Quest VR Headset + Mini Plant Cutaway ──
+  // ─── 5. STATION D (Front-Right): XR — Crisp White & Cyan #0284C7 Quest Visor + Glowing Holographic Plant ───
   const xrGroup = new THREE.Group();
-  const xrPlinth = createStationPlinth(1.24, 0.96, 0x2678c5);
+  const xrPlinth = createStationPlinth(1.24, 0.96, PILLAR_HEX.xr);
   xrGroup.add(xrPlinth.base);
 
-  // Miniature 1:1 Industrial Plant Cutaway on Left Half of Plinth
-  const miniPad = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.08, 0.92), brushedAlum);
-  miniPad.position.set(-0.46, 0.18, 0.02);
+  // Dark holographic emitter pad on left half of plinth
+  const miniPad = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.08, 0.94), darkCharcoal);
+  miniPad.position.set(-0.46, 0.2, 0.02);
   miniPad.receiveShadow = true;
   xrGroup.add(miniPad);
 
-  // Mini Paint Booth Enclosure
-  const miniBooth = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.42, 0.46), matteWhite);
-  miniBooth.position.set(-0.68, 0.43, -0.06);
-  miniBooth.castShadow = true;
-  xrGroup.add(miniBooth);
-  const miniBoothGlass = new THREE.Mesh(
-    new THREE.BoxGeometry(0.32, 0.2, 0.04),
-    new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.15, metalness: 0.2 }),
+  const emitterRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.36, 0.44, 32),
+    new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.75,
+      side: THREE.DoubleSide,
+    }),
   );
-  miniBoothGlass.position.set(-0.68, 0.45, 0.17);
-  xrGroup.add(miniBoothGlass);
+  emitterRing.rotation.x = -Math.PI / 2;
+  emitterRing.position.set(-0.46, 0.245, 0.02);
+  xrGroup.add(emitterRing);
 
-  // Mini Curing Oven Tunnel
-  const miniOven = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.36, 0.42), midSlate);
-  miniOven.position.set(-0.18, 0.4, -0.06);
-  miniOven.castShadow = true;
+  // Glowing Blue Holographic Cutaway Plant
+  const holoBoothMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    emissive: 0x0284c7,
+    emissiveIntensity: 0.95,
+    transparent: true,
+    opacity: 0.56,
+    roughness: 0.15,
+  });
+  const holoOvenMat = new THREE.MeshStandardMaterial({
+    color: 0x0284c7,
+    emissive: 0x0369a1,
+    emissiveIntensity: 0.85,
+    transparent: true,
+    opacity: 0.62,
+    roughness: 0.18,
+  });
+  xrHoloMats.push(holoBoothMat, holoOvenMat);
+
+  const wireLineMat = new THREE.LineBasicMaterial({
+    color: 0xbae6fd,
+    transparent: true,
+    opacity: 0.9,
+  });
+
+  const miniBoothGeo = new THREE.BoxGeometry(0.46, 0.44, 0.46);
+  const miniBooth = new THREE.Mesh(miniBoothGeo, holoBoothMat);
+  miniBooth.position.set(-0.68, 0.46, -0.06);
+  miniBooth.add(new THREE.LineSegments(new THREE.EdgesGeometry(miniBoothGeo), wireLineMat));
+  xrGroup.add(miniBooth);
+
+  const miniOvenGeo = new THREE.BoxGeometry(0.42, 0.38, 0.42);
+  const miniOven = new THREE.Mesh(miniOvenGeo, holoOvenMat);
+  miniOven.position.set(-0.18, 0.43, -0.06);
+  miniOven.add(new THREE.LineSegments(new THREE.EdgesGeometry(miniOvenGeo), wireLineMat));
   xrGroup.add(miniOven);
 
-  // Mini Overhead Gantry Crane Beam
-  const miniCrane = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.07, 0.09), taikishaBlue);
-  miniCrane.position.set(-0.44, 0.72, 0.18);
-  xrGroup.add(miniCrane);
+  // Animated Holographic Overhead Gantry Crane Beam
+  xrHoloCrane = new THREE.Mesh(
+    new THREE.BoxGeometry(0.96, 0.07, 0.09),
+    new THREE.MeshStandardMaterial({
+      color: 0x7dd3fc,
+      emissive: 0x38bdf8,
+      emissiveIntensity: 1.2,
+    }),
+  );
+  xrHoloCrane.position.set(-0.44, 0.76, 0.12);
+  xrGroup.add(xrHoloCrane);
+
   for (const cx of [-0.88, 0.0]) {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.52, 0.05), darkSlate);
-    leg.position.set(cx, 0.46, 0.18);
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.52, 0.045), xrCyan);
+    leg.position.set(cx, 0.48, 0.18);
     xrGroup.add(leg);
   }
 
-  // Matte-White Meta Quest-Style VR Headset on Stand (Right Half of Plinth)
-  const standBase = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.06, 24), brushedAlum);
-  standBase.position.set(0.56, 0.17, 0.06);
+  // Sweeping holographic scan ring vertically traversing the mini cutaway plant
+  xrHoloScanRing = new THREE.Mesh(
+    new THREE.BoxGeometry(1.02, 0.025, 0.86),
+    new THREE.MeshBasicMaterial({
+      color: 0x7dd3fc,
+      transparent: true,
+      opacity: 0.55,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }),
+  );
+  xrHoloScanRing.position.set(-0.45, 0.48, 0.02);
+  xrGroup.add(xrHoloScanRing);
+
+  // Crisp White & Cyan #0284C7 Meta Quest VR Headset on Dark Stand (Right Half of Plinth)
+  const standBase = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.06, 24), darkCharcoal);
+  standBase.position.set(0.56, 0.19, 0.06);
   xrGroup.add(standBase);
   const standStem = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.46, 16), midSlate);
-  standStem.position.set(0.56, 0.42, 0.06);
+  standStem.position.set(0.56, 0.44, 0.06);
   xrGroup.add(standStem);
 
   xrHeadsetGroup = new THREE.Group();
-  xrHeadsetGroup.position.set(0.56, 0.76, 0.06);
+  xrHeadsetGroup.position.set(0.56, 0.78, 0.06);
   xrHeadsetGroup.rotation.y = -0.38;
   xrGroup.add(xrHeadsetGroup);
 
-  // Rounded Quest 3 Front Visor Body
-  const visorBody = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.34, 0.32), matteWhite);
+  const visorBody = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.34, 0.32), crispWhite);
   visorBody.castShadow = true;
   xrHeadsetGroup.add(visorBody);
 
-  // Front Curved Faceplate Accent + 3 Tracking Camera Pills
-  const visorFace = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.28, 0.03), brushedAlum);
+  // Luminous Cyan #0284C7 Perimeter Trim Band around Visor
+  const visorCyanTrim = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.05, 0.34), xrCyan);
+  visorCyanTrim.position.y = -0.14;
+  xrHeadsetGroup.add(visorCyanTrim);
+
+  const visorFace = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.28, 0.03), crispWhite);
   visorFace.position.z = 0.16;
   xrHeadsetGroup.add(visorFace);
 
   for (const px of [-0.18, 0, 0.18]) {
-    const pill = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.14, 0.035), darkSlate);
-    pill.position.set(px, 0, 0.17);
+    const pill = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.145, 0.038), darkCharcoal);
+    pill.position.set(px, 0, 0.172);
     xrHeadsetGroup.add(pill);
+    const lensRing = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.025, 0.04), xrCyan);
+    lensRing.position.set(px, 0.08, 0.173);
+    xrHeadsetGroup.add(lensRing);
   }
 
-  // Dark Facial Interface Cushion & Rigid Side Strap Arms
-  const cushion = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.28, 0.12), darkSlate);
+  const cushion = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.28, 0.12), darkCharcoal);
   cushion.position.z = -0.18;
   xrHeadsetGroup.add(cushion);
 
   for (const sx of [-0.34, 0.34]) {
-    const strap = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.09, 0.56), matteWhite);
+    const strap = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.09, 0.56), crispWhite);
     strap.position.set(sx, 0, -0.2);
     xrHeadsetGroup.add(strap);
   }
-  const backStrap = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.1, 0.05), matteWhite);
+  const backStrap = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.1, 0.05), xrCyan);
   backStrap.position.set(0, 0, -0.46);
   xrHeadsetGroup.add(backStrap);
 
-  const xrIntPos = new THREE.Vector3(2.75, 0, 1.35);
-  const xrStdPos = new THREE.Vector3(3.55, 0, 1.75);
+  const xrIntPos = new THREE.Vector3(2.3, 0, 1.15);
+  const xrStdPos = new THREE.Vector3(4.2, 0.56, -0.1);
   xrGroup.position.copy(xrIntPos);
-  xrGroup.rotation.y = -0.22;
+  xrGroup.rotation.y = -0.2;
   targetScene.add(xrGroup);
+  const xrLoop = createLocalLoopIndicator(PILLAR_HEX.xr, xrStdPos);
+  targetScene.add(xrLoop.group);
   stationRigs.push({
     key: 'xr',
+    accentHex: PILLAR_HEX.xr,
     group: xrGroup,
     integratedPos: xrIntPos,
+    integratedRotY: -0.2,
     standalonePos: xrStdPos,
     plinthRingMat: xrPlinth.ringMat,
-    labelAnchorOffset: new THREE.Vector3(0, 1.55, 0),
+    labelAnchorOffset: new THREE.Vector3(0.18, 1.54, 0.16),
+    localLoop: xrLoop,
   });
 
-  // ─── 6. SHOP FLOOR STRIP ALONG FRONT EDGE: PLCs, Edge GPUs, Conveyors ───────
+  // ─── 6. SHOP FLOOR STRIP ALONG FRONT EDGE: Sleek Cool-Slate / Brushed-Aluminum Base for PLCs, Edge GPUs, Conveyors ───
+  shopFloorStripGroup = new THREE.Group();
+  const stripSlabMat = new THREE.MeshStandardMaterial({
+    color: 0xcbd5e1,
+    roughness: 0.36,
+    metalness: 0.48,
+  });
+  const stripTrimMat = new THREE.MeshStandardMaterial({
+    color: 0x475569,
+    roughness: 0.45,
+    metalness: 0.42,
+  });
+  const stripDeckMat = new THREE.MeshStandardMaterial({
+    color: 0xe2e8f0,
+    roughness: 0.42,
+    metalness: 0.24,
+  });
+
   const stripPlinth = new THREE.Mesh(
-    new THREE.BoxGeometry(7.2, 0.12, 1.05),
-    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.55, metalness: 0.15 }),
+    new THREE.BoxGeometry(6.2, 0.1, 0.98),
+    stripSlabMat,
   );
-  stripPlinth.position.set(0, 0.06, 3.15);
+  stripPlinth.position.set(0, 0.055, 2.65);
   stripPlinth.receiveShadow = true;
-  targetScene.add(stripPlinth);
+  stripPlinth.castShadow = true;
+  shopFloorStripGroup.add(stripPlinth);
+
+  const stripDeck = new THREE.Mesh(
+    new THREE.BoxGeometry(6.08, 0.025, 0.86),
+    stripDeckMat,
+  );
+  stripDeck.position.set(0, 0.118, 2.65);
+  stripDeck.receiveShadow = true;
+  shopFloorStripGroup.add(stripDeck);
+
+  const stripFrontTrim = new THREE.Mesh(
+    new THREE.BoxGeometry(6.24, 0.028, 0.036),
+    stripTrimMat,
+  );
+  stripFrontTrim.position.set(0, 0.095, 3.14);
+  shopFloorStripGroup.add(stripFrontTrim);
 
   // Unit 1: PLCs Rack (Front-Left)
   const plcUnit = new THREE.Group();
-  plcUnit.position.set(-2.25, 0.12, 3.15);
-  const plcChassis = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.44, 0.52), darkSlate);
-  plcChassis.position.y = 0.22;
+  plcUnit.position.set(-2.0, 0.13, 2.65);
+  const plcChassis = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.42, 0.5), darkCharcoal);
+  plcChassis.position.y = 0.21;
   plcChassis.castShadow = true;
   plcUnit.add(plcChassis);
   for (let m = 0; m < 5; m++) {
-    const mod = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.36, 0.06), brushedAlum);
-    mod.position.set(-0.42 + m * 0.21, 0.22, 0.26);
+    const mod = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.34, 0.06), brushedAlum);
+    mod.position.set(-0.4 + m * 0.2, 0.21, 0.25);
     plcUnit.add(mod);
-    const led = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.03), greenLed);
-    led.position.set(-0.42 + m * 0.21, 0.34, 0.29);
+    const ledMat = greenLed.clone();
+    plcLedMats.push(ledMat);
+    const led = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.044, 0.03), ledMat);
+    led.position.set(-0.4 + m * 0.2, 0.33, 0.28);
     plcUnit.add(led);
   }
-  targetScene.add(plcUnit);
+  shopFloorStripGroup.add(plcUnit);
   shopAnchors.set('shop-plc', plcUnit);
 
   // Unit 2: Edge GPUs Appliance (Front-Center)
   const gpuUnit = new THREE.Group();
-  gpuUnit.position.set(0, 0.12, 3.15);
-  const gpuBox = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.38, 0.58), brushedAlum);
+  gpuUnit.position.set(0, 0.13, 2.65);
+  const gpuBox = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.38, 0.54), midSlate);
   gpuBox.position.y = 0.19;
   gpuBox.castShadow = true;
   gpuUnit.add(gpuBox);
-  const gpuFront = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.24, 0.04), darkSlate);
-  gpuFront.position.set(0, 0.19, 0.29);
+  const gpuFront = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.25, 0.04), darkCharcoal);
+  gpuFront.position.set(0, 0.19, 0.27);
   gpuUnit.add(gpuFront);
-  const gpuBar = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.04, 0.03), taikishaBlue);
-  gpuBar.position.set(0, 0.19, 0.31);
+  gpuBarMat = new THREE.MeshStandardMaterial({
+    color: 0x14b8a6,
+    emissive: 0x0d9488,
+    emissiveIntensity: 1.1,
+  });
+  const gpuBar = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.046, 0.032), gpuBarMat);
+  gpuBar.position.set(0, 0.19, 0.292);
   gpuUnit.add(gpuBar);
-  targetScene.add(gpuUnit);
+  shopFloorStripGroup.add(gpuUnit);
   shopAnchors.set('shop-gpu', gpuUnit);
 
   // Unit 3: Conveyors Drive Module (Front-Right)
   const convUnit = new THREE.Group();
-  convUnit.position.set(2.25, 0.12, 3.15);
-  const cBed = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.2, 0.52), brushedAlum);
+  convUnit.position.set(2.0, 0.13, 2.65);
+  const cBed = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.2, 0.52), darkSteelConv);
   cBed.position.y = 0.16;
   cBed.castShadow = true;
   convUnit.add(cBed);
-  const cTrack = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.04, 0.38), beltMat);
+  const cTrack = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.04, 0.36), beltMat);
   cTrack.position.y = 0.27;
   convUnit.add(cTrack);
-  shopConveyorBlock = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.22), taikishaBlue);
-  shopConveyorBlock.position.set(0, 0.37, 0);
-  shopConveyorBlock.castShadow = true;
-  convUnit.add(shopConveyorBlock);
-  targetScene.add(convUnit);
+  for (let cb = 0; cb < 2; cb++) {
+    const blk = new THREE.Mesh(
+      new THREE.BoxGeometry(0.21, 0.15, 0.21),
+      cb === 0 ? industrialAmber : taikishaBlue,
+    );
+    blk.position.set(-0.3 + cb * 0.6, 0.36, 0);
+    blk.castShadow = true;
+    convUnit.add(blk);
+    shopConveyorBlocks.push(blk);
+  }
+  shopFloorStripGroup.add(convUnit);
   shopAnchors.set('shop-conv', convUnit);
+  targetScene.add(shopFloorStripGroup);
 
-  // Clean metallic floor bus ties connecting Front Shop-Floor Strip underneath the stations
+  // ─── 7. COLOR-CODED SHOP-FLOOR OPTICAL BUS CONDUITS (PLCs / Edge GPUs / Conveyors -> Hub) ───
   shopBusGroup = new THREE.Group();
-  const tieMat = new THREE.MeshStandardMaterial({
-    color: 0xcbd5e1,
-    roughness: 0.45,
-    metalness: 0.45,
-  });
-  const tiePositions: Array<[number, number, number, number]> = [
-    [-2.25, 2.25, 0.09, 1.3],
-    [0, 1.65, 0.09, 2.4],
-    [2.25, 2.25, 0.09, 1.3],
+  const shopBusDefs: Array<{ source: ShopKey; accentHex: number; pts: THREE.Vector3[] }> = [
+    {
+      source: 'shop-plc',
+      accentHex: 0x2678c5,
+      pts: [
+        new THREE.Vector3(-2.0, 0.04, 2.2),
+        new THREE.Vector3(-1.75, 0.04, 1.65),
+        new THREE.Vector3(-0.62, 0.04, 0.35),
+      ],
+    },
+    {
+      source: 'shop-gpu',
+      accentHex: 0x0d9488,
+      pts: [
+        new THREE.Vector3(0, 0.04, 2.2),
+        new THREE.Vector3(0, 0.04, 1.3),
+        new THREE.Vector3(0, 0.04, 0.38),
+      ],
+    },
+    {
+      source: 'shop-conv',
+      accentHex: 0xf59e0b,
+      pts: [
+        new THREE.Vector3(2.0, 0.04, 2.2),
+        new THREE.Vector3(1.75, 0.04, 1.65),
+        new THREE.Vector3(0.62, 0.04, 0.35),
+      ],
+    },
   ];
-  tiePositions.forEach(([x, z, w, l]) => {
-    const tie = new THREE.Mesh(new THREE.BoxGeometry(w, 0.025, l), tieMat);
-    tie.position.set(x, 0.015, z);
-    shopBusGroup?.add(tie);
-  });
-  targetScene.add(shopBusGroup);
 
-  // ─── 7. RESTRAINED MCP OPTICAL FLOOR CONDUITS (Center i-Assist <-> 4 Stations) ──
-  const conduitTargets: Array<{ target: StationKey; end: THREE.Vector3; mid: THREE.Vector3 }> = [
-    { target: 'i-tips', end: tipsIntPos, mid: new THREE.Vector3(-1.35, 0.035, -1.05) },
-    { target: 'i-vision', end: visionIntPos, mid: new THREE.Vector3(1.35, 0.035, -1.05) },
-    { target: 'physical-ai', end: physIntPos, mid: new THREE.Vector3(-1.35, 0.035, 0.72) },
-    { target: 'xr', end: xrIntPos, mid: new THREE.Vector3(1.35, 0.035, 0.72) },
-  ];
-
-  conduitTargets.forEach(({ target, end, mid }) => {
-    const start = new THREE.Vector3(assistIntPos.x, 0.035, assistIntPos.z);
-    const finish = new THREE.Vector3(end.x, 0.035, end.z);
-    const curve = new THREE.CatmullRomCurve3([start, mid, finish]);
-
-    // Metallic floor channel shell
-    const shellGeo = new THREE.TubeGeometry(curve, 32, 0.068, 8, false);
+  shopBusDefs.forEach(({ source, accentHex, pts }) => {
+    const curve = new THREE.CatmullRomCurve3(pts);
     const channelMat = new THREE.MeshStandardMaterial({
-      color: 0xcbd5e1,
-      roughness: 0.35,
+      color: 0x475569,
+      roughness: 0.36,
       metalness: 0.55,
       transparent: true,
       opacity: 0.85,
     });
-    const shell = new THREE.Mesh(shellGeo, channelMat);
-    shell.scale.y = 0.38;
-    targetScene.add(shell);
+    const shell = new THREE.Mesh(new THREE.TubeGeometry(curve, 28, 0.062, 8, false), channelMat);
+    shell.scale.y = 0.42;
+    shopBusGroup?.add(shell);
 
-    // Optical core filament (ONLY active path lights up cleanly in #2678C5)
-    const coreGeo = new THREE.TubeGeometry(curve, 32, 0.028, 8, false);
     const glowMat = new THREE.MeshStandardMaterial({
-      color: 0x94a3b8,
-      emissive: 0x2678c5,
-      emissiveIntensity: 0,
-      roughness: 0.25,
+      color: accentHex,
+      emissive: accentHex,
+      emissiveIntensity: 0.55,
+      roughness: 0.2,
       transparent: true,
-      opacity: 0.45,
+      opacity: 0.78,
     });
-    const core = new THREE.Mesh(coreGeo, glowMat);
-    core.position.y = 0.02;
-    targetScene.add(core);
+    const core = new THREE.Mesh(new THREE.TubeGeometry(curve, 28, 0.03, 8, false), glowMat);
+    core.position.y = 0.022;
+    shopBusGroup?.add(core);
 
-    // 3 Traveling Optical Signal Pulses per Conduit
-    const pulses: THREE.Mesh[] = [];
-    const pulseGeo = new THREE.SphereGeometry(0.072, 14, 14);
-    const pulseMat = new THREE.MeshBasicMaterial({ color: 0x2678c5 });
-    for (let p = 0; p < 3; p++) {
-      const pulse = new THREE.Mesh(pulseGeo, pulseMat);
-      pulse.visible = false;
-      targetScene.add(pulse);
-      pulses.push(pulse);
+    const pulses: THREE.Group[] = [];
+    for (let p = 0; p < 4; p++) {
+      const pkt = createOpticalPacketMesh(accentHex);
+      shopBusGroup?.add(pkt);
+      pulses.push(pkt);
     }
 
-    conduitRigs.push({
-      target,
+    shopConduitRigs.push({
+      source,
+      accentHex,
       curve,
       channelMat,
       glowMat,
       pulses,
     });
   });
+  targetScene.add(shopBusGroup);
+
+  // ─── 8. RICH COLOR-CODED MCP OPTICAL FLOOR CONDUITS (Center i-Assist <-> 4 Stations) ───
+  mcpConduitsGroup = new THREE.Group();
+  const conduitTargets: Array<{ target: StationKey; end: THREE.Vector3; mid: THREE.Vector3 }> = [
+    { target: 'i-tips', end: tipsIntPos, mid: new THREE.Vector3(-1.15, 0.045, -0.92) },
+    { target: 'i-vision', end: visionIntPos, mid: new THREE.Vector3(1.15, 0.045, -0.92) },
+    { target: 'physical-ai', end: physIntPos, mid: new THREE.Vector3(-1.15, 0.045, 0.58) },
+    { target: 'xr', end: xrIntPos, mid: new THREE.Vector3(1.15, 0.045, 0.58) },
+  ];
+
+  conduitTargets.forEach(({ target, end, mid }) => {
+    const accentHex = PILLAR_HEX[target];
+    const start = new THREE.Vector3(assistIntPos.x, 0.045, assistIntPos.z);
+    const finish = new THREE.Vector3(end.x, 0.045, end.z);
+    const curve = new THREE.CatmullRomCurve3([start, mid, finish]);
+
+    // Machined cool-slate floor channel shell
+    const shellGeo = new THREE.TubeGeometry(curve, 36, 0.088, 10, false);
+    const channelMat = new THREE.MeshStandardMaterial({
+      color: 0x475569,
+      roughness: 0.34,
+      metalness: 0.56,
+      transparent: true,
+      opacity: 0.88,
+    });
+    const shell = new THREE.Mesh(shellGeo, channelMat);
+    shell.scale.y = 0.42;
+    mcpConduitsGroup?.add(shell);
+
+    // Rich pillar-colored luminous optical filament
+    const coreGeo = new THREE.TubeGeometry(curve, 36, 0.04, 10, false);
+    const glowMat = new THREE.MeshStandardMaterial({
+      color: accentHex,
+      emissive: accentHex,
+      emissiveIntensity: 0.55,
+      roughness: 0.18,
+      transparent: true,
+      opacity: 0.85,
+    });
+    const core = new THREE.Mesh(coreGeo, glowMat);
+    core.position.y = 0.028;
+    mcpConduitsGroup?.add(core);
+
+    // 6 Luminous Optical Data Packets per Conduit (continuous high-speed stream on active path + ambient pulses)
+    const pulses: THREE.Group[] = [];
+    for (let p = 0; p < 6; p++) {
+      const pkt = createOpticalPacketMesh(accentHex);
+      mcpConduitsGroup?.add(pkt);
+      pulses.push(pkt);
+    }
+
+    conduitRigs.push({
+      target,
+      accentHex,
+      curve,
+      channelMat,
+      glowMat,
+      pulses,
+    });
+  });
+  targetScene.add(mcpConduitsGroup);
+}
+
+function applyModeTransition(nextMode: ArchitectureMode, instant = false): void {
+  if (!scene || !camera || !controls) return;
+  killModeTweens();
+  resettingCamera = false;
+
+  const isStandalone = nextMode === 'standalone';
+  const reduced = instant || prefersReducedMotionNow();
+
+  // Immediately hide/reveal all MCP hub & shop-floor bus conduits so Standalone Mode has zero inter-station ties
+  if (mcpConduitsGroup) {
+    mcpConduitsGroup.visible = !isStandalone;
+  }
+  if (shopBusGroup) {
+    shopBusGroup.visible = !isStandalone;
+  }
+
+  // Smoothly animate the 5 stations between Radial Integrated Hub and 5-Column Horizontal Standalone Formation
+  stationRigs.forEach((rig) => {
+    const dest = isStandalone ? rig.standalonePos : rig.integratedPos;
+    const destRotY = isStandalone ? 0 : rig.integratedRotY;
+    const destScale = isStandalone ? 0.74 : 1;
+
+    if (reduced) {
+      rig.group.position.copy(dest);
+      rig.group.rotation.y = destRotY;
+      rig.group.scale.setScalar(destScale);
+      rig.localLoop.group.visible = isStandalone;
+      rig.localLoop.group.scale.y = isStandalone ? 1 : 0.01;
+    } else {
+      activeModeTweens.push(
+        gsap.to(rig.group.position, {
+          x: dest.x,
+          y: dest.y,
+          z: dest.z,
+          duration: 0.9,
+          ease: 'power3.inOut',
+        }),
+        gsap.to(rig.group.rotation, {
+          y: destRotY,
+          duration: 0.85,
+          ease: 'power3.inOut',
+        }),
+        gsap.to(rig.group.scale, {
+          x: destScale,
+          y: destScale,
+          z: destScale,
+          duration: 0.85,
+          ease: 'power3.inOut',
+        }),
+      );
+
+      if (isStandalone) {
+        rig.localLoop.group.visible = true;
+        activeModeTweens.push(
+          gsap.to(rig.localLoop.group.scale, {
+            y: 1,
+            duration: 0.78,
+            delay: 0.14,
+            ease: 'power3.out',
+          }),
+        );
+      } else {
+        activeModeTweens.push(
+          gsap.to(rig.localLoop.group.scale, {
+            y: 0.01,
+            duration: 0.42,
+            ease: 'power2.in',
+            onComplete: () => {
+              if (mode.value === 'integrated') {
+                rig.localLoop.group.visible = false;
+              }
+            },
+          }),
+        );
+      }
+    }
+  });
+
+  // Tuck away shared front shop-floor bus strip in Standalone Mode so the 5 independent local loops stand unobstructed
+  if (shopFloorStripGroup) {
+    if (reduced) {
+      shopFloorStripGroup.visible = !isStandalone;
+      shopFloorStripGroup.position.y = isStandalone ? -0.65 : 0;
+    } else if (isStandalone) {
+      activeModeTweens.push(
+        gsap.to(shopFloorStripGroup.position, {
+          y: -0.65,
+          duration: 0.45,
+          ease: 'power2.in',
+          onComplete: () => {
+            if (mode.value === 'standalone' && shopFloorStripGroup) {
+              shopFloorStripGroup.visible = false;
+            }
+          },
+        }),
+      );
+    } else {
+      shopFloorStripGroup.visible = true;
+      activeModeTweens.push(
+        gsap.to(shopFloorStripGroup.position, {
+          y: 0,
+          duration: 0.72,
+          delay: 0.1,
+          ease: 'power3.out',
+        }),
+      );
+    }
+  }
+
+  // Smoothly re-frame camera & target for full side-to-side breathing room in both layouts
+  const host = stageHostRef.value;
+  if (host) {
+    const w = Math.max(1, host.clientWidth);
+    const h = Math.max(1, host.clientHeight);
+    const nextCam = computeResponsiveCameraPos(w / h, w, nextMode);
+    const nextTarget = getActiveCameraTarget(nextMode);
+    targetCamPos.copy(nextCam);
+    targetLookAt.copy(nextTarget);
+
+    if (reduced) {
+      camera.position.copy(nextCam);
+      controls.target.copy(nextTarget);
+      controls.update();
+    } else {
+      activeModeTweens.push(
+        gsap.to(camera.position, {
+          x: nextCam.x,
+          y: nextCam.y,
+          z: nextCam.z,
+          duration: 0.9,
+          ease: 'power3.inOut',
+        }),
+        gsap.to(controls.target, {
+          x: nextTarget.x,
+          y: nextTarget.y,
+          z: nextTarget.z,
+          duration: 0.9,
+          ease: 'power3.inOut',
+        }),
+      );
+    }
+  }
 }
 
 function initThreeScene(): void {
@@ -1099,11 +1868,12 @@ function initThreeScene(): void {
     const height = Math.max(1, Math.floor(host.clientHeight || 520));
 
     scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xf8fafc);
+    scene.background = new THREE.Color(0xeef3f9);
+    scene.fog = new THREE.Fog(0xeef3f9, 20, 38);
 
-    camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 80);
-    camera.position.copy(computeResponsiveCameraPos(width / height, width));
-    camera.lookAt(DEFAULT_TARGET);
+    camera = new THREE.PerspectiveCamera(35, width / height, 0.1, 90);
+    camera.position.copy(computeResponsiveCameraPos(width / height, width, mode.value));
+    camera.lookAt(getActiveCameraTarget(mode.value));
 
     renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -1118,7 +1888,7 @@ function initThreeScene(): void {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = 1.04;
 
     pmremGenerator = new THREE.PMREMGenerator(renderer);
     envRenderTarget = pmremGenerator.fromScene(new RoomEnvironment(), 0.04);
@@ -1127,24 +1897,24 @@ function initThreeScene(): void {
     mount.innerHTML = '';
     mount.appendChild(renderer.domElement);
 
-    // Bright, crisp industrial CAD studio lighting
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 1.18));
-    scene.add(new THREE.AmbientLight(0xffffff, 0.35));
+    // Architectural studio lighting tuned for strong depth, soft shadows & vivid pillar colors
+    scene.add(new THREE.HemisphereLight(0xf8fafc, 0x94a3b8, 1.05));
+    scene.add(new THREE.AmbientLight(0xffffff, 0.28));
 
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.48);
     keyLight.position.set(6.5, 11.5, 7.2);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(1024, 1024);
     keyLight.shadow.camera.near = 2;
-    keyLight.shadow.camera.far = 28;
-    keyLight.shadow.camera.left = -7.5;
-    keyLight.shadow.camera.right = 7.5;
-    keyLight.shadow.camera.top = 7.5;
-    keyLight.shadow.camera.bottom = -7.5;
+    keyLight.shadow.camera.far = 32;
+    keyLight.shadow.camera.left = -8.4;
+    keyLight.shadow.camera.right = 8.4;
+    keyLight.shadow.camera.top = 8.0;
+    keyLight.shadow.camera.bottom = -8.0;
     keyLight.shadow.bias = -0.0004;
     scene.add(keyLight);
 
-    const fillLight = new THREE.DirectionalLight(0xdbeafe, 0.65);
+    const fillLight = new THREE.DirectionalLight(0xbae6fd, 0.62);
     fillLight.position.set(-7.0, 6.0, -5.0);
     scene.add(fillLight);
 
@@ -1155,13 +1925,18 @@ function initThreeScene(): void {
     controls.dampingFactor = 0.06;
     controls.enableZoom = false;
     controls.enablePan = false;
-    controls.minPolarAngle = 0.38;
-    controls.maxPolarAngle = Math.PI / 2.28;
-    controls.target.copy(DEFAULT_TARGET);
+    controls.minPolarAngle = 0.45;
+    controls.maxPolarAngle = 1.05;
+    controls.minAzimuthAngle = -0.55;
+    controls.maxAzimuthAngle = 0.55;
+    controls.target.copy(getActiveCameraTarget(mode.value));
     controls.update();
+
+    applyModeTransition(mode.value, true);
 
     controls.addEventListener('start', () => {
       resettingCamera = false;
+      killModeTweens();
     });
 
     resizeObserver = new ResizeObserver((entries) => {
@@ -1173,8 +1948,9 @@ function initThreeScene(): void {
       camera.updateProjectionMatrix();
       renderer.setPixelRatio(getRecommendedPixelRatio());
       renderer.setSize(w, h, false);
-      if (w < 640 && !resettingCamera) {
-        camera.position.copy(computeResponsiveCameraPos(w / h, w));
+      if (!resettingCamera && activeModeTweens.length === 0) {
+        camera.position.copy(computeResponsiveCameraPos(w / h, w, mode.value));
+        controls?.target.copy(getActiveCameraTarget(mode.value));
       }
       renderer.render(scene, camera);
     });
@@ -1194,6 +1970,7 @@ function initThreeScene(): void {
     const reduced = prefersReducedMotionNow();
     const projVec = new THREE.Vector3();
     let autoCycleAccum = 0;
+    let tipsCanvasAccum = 0;
 
     const animate = () => {
       if (disposed) return;
@@ -1214,93 +1991,197 @@ function initThreeScene(): void {
 
       const isStandalone = mode.value === 'standalone';
       const activeTarget = activeCommand.value.target;
+      const activeShopSources = activeCommand.value.shopSources;
 
-      // Smoothly transition between Integrated Hub and physically separated Autonomous Standalone Islands
-      stationRigs.forEach((rig) => {
-        const dest = isStandalone ? rig.standalonePos : rig.integratedPos;
-        rig.group.position.lerp(dest, Math.min(1, dt * 5.2));
-
+      // Update pillar-colored edge indicators & Standalone vertical local-loop animations
+      stationRigs.forEach((rig, rigIdx) => {
         const highlighted = isStandalone
           ? activeStandaloneId.value === rig.key
           : rig.key === 'i-assist' || rig.key === activeTarget;
 
-        const targetEmissive = highlighted ? 0.55 : 0;
+        const targetEmissive = highlighted ? 1.35 + Math.sin(elapsed * 4.2) * 0.25 : 0.38;
         rig.plinthRingMat.emissiveIntensity +=
           (targetEmissive - rig.plinthRingMat.emissiveIntensity) * Math.min(1, dt * 7);
-        rig.plinthRingMat.color.setHex(highlighted ? 0x2678c5 : 0xcbd5e1);
-      });
+        rig.plinthRingMat.color.setHex(rig.accentHex);
 
-      // Restrained MCP Floor Conduits: Turn off cleanly in Standalone Mode, illuminate ONLY active path in Integrated Mode
-      conduitRigs.forEach((conduit) => {
-        const isActivePath = !isStandalone && conduit.target === activeTarget;
-        const targetShellOp = isStandalone ? 0.08 : isActivePath ? 0.95 : 0.45;
-        const targetGlowOp = isStandalone ? 0.0 : isActivePath ? 1.0 : 0.22;
-        const targetEmissive = isActivePath ? 1.15 : 0;
+        // Animate the 5 independent vertical local-loop indicators beneath each station in Standalone Mode
+        if (isStandalone && rig.localLoop.group.visible) {
+          const boost = highlighted ? 1.55 : 0.85;
+          rig.localLoop.ringMat.emissiveIntensity =
+            boost + Math.sin(elapsed * 4.0 + rigIdx * 0.9) * 0.28;
+          rig.localLoop.coreMat.emissiveIntensity =
+            (highlighted ? 1.25 : 0.72) + Math.sin(elapsed * 3.4 + rigIdx) * 0.2;
+          const haloScale = 1 + Math.sin(elapsed * 2.8 + rigIdx * 0.8) * 0.08;
+          rig.localLoop.haloMesh.scale.set(haloScale, haloScale, 1);
 
-        conduit.channelMat.opacity += (targetShellOp - conduit.channelMat.opacity) * Math.min(1, dt * 6);
-        conduit.glowMat.opacity += (targetGlowOp - conduit.glowMat.opacity) * Math.min(1, dt * 6);
-        conduit.glowMat.emissiveIntensity +=
-          (targetEmissive - conduit.glowMat.emissiveIntensity) * Math.min(1, dt * 7);
-        conduit.glowMat.color.setHex(isActivePath ? 0x2678c5 : 0x94a3b8);
-
-        conduit.pulses.forEach((pulse, pIdx) => {
-          pulse.visible = isActivePath && !reduced;
-          if (pulse.visible) {
-            // Bidirectional traveling optical pulses along the active MCP conduit
-            const phase = (elapsed * 0.58 + pIdx * 0.333) % 1;
-            const t = pIdx % 2 === 0 ? phase : 1 - phase;
-            conduit.curve.getPointAt(t, pulse.position);
-            pulse.position.y += 0.055;
+          if (!reduced) {
+            const loopSpeed = highlighted ? 0.92 : 0.58;
+            rig.localLoop.pulses.forEach((lp) => {
+              const phase = (elapsed * loopSpeed + lp.phaseOffset + rigIdx * 0.13) % 1;
+              const t = lp.dir === 1 ? phase : 1 - phase;
+              lp.mesh.position.set(lp.railX, 0.07 + t * 0.48, 0);
+              lp.mesh.scale.setScalar(highlighted ? 0.82 : 0.62);
+            });
           }
-        });
+        }
       });
 
-      if (shopBusGroup) {
-        shopBusGroup.visible = !isStandalone;
+      // Rich Color-Coded MCP Optical Conduits + Continuous Rapid Luminous Data Packets (Integrated Mode Only)
+      if (!isStandalone) {
+        conduitRigs.forEach((conduit) => {
+          const isActivePath = conduit.target === activeTarget;
+          const targetShellOp = isActivePath ? 0.94 : 0.62;
+          const targetGlowOp = isActivePath ? 1.0 : 0.55;
+          const targetEmissive = isActivePath ? 2.1 : 0.42;
+
+          conduit.channelMat.opacity += (targetShellOp - conduit.channelMat.opacity) * Math.min(1, dt * 6);
+          conduit.glowMat.opacity += (targetGlowOp - conduit.glowMat.opacity) * Math.min(1, dt * 6);
+          conduit.glowMat.emissiveIntensity +=
+            (targetEmissive - conduit.glowMat.emissiveIntensity) * Math.min(1, dt * 7);
+
+          conduit.pulses.forEach((pulse, pIdx) => {
+            const showPulse = !reduced && (isActivePath || pIdx < 2);
+            pulse.visible = showPulse;
+            if (showPulse) {
+              const speed = isActivePath ? 1.15 : 0.38;
+              const stride = isActivePath ? 1 / conduit.pulses.length : 0.5;
+              const phase = (elapsed * speed + pIdx * stride) % 1;
+              const t = pIdx % 2 === 0 ? phase : 1 - phase;
+              conduit.curve.getPointAt(t, pulse.position);
+              pulse.position.y += 0.055;
+              const scale = isActivePath ? 1.12 + Math.sin(elapsed * 8 + pIdx) * 0.16 : 0.68;
+              pulse.scale.setScalar(scale);
+            }
+          });
+        });
+
+        // Color-Coded Shop-Floor Bus Conduits streaming live packets from PLCs, Edge GPUs & Conveyors
+        shopConduitRigs.forEach((sConduit) => {
+          const isSourceActive = activeShopSources.includes(sConduit.source);
+          const targetEmissive = isSourceActive ? 1.9 : 0.42;
+          sConduit.glowMat.emissiveIntensity +=
+            (targetEmissive - sConduit.glowMat.emissiveIntensity) * Math.min(1, dt * 7);
+
+          sConduit.pulses.forEach((pulse, pIdx) => {
+            const showPulse = !reduced && (isSourceActive || pIdx < 1);
+            pulse.visible = showPulse;
+            if (showPulse) {
+              const speed = isSourceActive ? 1.05 : 0.35;
+              const phase = (elapsed * speed + pIdx * 0.25) % 1;
+              const t = pIdx % 2 === 0 ? phase : 1 - phase;
+              sConduit.curve.getPointAt(t, pulse.position);
+              pulse.position.y += 0.05;
+              pulse.scale.setScalar(isSourceActive ? 0.98 : 0.62);
+            }
+          });
+        });
       }
 
-      // Subtle industrial motion on hardware stations
+      // i-Assist Hub Glow: Active Emerald/Teal MCP Host in Integrated Mode — Completely OFF in Standalone Mode
+      if (assistCoreRing) {
+        const mat = assistCoreRing.material as THREE.MeshStandardMaterial;
+        if (isStandalone) {
+          mat.color.setHex(0x64748b);
+          mat.emissiveIntensity = 0;
+        } else {
+          mat.color.setHex(0x14b8a6);
+          mat.emissiveIntensity = reduced ? 0.9 : 1.05 + Math.sin(elapsed * 3.2) * 0.38;
+        }
+      }
+      if (assistCornerMat) {
+        assistCornerMat.emissiveIntensity = isStandalone ? 0.04 : 0.62;
+      }
+      if (assistHaloRing) {
+        assistHaloRing.visible = !isStandalone;
+        if (!isStandalone && !reduced) {
+          assistHaloRing.rotation.z = elapsed * 0.65;
+          const s = 1 + Math.sin(elapsed * 2.6) * 0.045;
+          assistHaloRing.scale.set(s, s, 1);
+        }
+      }
+
+      // Continuous Live Animations Across Every Single Station & Shop-Floor Hardware
       if (!reduced) {
-        if (assistCoreRing) {
-          const mat = assistCoreRing.material as THREE.MeshStandardMaterial;
-          mat.emissiveIntensity = isStandalone ? 0.25 : 0.65 + Math.sin(elapsed * 2.8) * 0.22;
+        // 1. i-TIPS Pulsing Live Charts & SCADA Mimic (throttled ~12fps canvas redraw for crisp motion)
+        tipsCanvasAccum += dt;
+        if (tipsCanvasAccum >= 0.085) {
+          tipsCanvasAccum = 0;
+          if (tipsTrendCtx && tipsTrendTex) {
+            drawTipsTrendCanvas(tipsTrendCtx, elapsed);
+            tipsTrendTex.needsUpdate = true;
+          }
+          if (tipsHmiCtx && tipsHmiTex) {
+            drawTipsHmiCanvas(tipsHmiCtx, elapsed);
+            tipsHmiTex.needsUpdate = true;
+          }
+        }
+        if (tipsOkLampMat) {
+          tipsOkLampMat.emissiveIntensity = 0.7 + Math.sin(elapsed * 4.5) * 0.45;
         }
 
-        // i-Vision conveyor parts gliding beneath camera gantry
+        // 3. i-Vision Conveyor Parts Gliding + Sweeping Royal Indigo Scan Beam
         visionParts.forEach((part, idx) => {
-          const x = (((elapsed * 0.42 + idx * 0.66) % 1.98) - 0.99);
+          const x = (((elapsed * 0.52 + idx * 0.5) % 2.0) - 1.0);
           part.position.x = x;
         });
         if (visionScannerMat) {
           const visionActive = !isStandalone && activeTarget === 'i-vision';
           visionScannerMat.opacity = visionActive
-            ? 0.22 + Math.sin(elapsed * 5) * 0.06
-            : 0.1;
+            ? 0.34 + Math.sin(elapsed * 6.5) * 0.09
+            : 0.2 + Math.sin(elapsed * 3.5) * 0.05;
+        }
+        if (visionLaserPlane) {
+          visionLaserPlane.position.x = Math.sin(elapsed * 3.8) * 0.34;
         }
 
-        // Physical AI 6-axis robotic arm picking synchronized with precision conveyor
-        if (robotBaseJoint && robotShoulderJoint && robotElbowJoint && robotConveyorBox) {
-          const cycle = Math.sin(elapsed * 1.15);
-          robotBaseJoint.rotation.y = cycle * 0.48;
-          robotShoulderJoint.rotation.x = 0.22 + Math.cos(elapsed * 1.15) * 0.18;
-          robotElbowJoint.rotation.x = 0.24 - Math.cos(elapsed * 1.15) * 0.22;
-          robotConveyorBox.position.x = 0.12 + Math.sin(elapsed * 1.15) * 0.55;
+        // 4. Physical AI Articulated 6-Axis Pick-and-Place + Moving Conveyor Trays
+        if (robotBaseJoint && robotShoulderJoint && robotElbowJoint) {
+          const cycle = elapsed * 1.45;
+          robotBaseJoint.rotation.y = Math.sin(cycle) * 0.62;
+          robotShoulderJoint.rotation.x = 0.28 + Math.cos(cycle * 2) * 0.22;
+          robotElbowJoint.rotation.x = 0.32 - Math.cos(cycle * 2) * 0.26;
+          if (robotJawL && robotJawR) {
+            const gripSpread = 0.048 + (Math.sin(cycle * 2) * 0.5 + 0.5) * 0.032;
+            robotJawL.position.x = -gripSpread;
+            robotJawR.position.x = gripSpread;
+          }
         }
+        robotConveyorBoxes.forEach((box, bIdx) => {
+          const x = (((elapsed * 0.46 + bIdx * 0.86) % 1.66) - 0.83) + 0.12;
+          box.position.x = x;
+        });
 
-        // XR headset subtle display hover
+        // 5. XR Hovering Quest Visor + Animated Cyan Holographic Plant Cutaway
         if (xrHeadsetGroup) {
-          xrHeadsetGroup.position.y = 0.76 + Math.sin(elapsed * 1.5) * 0.025;
+          xrHeadsetGroup.position.y = 0.78 + Math.sin(elapsed * 1.8) * 0.035;
+          xrHeadsetGroup.rotation.y = -0.38 + Math.sin(elapsed * 0.9) * 0.14;
         }
+        if (xrHoloScanRing) {
+          xrHoloScanRing.position.y = 0.28 + ((elapsed * 0.38) % 0.54);
+        }
+        if (xrHoloCrane) {
+          xrHoloCrane.position.z = -0.14 + Math.sin(elapsed * 1.6) * 0.24;
+        }
+        xrHoloMats.forEach((m, mIdx) => {
+          m.emissiveIntensity = 0.85 + Math.sin(elapsed * 3.4 + mIdx * 1.2) * 0.28;
+        });
 
-        // Shop floor conveyor strip motion
-        if (shopConveyorBlock) {
-          shopConveyorBlock.position.x = Math.sin(elapsed * 1.1) * 0.42;
+        // 6. Shop Floor PLCs LED Chase, Edge GPU Telemetry Pulse & Moving Conveyor Blocks
+        plcLedMats.forEach((m, lIdx) => {
+          const activePulse = Math.sin(elapsed * 5.2 - lIdx * 0.95) * 0.5 + 0.5;
+          m.emissiveIntensity = 0.35 + activePulse * 1.25;
+        });
+        if (gpuBarMat) {
+          gpuBarMat.emissiveIntensity = 0.75 + Math.sin(elapsed * 4.2) * 0.45;
         }
+        shopConveyorBlocks.forEach((blk, cbIdx) => {
+          blk.position.x = (((elapsed * 0.48 + cbIdx * 0.62) % 1.24) - 0.62);
+        });
       }
 
       if (resettingCamera) {
         camera.position.lerp(targetCamPos, Math.min(1, dt * 6));
-        controls.target.lerp(DEFAULT_TARGET, Math.min(1, dt * 6));
+        controls.target.lerp(targetLookAt, Math.min(1, dt * 6));
         if (camera.position.distanceTo(targetCamPos) < 0.04) {
           resettingCamera = false;
         }
@@ -1309,22 +2190,61 @@ function initThreeScene(): void {
       controls.update();
       renderer.render(scene, camera);
 
-      // Project crisp HTML label anchors
+      // Project crisp HTML label anchors cleanly above each 3D station with collision-free spacing
       for (const lbl of projectedLabels) {
         if (lbl.id === 'shop-plc' || lbl.id === 'shop-gpu' || lbl.id === 'shop-conv') {
+          if (isStandalone || !shopFloorStripGroup?.visible) {
+            lbl.visible = false;
+            continue;
+          }
           const obj = shopAnchors.get(lbl.id);
           if (!obj) continue;
           projVec.copy(obj.position);
-          projVec.y += 0.62;
+          projVec.y += 0.16 + shopFloorStripGroup.position.y;
+          projVec.z += 0.52;
         } else {
           const rig = stationRigs.find((r) => r.key === lbl.id);
           if (!rig) continue;
-          projVec.copy(rig.group.position).add(rig.labelAnchorOffset);
+          const sc = rig.group.scale.y;
+          projVec.set(
+            rig.group.position.x + rig.labelAnchorOffset.x * sc,
+            rig.group.position.y + rig.labelAnchorOffset.y * sc + (isStandalone ? 0.28 : 0.06),
+            rig.group.position.z + rig.labelAnchorOffset.z * sc,
+          );
         }
         projVec.project(camera);
         lbl.visible = projVec.z >= -1 && projVec.z <= 1;
-        lbl.x = (projVec.x * 0.5 + 0.5) * 100;
-        lbl.y = (-projVec.y * 0.5 + 0.5) * 100;
+        lbl.x = Math.max(8, Math.min(92, (projVec.x * 0.5 + 0.5) * 100));
+        lbl.y = Math.max(8, Math.min(93, (-projVec.y * 0.5 + 0.5) * 100));
+
+        // Keep labels clear of the top-right Reset View button
+        if (lbl.x > 74 && lbl.y < 14) {
+          lbl.y = 14;
+        }
+      }
+
+      // Deterministic lightweight screen-space label de-overlap pass during orbit
+      for (let pass = 0; pass < 3; pass++) {
+        for (let i = 0; i < projectedLabels.length; i++) {
+          const a = projectedLabels[i];
+          if (!a.visible) continue;
+          for (let j = i + 1; j < projectedLabels.length; j++) {
+            const b = projectedLabels[j];
+            if (!b.visible) continue;
+            const dx = Math.abs(a.x - b.x);
+            const dy = Math.abs(a.y - b.y);
+            if (dx < 15 && dy < 10.5) {
+              const push = (10.5 - dy) * 0.52;
+              if (a.y <= b.y) {
+                a.y = Math.max(8, a.y - push);
+                b.y = Math.min(93, b.y + push);
+              } else {
+                a.y = Math.min(93, a.y + push);
+                b.y = Math.max(8, b.y - push);
+              }
+            }
+          }
+        }
       }
     };
 
@@ -1334,12 +2254,17 @@ function initThreeScene(): void {
   }
 }
 
+watch(mode, (next) => {
+  applyModeTransition(next, false);
+});
+
 onMounted(() => {
   initThreeScene();
 });
 
 onUnmounted(() => {
   disposed = true;
+  killModeTweens();
   if (rafId !== null) {
     window.cancelAnimationFrame(rafId);
     rafId = null;
@@ -1349,6 +2274,10 @@ onUnmounted(() => {
   controls?.dispose();
   envRenderTarget?.dispose();
   pmremGenerator?.dispose();
+  tipsTrendTex = null;
+  tipsTrendCtx = null;
+  tipsHmiTex = null;
+  tipsHmiCtx = null;
   if (scene) disposeObjectTree(scene);
   renderer?.dispose();
   if (renderer?.domElement?.parentNode) {
@@ -1371,7 +2300,7 @@ onUnmounted(() => {
           <p class="font-sans text-xs sm:text-sm font-semibold uppercase tracking-[0.14em] text-[#2678C5]">
             MODULAR ARCHITECTURE
           </p>
-          <h2 class="font-display text-2xl sm:text-4xl lg:text-[2.75rem] font-bold tracking-[-0.03em] leading-[1.08] text-[#0F172A]">
+          <h2 class="font-display text-fluid-h2 font-bold tracking-[-0.03em] leading-[1.08] text-[#0F172A]">
             Standalone Power. Integrated Intelligence.
           </h2>
           <p data-anim="desc" class="text-sm sm:text-base lg:text-lg leading-[1.6] text-[#475569]">
@@ -1390,7 +2319,7 @@ onUnmounted(() => {
             type="button"
             role="tab"
             :aria-selected="mode === 'standalone'"
-            class="px-3.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer"
+            class="px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer"
             :class="
               mode === 'standalone'
                 ? 'bg-[#0F172A] text-white shadow-xs'
@@ -1404,7 +2333,7 @@ onUnmounted(() => {
             type="button"
             role="tab"
             :aria-selected="mode === 'integrated'"
-            class="px-3.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer"
+            class="px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer"
             :class="
               mode === 'integrated'
                 ? 'bg-[#2678C5] text-white shadow-xs'
@@ -1425,7 +2354,7 @@ onUnmounted(() => {
         <!-- LEFT 65%: Full-Scale Interactive 3D CAD Studio Ecosystem -->
         <div
           ref="stageHostRef"
-          class="relative w-full lg:w-[65%] aspect-[16/10] h-[220px] sm:h-[270px] lg:aspect-auto lg:h-[580px] xl:h-[620px] bg-[#F8FAFC] overflow-hidden select-none touch-pan-y lg:touch-none"
+          class="relative w-full lg:w-[65%] aspect-[16/10] h-[230px] sm:h-[290px] lg:aspect-auto lg:h-[580px] xl:h-[620px] bg-[#EEF3F9] overflow-hidden select-none touch-pan-y lg:touch-none"
         >
           <div
             v-if="webglSupported"
@@ -1440,54 +2369,70 @@ onUnmounted(() => {
             Interactive 3D CAD Ecosystem requires WebGL support.
           </div>
 
-          <!-- Subtle Top-Right Reset View Control (Zero AI Buzzword Pills) -->
-          <div class="absolute top-3 right-3 z-20 flex items-center gap-2">
-            <span class="hidden sm:inline-flex items-center rounded-lg bg-white/90 border border-slate-200 px-2.5 py-1 text-[11px] font-medium text-[#64748B]">
-              Drag to orbit
-            </span>
+          <!-- Subtle Top-Right Reset View Control -->
+          <div class="absolute top-3 right-3 z-20 flex items-center">
             <button
               type="button"
-              class="rounded-lg bg-white/95 border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-[#334155] hover:border-[#2678C5] hover:text-[#2678C5] shadow-2xs transition-colors cursor-pointer"
+              class="rounded-lg bg-white border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-[#0F172A] hover:border-[#2678C5] hover:text-[#2678C5] shadow-sm transition-colors cursor-pointer"
               @click="resetCameraView"
             >
               Reset View
             </button>
           </div>
 
-          <!-- Clean Projected 3D Station Labels (Desktop & Tablet — Hidden on Tiny Phones to Avoid Crowding) -->
+          <!-- 100% Opaque High-Contrast Projected 3D Station & Shop-Floor Labels -->
           <div class="pointer-events-none hidden sm:block absolute inset-0 z-10 overflow-hidden">
             <div
               v-for="lbl in projectedLabels"
               :key="lbl.id"
               v-show="lbl.visible"
-              class="absolute -translate-x-1/2 -translate-y-1/2 transition-colors duration-200"
+              class="absolute -translate-x-1/2 -translate-y-1/2 transition-transform duration-150"
               :style="{ left: `${lbl.x.toFixed(1)}%`, top: `${lbl.y.toFixed(1)}%` }"
             >
-              <!-- Shop Floor Hardware Strip Badges -->
+              <!-- Shop Floor Hardware Strip Badges (100% Opaque High-Contrast Dark Ink) -->
               <span
                 v-if="!lbl.subtitle"
-                class="inline-block rounded-md bg-white/92 border border-slate-200/90 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#475569] shadow-2xs whitespace-nowrap"
+                class="inline-flex items-center gap-1.5 rounded-full bg-white text-[#0F172A] font-semibold shadow-md border px-2.5 py-0.5 font-mono text-[10px] tracking-tight whitespace-nowrap transition-all duration-200"
+                :class="
+                  isNodeHighlighted(lbl.id)
+                    ? 'border-[#0F172A] ring-2 ring-[#2678C5]/30 scale-105'
+                    : 'border-slate-200'
+                "
               >
+                <span
+                  class="w-1.5 h-1.5 rounded-full shrink-0"
+                  :style="{ backgroundColor: lbl.accent }"
+                  aria-hidden="true"
+                />
                 {{ lbl.title }}
               </span>
 
-              <!-- Primary Platform Station Labels -->
+              <!-- Primary Platform Station Labels (100% Opaque White Pills + Crisp Pillar Color Indicator) -->
               <div
                 v-else
-                class="rounded-lg px-2.5 py-1 border shadow-xs backdrop-blur-xs whitespace-nowrap text-center transition-all duration-200"
+                class="rounded-xl px-2.5 py-1 bg-white text-[#0F172A] font-semibold shadow-md border whitespace-nowrap text-center transition-all duration-200"
                 :class="
                   isNodeHighlighted(lbl.id)
-                    ? 'bg-[#2678C5] border-[#2678C5] text-white'
-                    : 'bg-white/92 border-slate-200/90 text-[#0F172A]'
+                    ? 'border-[#0F172A] shadow-lg scale-[1.04]'
+                    : 'border-slate-200'
+                "
+                :style="
+                  isNodeHighlighted(lbl.id)
+                    ? { borderColor: lbl.accent, boxShadow: `0 6px 18px -6px ${lbl.accent}66` }
+                    : undefined
                 "
               >
-                <span class="block font-display text-[11px] font-bold leading-tight">
-                  {{ lbl.title }}
-                </span>
-                <span
-                  class="block font-sans text-[9px] font-medium leading-tight"
-                  :class="isNodeHighlighted(lbl.id) ? 'text-sky-100' : 'text-[#64748B]'"
-                >
+                <div class="inline-flex items-center justify-center gap-1.5">
+                  <span
+                    class="w-2 h-2 rounded-full shrink-0"
+                    :style="{ backgroundColor: lbl.accent }"
+                    aria-hidden="true"
+                  />
+                  <span class="font-display text-[11px] font-bold leading-tight text-[#0F172A]">
+                    {{ lbl.title }}
+                  </span>
+                </div>
+                <span class="block font-sans text-[9.5px] font-semibold leading-tight text-[#334155]">
                   {{ lbl.subtitle }}
                 </span>
               </div>

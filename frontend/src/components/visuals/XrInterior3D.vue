@@ -1043,7 +1043,7 @@ onUnmounted(() => {
             class="absolute z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none"
             :style="clipTopBarStyle"
           >
-            <div class="inline-flex items-center gap-2 rounded-full bg-[#0B111E]/55 backdrop-blur-xl border border-white/22 shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] px-3.5 py-1.5 text-white pointer-events-auto">
+            <div class="inline-flex items-center gap-2 rounded-full bg-[#0B111E]/90 backdrop-blur-md border border-white/20 shadow-2xl px-3.5 py-1.5 text-white pointer-events-auto">
               <span class="w-2 h-2 rounded-full bg-[#38BDF8]" aria-hidden="true" />
               <span class="font-sans text-[11px] sm:text-xs font-semibold uppercase tracking-[0.1em]">
                 XR · Spatial Plant Twin
@@ -1051,13 +1051,13 @@ onUnmounted(() => {
             </div>
 
             <div class="flex items-center gap-2 pointer-events-auto">
-              <span class="hidden sm:inline-flex items-center rounded-full bg-[#0B111E]/45 backdrop-blur-lg border border-white/15 px-3 py-1 text-[11px] font-medium text-sky-100/90">
+              <span class="hidden sm:inline-flex items-center rounded-full bg-[#0B111E]/85 backdrop-blur-md border border-white/20 shadow-xl px-3 py-1 text-[11px] font-medium text-white">
                 Move cursor or drag to look around
               </span>
               <button
                 v-if="activeHotspot"
                 type="button"
-                class="min-h-[34px] px-3.5 rounded-full bg-[#0B111E]/55 backdrop-blur-xl border border-white/25 font-sans text-xs font-semibold text-white hover:border-[#38BDF8] shadow-md transition-colors"
+                class="min-h-[34px] px-3.5 rounded-full bg-[#0B111E]/90 backdrop-blur-md border border-white/20 font-sans text-xs font-semibold text-white hover:border-[#38BDF8] hover:bg-[#132038] shadow-2xl transition-colors"
                 @click="resetWalkthrough"
               >
                 Reset View
@@ -1065,7 +1065,7 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <!-- Active Hotspot Frosted Spatial Glass Card (No Heavy Opaque Black Box) -->
+          <!-- Active Hotspot High-Contrast Frosted Charcoal Detail Card -->
           <Transition
             enter-active-class="transition duration-200 ease-out"
             enter-from-class="opacity-0 translate-y-2"
@@ -1076,7 +1076,7 @@ onUnmounted(() => {
           >
             <div
               v-if="activeHotspot && (clipMode || isFullscreen)"
-              class="absolute max-w-md rounded-2xl bg-[#0F172A]/60 backdrop-blur-xl border border-white/25 shadow-[0_20px_50px_-14px_rgba(2,6,23,0.7),inset_0_1px_0_rgba(255,255,255,0.24)] p-4 sm:p-5 z-20"
+              class="absolute max-w-md rounded-2xl bg-[#0B111E]/90 backdrop-blur-md border border-white/20 shadow-2xl p-4 sm:p-5 z-20"
               :style="clipMode && !isFullscreen ? clipDetailCardStyle : { left: '20px', bottom: '80px' }"
             >
               <div class="flex items-center justify-between gap-2 font-sans">
@@ -1094,14 +1094,14 @@ onUnmounted(() => {
             </div>
           </Transition>
 
-          <!-- Floating Meta Quest Horizon OS Spatial Dock Pill (Bottom Center, Touch-Friendly) -->
+          <!-- High-Contrast Dark Frosted Charcoal XR Spatial Mode Dock (100% Legible Over Bright Factory Floor) -->
           <div
             v-if="clipMode || isFullscreen"
             class="absolute flex items-center justify-center z-20 pointer-events-none"
             :style="clipMode && !isFullscreen ? clipHotspotBarStyle : { bottom: '20px', left: '12px', right: '12px' }"
           >
             <div
-              class="inline-flex items-center justify-center gap-1 rounded-full bg-[#0B111E]/58 backdrop-blur-xl border border-white/25 shadow-[0_18px_45px_-12px_rgba(2,6,23,0.7),inset_0_1px_0_rgba(255,255,255,0.24)] p-1 sm:p-1.5 pointer-events-auto max-w-full overflow-x-auto no-scrollbar"
+              class="inline-flex items-center justify-center gap-1 rounded-full bg-[#0B111E]/90 backdrop-blur-md border border-white/20 shadow-2xl p-1 sm:p-1.5 pointer-events-auto max-w-full overflow-x-auto no-scrollbar"
               role="group"
               aria-label="XR Spatial Walkthrough Modes"
             >
@@ -1109,19 +1109,61 @@ onUnmounted(() => {
                 v-for="spot in HOTSPOTS"
                 :key="spot.id"
                 type="button"
-                class="shrink-0 min-h-[36px] sm:min-h-[38px] px-3 sm:px-4 rounded-full text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-all duration-200 whitespace-nowrap"
+                class="shrink-0 min-h-[36px] sm:min-h-[38px] px-3 sm:px-4 rounded-full text-xs sm:text-sm inline-flex items-center gap-2 transition-all duration-200 whitespace-nowrap cursor-pointer"
                 :class="
                   activeHotspotId === spot.id
-                    ? 'bg-[#2678C5] text-white shadow-sm'
-                    : 'text-[#F1F5F9]/90 hover:bg-white/12 hover:text-white'
+                    ? 'bg-[#2678C5] text-[#FFFFFF] font-semibold shadow-md'
+                    : 'text-[#FFFFFF] font-medium hover:bg-white/15'
                 "
                 @click="selectHotspot(spot)"
               >
-                <span
-                  class="w-1.5 h-1.5 rounded-full shrink-0"
-                  :class="activeHotspotId === spot.id ? 'bg-white' : 'bg-[#38BDF8]/75'"
+                <!-- Walkthrough View Icon -->
+                <svg
+                  v-if="spot.id === 'walkthrough'"
+                  class="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0"
+                  :class="activeHotspotId === spot.id ? 'text-white' : 'text-[#38BDF8]'"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
                   aria-hidden="true"
-                />
+                >
+                  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+                <!-- Guided Maintenance Icon -->
+                <svg
+                  v-else-if="spot.id === 'maintenance'"
+                  class="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0"
+                  :class="activeHotspotId === spot.id ? 'text-white' : 'text-[#38BDF8]'"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z" />
+                </svg>
+                <!-- Safety Training Icon -->
+                <svg
+                  v-else
+                  class="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0"
+                  :class="activeHotspotId === spot.id ? 'text-white' : 'text-[#38BDF8]'"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
+                  <path d="m9 12 2 2 4-4" />
+                </svg>
                 <span class="sm:hidden">
                   {{ spot.id === 'walkthrough' ? 'Walkthrough' : spot.id === 'maintenance' ? 'Maintenance' : 'Safety' }}
                 </span>

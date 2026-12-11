@@ -99,7 +99,7 @@ onUnmounted(() => {
         <div class="lg:col-span-6 xl:col-span-6 space-y-5 sm:space-y-6">
           <div
             ref="eyebrowRef"
-            class="inline-flex items-center gap-2.5 rounded-full bg-[#101827]/90 border border-white/20 px-4 py-1.5 sm:py-2 backdrop-blur-xs"
+            class="inline-flex items-center gap-2 rounded-full bg-[#101827]/90 border border-white/20 px-3 py-1.5 sm:px-4 sm:py-2 backdrop-blur-xs"
           >
             <span class="w-2 h-2 rounded-full bg-[#38BDF8]" aria-hidden="true" />
             <span class="font-sans text-xs sm:text-sm font-medium uppercase tracking-[0.14em] text-[#F1F5F9]">
@@ -117,15 +117,15 @@ onUnmounted(() => {
 
           <p
             ref="leadRef"
-            class="text-fluid-lead font-normal text-[#E2E8F0] max-w-xl"
+            class="text-sm sm:text-base lg:text-lg leading-[1.6] font-normal text-[#E2E8F0] max-w-xl"
           >
             {{ hero.subheadline }}
           </p>
 
-          <div ref="actionsRef" class="pointer-events-auto pt-1 sm:pt-2 flex flex-wrap items-center gap-3 sm:gap-4">
+          <div ref="actionsRef" class="pointer-events-auto pt-1 sm:pt-2 flex flex-wrap items-center gap-2.5 sm:gap-4">
             <button
               type="button"
-              class="btn-taikisha text-sm sm:text-base"
+              class="btn-taikisha text-xs sm:text-sm"
               @click="explorePlatforms"
             >
               <ScrambleText text="Explore Platforms" />
@@ -134,7 +134,7 @@ onUnmounted(() => {
 
             <button
               type="button"
-              class="btn-taikisha-dark-outline text-sm sm:text-base"
+              class="btn-taikisha-dark-outline text-xs sm:text-sm"
               @click="goToContact"
             >
               <ScrambleText text="Contact Us" />

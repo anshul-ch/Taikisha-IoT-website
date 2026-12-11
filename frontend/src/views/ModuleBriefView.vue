@@ -156,15 +156,15 @@ async function requestBriefing(): Promise<void> {
             <span>{{ mod.category }} · Technical Brief</span>
           </p>
 
-          <h1 class="text-2xl/[1.18] sm:text-3xl/[1.18] font-bold text-[#0F172A]">
+          <h1 class="font-display text-fluid-h2 font-bold text-[#0F172A]">
             <span :style="{ color: mod.accent }">{{ mod.name }}</span> — {{ mod.shortTitle }}
           </h1>
 
-          <p class="text-base sm:text-lg leading-[1.6] text-[#334155]">
+          <p class="text-sm sm:text-base lg:text-lg leading-[1.6] text-[#334155]">
             {{ mod.phase2Overview }}
           </p>
 
-          <div class="rounded-xl border border-[#E2E8F0] bg-[#F4F7FB] p-4 text-sm leading-[1.6] text-[#334155]">
+          <div class="rounded-xl border border-[#E2E8F0] bg-[#F4F7FB] p-4 text-xs sm:text-sm leading-[1.6] text-[#334155]">
             <strong class="text-[#0F172A]">Phase-2 Deep-Dive Portal:</strong> Full interactive case
             studies, engineering datasheets, and benchmark architecture packs are prepared for
             qualified plant discussions.
@@ -173,13 +173,13 @@ async function requestBriefing(): Promise<void> {
           <div class="pt-2 flex flex-wrap items-center gap-3">
             <button
               type="button"
-              class="btn-taikisha text-base"
+              class="btn-taikisha text-xs sm:text-sm"
               @click="requestBriefing"
             >
               <span>Request {{ mod.name }} Briefing</span>
               <span class="btn-arrow" aria-hidden="true">→</span>
             </button>
-            <RouterLink to="/" class="btn-taikisha-outline text-base">
+            <RouterLink to="/" class="btn-taikisha-outline text-xs sm:text-sm">
               Explore Full Suite
             </RouterLink>
           </div>
@@ -207,7 +207,7 @@ async function requestBriefing(): Promise<void> {
             <p class="font-sans text-xs font-semibold uppercase tracking-[0.14em] text-[#2678C5]">
               Integrated Plant Suite · Taikisha Engineering India Pvt. Ltd.
             </p>
-            <h2 class="mt-1 text-2xl/[1.18] font-bold text-[#0F172A]">
+            <h2 class="mt-1 font-display text-fluid-h3 font-bold text-[#0F172A]">
               i-TIPS Umbrella Modules
             </h2>
           </div>
@@ -238,7 +238,7 @@ async function requestBriefing(): Promise<void> {
 
       <!-- Extended Physical AI Hardware Prototype Roadmap & Expandable Engineering Plates -->
       <div v-if="mod.id === 'physical-ai'" class="space-y-5">
-        <h2 class="text-2xl/[1.18] font-bold text-[#0F172A]">Prototype Milestones &amp; Hardware Specs</h2>
+        <h2 class="font-display text-fluid-h3 font-bold text-[#0F172A]">Prototype Milestones &amp; Hardware Specs</h2>
         <div class="rounded-2xl bg-white border border-[#E2E8F0] divide-y divide-[#E2E8F0] overflow-hidden shadow-xs">
           <article
             v-for="plate in MOTION_SPECIMEN_PLATES"
@@ -301,11 +301,11 @@ async function requestBriefing(): Promise<void> {
       </div>
 
       <div class="space-y-6">
-        <h2 class="text-2xl/[1.18] font-bold text-[#0F172A]">Core Architecture Highlights</h2>
+        <h2 class="font-display text-fluid-h3 font-bold text-[#0F172A]">Core Architecture Highlights</h2>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div v-for="point in mod.architecturePoints" :key="point.title" class="rounded-2xl bg-white border border-[#E2E8F0] p-6 space-y-2.5 shadow-sm">
-            <h3 class="text-lg sm:text-xl font-bold text-[#0F172A]">{{ point.title }}</h3>
-            <p class="text-base leading-[1.6] text-[#334155]">{{ point.detail }}</p>
+            <h3 class="text-base sm:text-lg font-bold text-[#0F172A]">{{ point.title }}</h3>
+            <p class="text-sm sm:text-base leading-[1.6] text-[#334155]">{{ point.detail }}</p>
           </div>
         </div>
       </div>

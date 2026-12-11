@@ -257,10 +257,10 @@ onUnmounted(() => {
                 >
                   {{ activeSpec.eyebrow }}
                 </p>
-                <h2 class="font-display text-2xl sm:text-3xl font-bold tracking-[-0.03em] leading-[1.08] text-[#0F172A]">
+                <h2 class="font-display text-fluid-h3 font-bold tracking-[-0.03em] leading-[1.08] text-[#0F172A]">
                   {{ activeSpec.name }}
                 </h2>
-                <p class="text-xs sm:text-sm leading-snug text-[#334155] line-clamp-2">
+                <p class="text-sm sm:text-base leading-snug text-[#334155] line-clamp-2">
                   {{ activeSpec.sentence }}
                 </p>
               </div>
@@ -302,7 +302,7 @@ onUnmounted(() => {
                 <span
                   v-for="chip in activeSpec.chips"
                   :key="`mob-chip-${activeSpec.id}-${chip}`"
-                  class="shrink-0 inline-flex items-center rounded-full bg-white border border-[#CBD5E1] px-3 py-1 font-sans text-xs font-medium text-[#0F172A] shadow-2xs whitespace-nowrap"
+                  class="shrink-0 inline-flex items-center rounded-full bg-white border border-[#CBD5E1] px-3 py-1.5 sm:px-4 sm:py-2 font-sans text-xs sm:text-sm font-medium text-[#0F172A] shadow-2xs whitespace-nowrap"
                 >
                   <span
                     class="w-1.5 h-1.5 rounded-full mr-1.5 shrink-0"
@@ -316,7 +316,7 @@ onUnmounted(() => {
               <div class="flex items-center justify-between gap-3">
                 <RouterLink
                   :to="activeSpec.routePath"
-                  class="group inline-flex items-center justify-center gap-2 min-h-[42px] px-5 rounded-xl text-white text-sm font-semibold shadow-sm transition-all duration-200"
+                  class="group inline-flex items-center justify-center gap-2 min-h-[40px] sm:min-h-[44px] px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl text-white text-xs sm:text-sm font-semibold shadow-sm transition-all duration-200"
                   :style="{ backgroundColor: activeSpec.accent }"
                 >
                   <ScrambleText text="Explore More" />
@@ -367,13 +367,12 @@ onUnmounted(() => {
                     </p>
 
                     <h2
-                      class="font-display font-bold tracking-[-0.035em] leading-[1.02] text-[#0F172A]"
-                      style="font-size: clamp(2.6rem, 4.4vw, 4.1rem);"
+                      class="font-display text-fluid-h3 font-bold tracking-[-0.032em] leading-[1.06] text-[#0F172A]"
                     >
                       {{ activeSpec.name }}
                     </h2>
 
-                    <p class="text-base sm:text-lg leading-[1.6] text-[#334155] max-w-md">
+                    <p class="text-sm sm:text-base lg:text-lg leading-[1.6] text-[#334155] max-w-md">
                       {{ activeSpec.sentence }}
                     </p>
 
@@ -382,7 +381,7 @@ onUnmounted(() => {
                       <span
                         v-for="chip in activeSpec.chips"
                         :key="chip"
-                        class="inline-flex items-center rounded-full bg-white border border-[#CBD5E1] px-4 py-1.5 font-sans text-sm font-medium text-[#0F172A] shadow-xs"
+                        class="inline-flex items-center rounded-full bg-white border border-[#CBD5E1] px-3 py-1.5 sm:px-4 sm:py-2 font-sans text-xs sm:text-sm font-medium text-[#0F172A] shadow-xs"
                       >
                         <span
                           class="w-2 h-2 rounded-full mr-2 shrink-0"
@@ -397,7 +396,7 @@ onUnmounted(() => {
                     <div class="pt-2 flex items-center justify-between gap-4">
                       <RouterLink
                         :to="activeSpec.routePath"
-                        class="group inline-flex items-center justify-center gap-2.5 min-h-[48px] px-6 rounded-xl text-white text-base font-semibold shadow-sm hover:-translate-y-0.5 hover:shadow-md transition-all duration-200"
+                        class="group inline-flex items-center justify-center gap-2 min-h-[40px] sm:min-h-[46px] px-3 py-1.5 sm:px-5 sm:py-2 rounded-xl text-white text-xs sm:text-sm font-semibold shadow-sm hover:-translate-y-0.5 hover:shadow-md transition-all duration-200"
                         :style="{ backgroundColor: activeSpec.accent }"
                       >
                         <ScrambleText text="Explore More" />
@@ -473,15 +472,14 @@ onUnmounted(() => {
                 {{ prod.eyebrow }}
               </p>
               <h2
-                class="font-display font-bold tracking-[-0.03em] leading-[1.06] text-[#0F172A]"
-                style="font-size: clamp(2.1rem, 7vw, 3.2rem);"
+                class="font-display text-fluid-h3 font-bold tracking-[-0.03em] leading-[1.08] text-[#0F172A]"
               >
                 {{ prod.name }}
               </h2>
             </div>
 
             <!-- 3. Short 1-sentence description -->
-            <p data-anim="desc" class="text-base sm:text-lg leading-[1.6] text-[#334155] max-w-2xl">
+            <p data-anim="desc" class="text-sm sm:text-base lg:text-lg leading-[1.6] text-[#334155] max-w-2xl">
               {{ prod.sentence }}
             </p>
 
@@ -501,7 +499,7 @@ onUnmounted(() => {
                 <span
                   v-for="chip in prod.chips"
                   :key="`mob-chip-${prod.id}-${chip}`"
-                  class="inline-flex items-center rounded-full bg-white border border-[#CBD5E1] px-3.5 py-1.5 font-sans text-xs sm:text-sm font-medium text-[#0F172A] shadow-xs"
+                  class="inline-flex items-center rounded-full bg-white border border-[#CBD5E1] px-3 py-1.5 sm:px-4 sm:py-2 font-sans text-xs sm:text-sm font-medium text-[#0F172A] shadow-xs"
                 >
                   <span
                     class="w-2 h-2 rounded-full mr-2 shrink-0"
@@ -515,7 +513,7 @@ onUnmounted(() => {
               <div>
                 <RouterLink
                   :to="prod.routePath"
-                  class="group inline-flex items-center justify-center gap-2.5 min-h-[46px] px-6 rounded-xl text-white text-sm sm:text-base font-semibold shadow-sm transition-all duration-200"
+                  class="group inline-flex items-center justify-center gap-2 min-h-[40px] sm:min-h-[44px] px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl text-white text-xs sm:text-sm font-semibold shadow-sm transition-all duration-200"
                   :style="{ backgroundColor: prod.accent }"
                 >
                   <ScrambleText text="Explore More" />

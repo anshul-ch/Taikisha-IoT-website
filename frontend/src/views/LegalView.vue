@@ -47,7 +47,7 @@ const isPrivacy = computed(() => props.documentType === 'privacy');
             <p class="font-sans text-xs font-medium uppercase tracking-[0.14em] text-[#2678C5]">
               Data Governance · DPDP Act (India) &amp; GDPR Aligned
             </p>
-            <h1 class="mt-2 text-3xl sm:text-4xl font-bold text-[#0F172A]">Privacy Policy</h1>
+            <h1 class="mt-2 font-display text-fluid-h2 font-bold text-[#0F172A]">Privacy Policy</h1>
             <p class="mt-2 font-sans text-xs font-normal text-[#64748B]">
               Effective Date: 2026 · Controller: {{ company.legalName }}
             </p>
@@ -101,7 +101,7 @@ const isPrivacy = computed(() => props.documentType === 'privacy');
             <p class="font-sans text-xs font-medium uppercase tracking-[0.14em] text-[#2678C5]">
               Corporate Legal Notice
             </p>
-            <h1 class="mt-2 text-3xl sm:text-4xl font-bold text-[#0F172A]">Terms of Use</h1>
+            <h1 class="mt-2 font-display text-fluid-h2 font-bold text-[#0F172A]">Terms of Use</h1>
             <p class="mt-2 font-sans text-xs font-normal text-[#64748B]">
               Effective Date: 2026 · {{ company.legalName }}
             </p>

@@ -9,14 +9,14 @@ import { RouterLink } from 'vue-router';
         <p class="font-sans text-xs font-medium uppercase tracking-[0.18em] text-[#2678C5] tabular-nums">
           Error 404
         </p>
-        <h1 class="text-3xl sm:text-4xl font-bold text-[#0F172A]">
+        <h1 class="font-display text-fluid-h2 font-bold text-[#0F172A]">
           Page Not Found
         </h1>
-        <p class="text-sm sm:text-base text-[#475569] leading-relaxed">
+        <p class="text-sm sm:text-base lg:text-lg text-[#475569] leading-relaxed">
           The requested page does not exist or has moved within the Taikisha India IoT platform.
         </p>
         <div class="pt-2">
-          <RouterLink to="/" class="btn-taikisha text-sm">
+          <RouterLink to="/" class="btn-taikisha text-xs sm:text-sm">
             <span>Return to Home</span>
             <span class="btn-arrow" aria-hidden="true">→</span>
           </RouterLink>

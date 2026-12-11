@@ -84,13 +84,13 @@ onUnmounted(() => {
           Delivery Lifecycle
         </p>
         <h2
-          class="font-display text-3xl/[1.18] sm:text-4xl/[1.18] lg:text-[2.75rem]/[1.18] font-bold text-[#F8FAFC] reveal-block"
+          class="font-display text-fluid-h2 font-bold text-[#F8FAFC] reveal-block"
           :class="{ 'is-visible': revealed }"
         >
           From Lab Prototype to <span class="text-[#38BDF8]">Live Plant Rollout</span>
         </h2>
         <p
-          class="text-base/[1.6] text-[#94A3B8] reveal-block"
+          class="text-sm sm:text-base lg:text-lg leading-[1.6] text-[#94A3B8] reveal-block"
           :class="{ 'is-visible': revealed }"
           style="transition-delay: 60ms;"
         >

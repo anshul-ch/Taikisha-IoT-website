@@ -48,47 +48,52 @@ const xrHeadlineLines: RevealLineSpec[] = [
 ];
 
 const xrTrackRef = ref<HTMLElement | null>(null);
+const xrStickyRef = ref<HTMLElement | null>(null);
 const xrVisualRef = ref<InstanceType<typeof XrInterior3D> | null>(null);
 
 const useStickyExperience = ref(!prefersReducedMotionNow());
-const viewportAspect = ref(
-  typeof window !== 'undefined' && window.innerHeight > 0
-    ? window.innerWidth / window.innerHeight
-    : 16 / 9,
+const stageW = ref(typeof window !== 'undefined' ? window.innerWidth : 1440);
+const stageH = ref(typeof window !== 'undefined' ? window.innerHeight : 900);
+const viewportAspect = computed(() =>
+  stageH.value > 0 ? Math.max(0.42, Math.min(2.8, stageW.value / stageH.value)) : 16 / 9,
 );
 const isPortraitViewport = computed(() => viewportAspect.value < 1.12);
 
 const xrScrollProgress = ref(0);
 const xrExpansion = ref(0);
 const xrCameraProgress = ref(0.08);
-
-// Subtle gaze/cursor parallax tilt for the floating Meta Quest Horizon OS spatial glass panel
-const panelTiltX = ref(0);
-const panelTiltY = ref(0);
-let targetPanelTiltX = 0;
-let targetPanelTiltY = 0;
+const restHoverY = ref(0);
 
 let stickyTrigger: ScrollTrigger | null = null;
 let tickerFn: ((time: number, deltaTime: number) => void) | null = null;
+let stageResizeObserver: ResizeObserver | null = null;
 const cleanups: Array<() => void> = [];
 
-function updateViewportAspect(): void {
-  if (typeof window !== 'undefined' && window.innerHeight > 0) {
-    viewportAspect.value = Math.max(0.42, Math.min(2.8, window.innerWidth / window.innerHeight));
+// Realistic Meta Quest 3 Interior Visor Vector Geometry (800 x 500 CAD design space, optical center at 400, 242)
+const QUEST_OUTER_SHELL_PATH =
+  'M 118 118 C 166 64, 634 64, 682 118 C 724 166, 728 326, 680 378 C 636 426, 540 434, 466 408 C 430 395, 370 395, 334 408 C 260 434, 164 426, 120 378 C 72 326, 76 166, 118 118 Z';
+const QUEST_CUSHION_OUTER_PATH =
+  'M 134 128 C 180 78, 620 78, 666 128 C 706 172, 708 320, 664 368 C 624 412, 534 422, 468 388 C 436 372, 418 338, 400 338 C 382 338, 364 372, 332 388 C 266 422, 176 412, 136 368 C 92 320, 94 172, 134 128 Z';
+const QUEST_CHAMBER_PATH =
+  'M 156 144 C 196 102, 604 102, 644 144 C 678 180, 680 306, 642 346 C 608 382, 532 390, 474 362 C 444 348, 422 318, 400 318 C 378 318, 356 348, 326 362 C 268 390, 192 382, 158 346 C 120 306, 122 180, 156 144 Z';
+const QUEST_LEFT_LENS_PATH =
+  'M 268 152 C 330 152, 368 178, 372 232 C 375 278, 354 316, 314 326 C 276 335, 214 334, 184 302 C 160 276, 160 212, 188 180 C 210 156, 236 152, 268 152 Z';
+const QUEST_RIGHT_LENS_PATH =
+  'M 532 152 C 470 152, 432 178, 428 232 C 425 278, 446 316, 486 326 C 524 335, 586 334, 616 302 C 640 276, 640 212, 612 180 C 590 156, 564 152, 532 152 Z';
+
+const QUEST_SHELL_CUTOUT_PATH = `${QUEST_OUTER_SHELL_PATH} ${QUEST_LEFT_LENS_PATH} ${QUEST_RIGHT_LENS_PATH}`;
+const QUEST_CUSHION_CUTOUT_PATH = `${QUEST_CUSHION_OUTER_PATH} ${QUEST_LEFT_LENS_PATH} ${QUEST_RIGHT_LENS_PATH}`;
+const QUEST_CHAMBER_CUTOUT_PATH = `${QUEST_CHAMBER_PATH} ${QUEST_LEFT_LENS_PATH} ${QUEST_RIGHT_LENS_PATH}`;
+
+function updateViewportDimensions(): void {
+  const stickyEl = xrStickyRef.value;
+  if (stickyEl && stickyEl.clientWidth > 0 && stickyEl.clientHeight > 0) {
+    stageW.value = stickyEl.clientWidth;
+    stageH.value = stickyEl.clientHeight;
+  } else if (typeof window !== 'undefined' && window.innerHeight > 0) {
+    stageW.value = window.innerWidth;
+    stageH.value = window.innerHeight;
   }
-}
-
-function handleStagePointerMove(e: PointerEvent): void {
-  if (isPortraitViewport.value || prefersReducedMotionNow()) return;
-  const nx = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
-  const ny = (e.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
-  targetPanelTiltY = nx * 4.5;
-  targetPanelTiltX = -ny * 3.2;
-}
-
-function handleStagePointerLeave(): void {
-  targetPanelTiltX = 0;
-  targetPanelTiltY = 0;
 }
 
 function easeInOutCubic(t: number): number {
@@ -97,81 +102,84 @@ function easeInOutCubic(t: number): number {
 }
 
 /**
- * Authentic Meta Quest Binocular Dual-Lens Geometry in Normalized ObjectBoundingBox Coordinates [0..1]
- * - Desktop: Side-by-side optical lenses on right half -> glides to center & merges into 100vw x 100vh
- * - Mobile Portrait: Side-by-side optical lenses in lower half below spatial glass panel -> zooms into 100vw x 100svh
+ * Pixel-Locked Meta Quest Interior Visor Transform (Shared Identically by ClipPath & Layered Visor SVG):
+ * - Desktop: Resting cleanly on right half -> glides to center & zooms (1x -> 3.35x) onto eyes -> full 100vw x 100svh
+ * - Mobile Portrait: Resting cleanly in lower half below borderless copy -> centers & zooms onto eyes -> full 100vw x 100svh
  */
-const binocularGeometry = computed(() => {
+const visorLayout = computed(() => {
   const raw = Math.max(0, Math.min(1, xrExpansion.value));
   const e = easeInOutCubic(raw);
-  const aspect = viewportAspect.value;
+  const w = Math.max(320, stageW.value);
+  const h = Math.max(320, stageH.value);
   const portrait = isPortraitViewport.value;
 
-  const mergeT = easeInOutCubic(Math.min(1, raw * 1.42));
+  // True aspect-preserving base scale so the Meta Quest silhouette never stretches or distorts
+  const baseWidth = portrait
+    ? Math.min(w * 0.94, h * 0.56)
+    : Math.min(w * 0.47, h * 0.88, 670);
+  const baseScale = baseWidth / 800;
 
-  const centerX = portrait ? 0.5 : 0.71 - e * 0.21;
-  const centerY = portrait ? 0.74 - e * 0.24 : 0.52 - e * 0.02;
+  // Dramatic "Put-On / Take-Off" zoom curve (1.0x -> 3.35x toward viewer)
+  const zoomFactor = 1 + Math.pow(e, 1.28) * 2.35;
+  const scale = baseScale * zoomFactor;
 
-  const baseRx = portrait
-    ? 0.215
-    : Math.min(0.114, 0.198 / Math.max(1.2, aspect * 0.92));
-  const rx = baseRx + e * (0.58 - baseRx);
+  const restCx = portrait ? w * 0.5 : w * 0.72;
+  const restCy = portrait ? h * 0.72 : h * 0.52;
+  const centerT = easeInOutCubic(Math.min(1, raw * 1.18));
 
-  const baseRy = portrait
-    ? Math.min(0.165, Math.max(0.105, baseRx * aspect * 1.06))
-    : Math.min(0.24, baseRx * aspect * 1.04);
-  const ry = baseRy + e * (0.58 - baseRy);
+  const cx = restCx + (w * 0.5 - restCx) * centerT;
+  const cy = restCy + (h * 0.5 - restCy) * centerT + restHoverY.value * (1 - e);
 
-  const baseSep = baseRx * (portrait ? 1.07 : 1.12);
-  const sep = baseSep * (1 - mergeT);
+  // Align optical center (400, 242) of the 800x500 design space to (cx, cy)
+  const tx = cx - 400 * scale;
+  const ty = cy - 242 * scale;
 
-  const roundFactor = Math.max(0, 1 - Math.pow(e, 1.32));
-  const cornerRx = rx * 0.86 * roundFactor;
-  const cornerRy = ry * 0.86 * roundFactor;
+  // Seamless panoramic stereo lens merge across nose bridge (initiates strictly inside opaque optical chamber as frame dissolves)
+  const mergeT = easeInOutCubic(Math.max(0, Math.min(1, (raw - 0.44) / 0.5)));
+  const startMergeW = 64 * scale;
+  const startMergeH = 120 * scale;
+  const mergeW = mergeT > 0.001 ? startMergeW + (w * 1.16 - startMergeW) * mergeT : 0;
+  const mergeH = mergeT > 0.001 ? startMergeH + (h * 1.16 - startMergeH) * mergeT : 0;
+  const mergeR = Math.max(0, Math.min(mergeW, mergeH) * 0.44 * (1 - Math.pow(mergeT, 1.35)));
 
-  const leftX = centerX - sep - rx;
-  const rightX = centerX + sep - rx;
-  const topY = centerY - ry;
-  const w = rx * 2;
-  const h = ry * 2;
+  // Fade the headset frame smoothly around your peripheral vision as it meets your face (e: 0.46 -> 0.86)
+  const frameOpacity = raw < 0.46 ? 1 : Math.max(0, 1 - easeInOutCubic((raw - 0.46) / 0.4));
 
   return {
-    leftX,
-    rightX,
-    topY,
-    w,
-    h,
-    cornerRx,
-    cornerRy,
-    centerX,
-    centerY,
-    sep,
-    bezelOpacity: Math.max(0, 1 - e * 2.05),
+    tx,
+    ty,
+    scale,
+    svgTransform: `translate(${tx.toFixed(2)} ${ty.toFixed(2)}) scale(${scale.toFixed(4)})`,
+    cssTransform: `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`,
+    mergeActive: mergeT > 0.001,
+    mergeX: cx - mergeW * 0.5,
+    mergeY: cy - mergeH * 0.5,
+    mergeW,
+    mergeH,
+    mergeR,
+    frameOpacity,
   };
 });
 
 const xrClipLayerStyle = computed<CSSProperties>(() => {
   if (!useStickyExperience.value) return {};
-  if (xrExpansion.value >= 0.985) {
+  if (xrExpansion.value >= 0.95) {
     return {
       clipPath: 'none',
-      transform: 'none',
     };
   }
-  const scale = 0.988 + xrExpansion.value * 0.012;
   return {
-    clipPath: 'url(#xr-quest-binocular-clip)',
-    transform: `scale(${scale.toFixed(4)})`,
+    clipPath: 'url(#xr-quest-lens-clip)',
   };
 });
 
 /**
- * Meta Quest Put-On -> Inside Headset -> Take-Off Choreography (Damped 0.065 at 60fps):
- *   0.00 -> 0.16 : Floating curved Horizon OS spatial glass panel visible with Quest binocular visor
- *   0.16 -> 0.26 : Spatial panel gently fades out cleanly
- *   0.26 -> 0.52 : Dual Quest lenses smoothly zoom in & merge into 100vw x 100svh VR immersion
- *   0.52 -> 0.72 : Inside headset hold with live head-tracking look-around & floating spatial dock pill
- *   0.72 -> 0.94 : Smooth take-off — pulls back into dual Quest lenses & brings floating panel back
+ * Meta Quest "Put-On / Take-Off" Scroll Choreography (Frame-Damped 0.05 at 60fps):
+ *   0.00 -> 0.14 : Resting view — borderless XR text on left, realistic Meta Quest interior visor on right
+ *   0.14 -> 0.22 : Borderless left text smoothly fades out (opacity -> 0) before lenses expand
+ *   0.22 -> 0.38 : Smooth put-on headset zoom centering & scaling into full 100vw x 100svh
+ *   0.38 -> 0.76 : Extended full-screen VR walkthrough hold (generous dwell time to look around & switch modes)
+ *   0.76 -> 0.94 : Slow, smooth take-off exit pulling visor back out & fading borderless XR text cleanly back in
  */
 const xrNarrativeStyle = computed<CSSProperties>(() => {
   if (!useStickyExperience.value) return {};
@@ -180,42 +188,40 @@ const xrNarrativeStyle = computed<CSSProperties>(() => {
 
   let opacity = 1;
   let shift = 0;
-  let scale = 1;
 
-  if (p <= 0.16) {
+  if (p <= 0.14) {
     opacity = 1;
     shift = 0;
-    scale = 1;
-  } else if (p < 0.26) {
-    const t = easeInOutCubic((p - 0.16) / 0.1);
+  } else if (p < 0.22) {
+    const t = easeInOutCubic((p - 0.14) / 0.08);
     opacity = 1 - t;
-    shift = -t * 22;
-    scale = 1 - t * 0.04;
-  } else if (p < 0.82) {
+    shift = -t * 18;
+  } else if (p < 0.84) {
     opacity = 0;
-    shift = -22;
-    scale = 0.96;
-  } else {
-    const t = easeInOutCubic(Math.min(1, (p - 0.82) / 0.12));
+    shift = -18;
+  } else if (p < 0.94) {
+    const t = easeInOutCubic((p - 0.84) / 0.1);
     opacity = t;
-    shift = -(1 - t) * 22;
-    scale = 0.96 + t * 0.04;
+    shift = -(1 - t) * 18;
+  } else {
+    opacity = 1;
+    shift = 0;
   }
 
-  const baseTransform = portrait
-    ? `translateY(${shift.toFixed(1)}px) scale(${scale.toFixed(3)})`
-    : `perspective(1100px) translateX(${shift.toFixed(1)}px) translateY(-50%) scale(${scale.toFixed(3)}) rotateX(${panelTiltX.value.toFixed(2)}deg) rotateY(${panelTiltY.value.toFixed(2)}deg)`;
+  const transform = portrait
+    ? `translate3d(0, ${shift.toFixed(1)}px, 0)`
+    : `translate3d(${shift.toFixed(1)}px, -50%, 0)`;
 
   return {
     opacity: opacity.toFixed(3),
-    transform: baseTransform,
+    transform,
     pointerEvents: opacity > 0.35 ? 'auto' : 'none',
   };
 });
 
 function jumpToXrExpanded(): void {
   if (useStickyExperience.value && xrTrackRef.value) {
-    const targetY = getStickyTrackScrollY(xrTrackRef.value, 0.62);
+    const targetY = getStickyTrackScrollY(xrTrackRef.value, 0.56);
     scrollToTarget(targetY, { offset: 0, duration: 0.95 });
   } else {
     xrVisualRef.value?.openFullscreen();
@@ -223,9 +229,20 @@ function jumpToXrExpanded(): void {
 }
 
 onMounted(() => {
-  updateViewportAspect();
-  window.addEventListener('resize', updateViewportAspect, { passive: true });
-  cleanups.push(() => window.removeEventListener('resize', updateViewportAspect));
+  updateViewportDimensions();
+  window.addEventListener('resize', updateViewportDimensions, { passive: true });
+  cleanups.push(() => window.removeEventListener('resize', updateViewportDimensions));
+
+  if (xrStickyRef.value && typeof ResizeObserver !== 'undefined') {
+    stageResizeObserver = new ResizeObserver(() => {
+      updateViewportDimensions();
+    });
+    stageResizeObserver.observe(xrStickyRef.value);
+    cleanups.push(() => {
+      stageResizeObserver?.disconnect();
+      stageResizeObserver = null;
+    });
+  }
 
   const xrUnreg = registerModuleAnchor('xr', () => {
     if (useStickyExperience.value && xrTrackRef.value) {
@@ -242,31 +259,32 @@ onMounted(() => {
 
   const trackEl = xrTrackRef.value;
   useStickyExperience.value = true;
-  updateViewportAspect();
+  updateViewportDimensions();
 
-  // Frame-damped scroll interpolation (0.065 per 60fps frame) for silky Meta Quest immersion on desktop & mobile
+  // Smooth frame-damped scroll interpolation (0.05 per 60fps frame)
   let targetProgress = 0;
   let smoothedProgress = 0;
 
   const computeExpansionFromProgress = (p: number): number => {
-    if (p <= 0.26) return 0;
-    if (p < 0.52) return easeInOutCubic((p - 0.26) / 0.26);
-    if (p <= 0.72) return 1;
-    if (p < 0.94) return 1 - easeInOutCubic((p - 0.72) / 0.22);
+    if (p <= 0.22) return 0;
+    if (p < 0.38) return easeInOutCubic((p - 0.22) / 0.16);
+    if (p <= 0.76) return 1;
+    if (p < 0.94) return 1 - easeInOutCubic((p - 0.76) / 0.18);
     return 0;
   };
 
   const computeCameraFromProgress = (p: number): number => {
-    if (p <= 0.26) return 0.08 + (p / 0.26) * 0.12;
-    if (p < 0.52) return 0.2 + easeInOutCubic((p - 0.26) / 0.26) * 0.32;
-    if (p <= 0.72) return 0.52 + ((p - 0.52) / 0.2) * 0.36;
-    if (p < 0.94) return 0.88 - easeInOutCubic((p - 0.72) / 0.22) * 0.7;
+    if (p <= 0.22) return 0.08 + (p / 0.22) * 0.1;
+    if (p < 0.38) return 0.18 + easeInOutCubic((p - 0.22) / 0.16) * 0.32;
+    if (p <= 0.76) return 0.5 + ((p - 0.38) / 0.38) * 0.4;
+    if (p < 0.94) return 0.9 - easeInOutCubic((p - 0.76) / 0.18) * 0.72;
     return 0.18 - ((p - 0.94) / 0.06) * 0.04;
   };
 
-  tickerFn = (_time: number, deltaTime: number) => {
+  tickerFn = (time: number, deltaTime: number) => {
     const frames = Math.min(2.5, Math.max(0.25, deltaTime / 16.6667));
-    const alpha = 1 - Math.pow(1 - 0.065, frames);
+    const baseDamp = 0.05;
+    const alpha = 1 - Math.pow(1 - baseDamp, frames);
     const diff = targetProgress - smoothedProgress;
 
     if (Math.abs(diff) > 0.00025) {
@@ -275,9 +293,8 @@ onMounted(() => {
       smoothedProgress = targetProgress;
     }
 
-    // Damp floating Horizon OS spatial glass gaze tilt
-    panelTiltX.value += (targetPanelTiltX - panelTiltX.value) * 0.08;
-    panelTiltY.value += (targetPanelTiltY - panelTiltY.value) * 0.08;
+    // Gentle weightless headset float while resting (damps cleanly to 0 during put-on zoom)
+    restHoverY.value = Math.sin(time * 1.45) * 3.5;
 
     const exp = computeExpansionFromProgress(smoothedProgress);
     xrScrollProgress.value = smoothedProgress;
@@ -306,6 +323,7 @@ onMounted(() => {
   });
 
   void nextTick(() => {
+    updateViewportDimensions();
     ScrollTrigger.refresh();
     xrVisualRef.value?.syncViewportSize();
   });
@@ -325,14 +343,14 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <!-- XR (Extended Reality) — Authentic Meta Quest Dual-Lens Immersion (Desktop 260vh + Mobile 180svh) -->
+  <!-- XR (Extended Reality) — Authentic Meta Quest Dual-Lens Immersion (Desktop 360vh + Mobile 300svh) -->
   <div
     id="xr"
     ref="xrTrackRef"
     class="scroll-mt-20 relative bg-[#0B111E] overflow-x-clip"
-    :class="useStickyExperience ? 'h-[180svh] lg:h-[260vh]' : 'py-10 md:py-20'"
+    :class="useStickyExperience ? 'h-[300svh] lg:h-[360vh]' : 'py-10 md:py-20'"
   >
-    <!-- Hidden SVG ClipPath Definition Driving GPU-Composited Dual-Lens Merge & Split -->
+    <!-- Hidden Pixel-Exact SVG ClipPath Driving Realistic Curved Pancake Lenses + Seamless Full-Screen Merge -->
     <svg
       v-if="useStickyExperience"
       width="0"
@@ -341,84 +359,75 @@ onUnmounted(() => {
       aria-hidden="true"
     >
       <defs>
-        <clipPath id="xr-quest-binocular-clip" clipPathUnits="objectBoundingBox">
+        <clipPath id="xr-quest-lens-clip" clipPathUnits="userSpaceOnUse">
+          <path :d="QUEST_LEFT_LENS_PATH" :transform="visorLayout.svgTransform" />
+          <path :d="QUEST_RIGHT_LENS_PATH" :transform="visorLayout.svgTransform" />
           <rect
-            :x="binocularGeometry.leftX"
-            :y="binocularGeometry.topY"
-            :width="binocularGeometry.w"
-            :height="binocularGeometry.h"
-            :rx="binocularGeometry.cornerRx"
-            :ry="binocularGeometry.cornerRy"
-          />
-          <rect
-            :x="binocularGeometry.rightX"
-            :y="binocularGeometry.topY"
-            :width="binocularGeometry.w"
-            :height="binocularGeometry.h"
-            :rx="binocularGeometry.cornerRx"
-            :ry="binocularGeometry.cornerRy"
+            v-if="visorLayout.mergeActive"
+            :x="visorLayout.mergeX"
+            :y="visorLayout.mergeY"
+            :width="visorLayout.mergeW"
+            :height="visorLayout.mergeH"
+            :rx="visorLayout.mergeR"
+            :ry="visorLayout.mergeR"
           />
         </clipPath>
       </defs>
     </svg>
 
-    <!-- Unified Sticky Meta Quest Dual-Lens -> Full-Screen Immersion (Desktop & Mobile) -->
+    <!-- Unified Sticky Meta Quest Interior Visor "Put-On / Take-Off" Immersion (Desktop & Mobile) -->
     <div
       v-if="useStickyExperience"
+      ref="xrStickyRef"
       class="relative w-full bg-[#0B111E] sticky top-0 h-[100svh] lg:h-screen overflow-clip z-20"
-      @pointermove="handleStagePointerMove"
-      @pointerleave="handleStagePointerLeave"
     >
       <div class="relative w-full h-full bg-[#0B111E]">
-        <!-- Subtle Ambient Horizon OS Radial Vignette Behind Visor -->
+        <!-- Subtle Ambient Radial Depth Glow Behind Visor -->
         <div
           class="pointer-events-none absolute inset-0 z-0"
-          style="background: radial-gradient(circle at 68% 52%, rgba(38, 120, 197, 0.16) 0%, rgba(11, 17, 30, 0) 62%);"
+          :style="{
+            background: isPortraitViewport
+              ? 'radial-gradient(circle at 50% 72%, rgba(38, 120, 197, 0.22) 0%, rgba(11, 17, 30, 0) 60%)'
+              : 'radial-gradient(circle at 72% 52%, rgba(38, 120, 197, 0.2) 0%, rgba(11, 17, 30, 0) 58%)',
+          }"
           aria-hidden="true"
         />
 
-        <!-- Floating Curved Meta Quest Horizon OS Spatial Glass Panel -->
+        <!-- Completely Borderless XR Editorial Copy Directly on #0B111E (Zero Box, Zero Card Border, Zero Tilt) -->
         <div class="taikisha-container relative h-full pointer-events-none z-30">
           <div
-            class="absolute rounded-[26px] bg-[#0F172A]/48 backdrop-blur-xl border border-white/25 shadow-[0_24px_60px_-16px_rgba(2,6,23,0.68),inset_0_1px_0_rgba(255,255,255,0.28)] transition-[border-color] duration-300"
+            class="absolute"
             :class="
               isPortraitViewport
-                ? 'top-[76px] inset-x-4 sm:inset-x-8 p-4 sm:p-5 space-y-3'
-                : 'left-8 xl:left-16 top-[calc(50%+18px)] w-[39%] max-w-[490px] p-6 xl:p-7 space-y-5'
+                ? 'top-[76px] inset-x-5 sm:inset-x-8 space-y-3'
+                : 'left-8 xl:left-16 top-1/2 w-[42%] max-w-[500px] space-y-5'
             "
             :style="xrNarrativeStyle"
           >
-            <div class="flex items-center justify-between gap-2">
-              <p class="font-sans text-[11px] sm:text-xs font-semibold uppercase tracking-[0.14em] text-[#38BDF8]">
-                01 · EXTENDED REALITY
-              </p>
-              <span class="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/15 px-2.5 py-0.5 text-[10px] font-medium text-sky-200">
-                <span class="w-1.5 h-1.5 rounded-full bg-[#38BDF8]" />
-                Spatial Headset Mode
-              </span>
-            </div>
+            <p class="font-sans text-xs sm:text-sm font-semibold uppercase tracking-[0.14em] text-[#38BDF8]">
+              01 · EXTENDED REALITY
+            </p>
 
             <RevealText
               tag="h3"
               sticky
               :lines="xrHeadlineLines"
-              class="font-display font-bold leading-[1.06] tracking-[-0.03em]"
-              :class="isPortraitViewport ? 'text-2xl sm:text-3xl' : 'text-fluid-h2'"
+              class="font-display font-bold leading-[1.06] tracking-[-0.03em] text-fluid-h3"
             />
 
             <p
-              class="text-[#E2E8F0] leading-[1.55]"
-              :class="isPortraitViewport ? 'text-xs sm:text-sm line-clamp-2' : 'text-base lg:text-[17px]'"
+              class="text-[#E2E8F0] leading-[1.6] text-sm sm:text-base lg:text-lg"
+              :class="isPortraitViewport ? 'line-clamp-2' : ''"
             >
               {{ xrSentence }}
             </p>
 
-            <!-- 3 Minimal Spatial Glass Keyword Chips -->
-            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar sm:flex-wrap">
+            <!-- 3 Minimal Keyword Chips -->
+            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar sm:flex-wrap pt-0.5">
               <span
                 v-for="chip in xrChips"
                 :key="chip"
-                class="shrink-0 inline-flex items-center rounded-full bg-white/[0.08] border border-white/20 px-3 py-1 sm:px-3.5 sm:py-1.5 font-sans text-xs sm:text-sm font-medium text-white whitespace-nowrap"
+                class="shrink-0 inline-flex items-center rounded-full bg-white/[0.07] border border-white/18 px-3 py-1.5 sm:px-4 sm:py-2 font-sans text-xs sm:text-sm font-medium text-white whitespace-nowrap"
               >
                 <span class="w-1.5 h-1.5 rounded-full bg-[#38BDF8] mr-1.5 sm:mr-2 shrink-0" aria-hidden="true" />
                 {{ chip }}
@@ -426,10 +435,10 @@ onUnmounted(() => {
             </div>
 
             <!-- Primary Explore More CTA + Put On Headset Jump -->
-            <div class="pt-0.5 flex flex-wrap items-center gap-2.5 sm:gap-3.5">
+            <div class="pt-1 flex flex-wrap items-center gap-2.5 sm:gap-3.5">
               <RouterLink
                 :to="xrMod.routePath"
-                class="group inline-flex items-center justify-center gap-2 min-h-[42px] sm:min-h-[46px] px-4 sm:px-5 rounded-xl bg-[#2678C5] text-white text-xs sm:text-sm lg:text-base font-semibold shadow-sm hover:bg-[#1D62A3] hover:-translate-y-0.5 transition-all duration-200"
+                class="group inline-flex items-center justify-center gap-2 min-h-[40px] sm:min-h-[46px] px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-[#2678C5] text-white text-xs sm:text-sm font-semibold shadow-sm hover:bg-[#1D62A3] hover:-translate-y-0.5 transition-all duration-200"
               >
                 <ScrambleText text="Explore More" />
                 <span class="inline-block transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true">→</span>
@@ -437,7 +446,7 @@ onUnmounted(() => {
 
               <button
                 type="button"
-                class="inline-flex items-center gap-2 min-h-[42px] sm:min-h-[46px] px-4 sm:px-5 rounded-xl bg-white/10 backdrop-blur-md border border-white/25 text-white text-xs sm:text-sm lg:text-base font-semibold hover:bg-white/18 hover:border-[#38BDF8] transition-colors"
+                class="inline-flex items-center gap-2 min-h-[40px] sm:min-h-[46px] px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-white/[0.08] border border-white/25 text-white text-xs sm:text-sm font-semibold hover:bg-white/[0.15] hover:border-[#38BDF8] transition-colors cursor-pointer"
                 @click="jumpToXrExpanded"
               >
                 <span>Enter Walkthrough</span>
@@ -446,7 +455,7 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <!-- ONE Persistent Borderless 100vw x 100svh XrInterior3D Canvas Scrubbed Via Binocular Dual-Lens ClipPath -->
+        <!-- ONE Persistent 100vw x 100svh XrInterior3D Canvas Masked Precisely Through Curved Pancake Lenses -->
         <div
           class="absolute inset-0 w-full h-full z-10"
           :style="xrClipLayerStyle"
@@ -462,63 +471,219 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <!-- Authentic Meta Quest Optical Dual-Lens Visor Bezel + Faint Glass-Edge Sheen Overlay -->
-        <svg
-          v-if="binocularGeometry.bezelOpacity > 0.01"
-          viewBox="0 0 1 1"
-          preserveAspectRatio="none"
-          class="pointer-events-none absolute inset-0 w-full h-full z-20"
-          :style="{ opacity: binocularGeometry.bezelOpacity.toFixed(3) }"
+        <!-- Realistic Layered Meta Quest Interior Visor Frame (Matte-White Shell, Side/Top Straps, Cushioned Facial Interface & Nose Bridge, Curved Pancake Optics) -->
+        <div
+          v-if="visorLayout.frameOpacity > 0.008"
+          class="pointer-events-none absolute left-0 top-0 w-[800px] h-[500px] origin-top-left z-20 will-change-transform"
+          :style="{
+            transform: visorLayout.cssTransform,
+            opacity: visorLayout.frameOpacity.toFixed(3),
+          }"
           aria-hidden="true"
         >
-          <defs>
-            <linearGradient id="xr-lens-sheen" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.16" />
-              <stop offset="28%" stop-color="#BAE6FD" stop-opacity="0.05" />
-              <stop offset="55%" stop-color="#FFFFFF" stop-opacity="0" />
-              <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.10" />
-            </linearGradient>
-          </defs>
-          <!-- Outer Matte Quest Visor Contour -->
-          <rect
-            :x="binocularGeometry.leftX - 0.012"
-            :y="binocularGeometry.topY - 0.018"
-            :width="(binocularGeometry.rightX + binocularGeometry.w) - binocularGeometry.leftX + 0.024"
-            :height="binocularGeometry.h + 0.036"
-            :rx="binocularGeometry.cornerRx * 0.78"
-            :ry="binocularGeometry.cornerRy * 0.78"
-            fill="none"
-            stroke="rgba(226, 232, 240, 0.24)"
-            stroke-width="0.0024"
-            vector-effect="non-scaling-stroke"
-          />
-          <!-- Left Optical Lens Sheen & Crisp Glass Rim -->
-          <rect
-            :x="binocularGeometry.leftX"
-            :y="binocularGeometry.topY"
-            :width="binocularGeometry.w"
-            :height="binocularGeometry.h"
-            :rx="binocularGeometry.cornerRx"
-            :ry="binocularGeometry.cornerRy"
-            fill="url(#xr-lens-sheen)"
-            stroke="rgba(224, 242, 254, 0.72)"
-            stroke-width="0.0028"
-            vector-effect="non-scaling-stroke"
-          />
-          <!-- Right Optical Lens Sheen & Crisp Glass Rim -->
-          <rect
-            :x="binocularGeometry.rightX"
-            :y="binocularGeometry.topY"
-            :width="binocularGeometry.w"
-            :height="binocularGeometry.h"
-            :rx="binocularGeometry.cornerRx"
-            :ry="binocularGeometry.cornerRy"
-            fill="url(#xr-lens-sheen)"
-            stroke="rgba(224, 242, 254, 0.72)"
-            stroke-width="0.0028"
-            vector-effect="non-scaling-stroke"
-          />
-        </svg>
+          <svg
+            viewBox="0 0 800 500"
+            width="800"
+            height="500"
+            class="w-full h-full overflow-visible"
+          >
+            <defs>
+              <!-- Matte-White Outer Quest Housing Rim Gradient -->
+              <linearGradient id="quest-shell-grad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#F8FAFC" />
+                <stop offset="28%" stop-color="#E2E8F0" />
+                <stop offset="72%" stop-color="#94A3B8" />
+                <stop offset="100%" stop-color="#475569" />
+              </linearGradient>
+
+              <!-- Side Rigid Polymer Strap Gradients -->
+              <linearGradient id="quest-strap-left" x1="1" y1="0" x2="0" y2="0">
+                <stop offset="0%" stop-color="#CBD5E1" />
+                <stop offset="55%" stop-color="#94A3B8" />
+                <stop offset="100%" stop-color="#1E293B" stop-opacity="0.15" />
+              </linearGradient>
+              <linearGradient id="quest-strap-right" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#CBD5E1" />
+                <stop offset="55%" stop-color="#94A3B8" />
+                <stop offset="100%" stop-color="#1E293B" stop-opacity="0.15" />
+              </linearGradient>
+              <linearGradient id="quest-strap-top" x1="0" y1="1" x2="0" y2="0">
+                <stop offset="0%" stop-color="#334155" stop-opacity="0.92" />
+                <stop offset="55%" stop-color="#1E293B" stop-opacity="0.55" />
+                <stop offset="100%" stop-color="#0B111E" stop-opacity="0" />
+              </linearGradient>
+
+              <!-- Ergonomic Matte-Black Cushioned Facial Interface Shading -->
+              <linearGradient id="quest-cushion-grad" x1="0.18" y1="0" x2="0.82" y2="1">
+                <stop offset="0%" stop-color="#272D3B" />
+                <stop offset="24%" stop-color="#191E2A" />
+                <stop offset="68%" stop-color="#11151F" />
+                <stop offset="100%" stop-color="#080B12" />
+              </linearGradient>
+              <linearGradient id="quest-cushion-crest" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22" />
+                <stop offset="35%" stop-color="#CBD5E1" stop-opacity="0.06" />
+                <stop offset="100%" stop-color="#000000" stop-opacity="0.35" />
+              </linearGradient>
+
+              <!-- Deep Recessed Optical Chamber Well -->
+              <radialGradient id="quest-chamber-grad" cx="50%" cy="46%" r="55%">
+                <stop offset="0%" stop-color="#141925" />
+                <stop offset="70%" stop-color="#090C13" />
+                <stop offset="100%" stop-color="#04060A" />
+              </radialGradient>
+
+              <!-- Pancake Optical Lens Anti-Reflective Glass Sheen -->
+              <linearGradient id="quest-lens-sheen-l" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22" />
+                <stop offset="22%" stop-color="#BAE6FD" stop-opacity="0.08" />
+                <stop offset="48%" stop-color="#FFFFFF" stop-opacity="0" />
+                <stop offset="82%" stop-color="#38BDF8" stop-opacity="0.04" />
+                <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.14" />
+              </linearGradient>
+              <linearGradient id="quest-lens-sheen-r" x1="0.1" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.2" />
+                <stop offset="24%" stop-color="#BAE6FD" stop-opacity="0.07" />
+                <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0" />
+                <stop offset="84%" stop-color="#38BDF8" stop-opacity="0.04" />
+                <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.14" />
+              </linearGradient>
+
+              <!-- Soft Drop Shadow Behind Visor Silhouette -->
+              <filter id="quest-drop-shadow" x="-15%" y="-15%" width="130%" height="135%">
+                <feDropShadow dx="0" dy="18" stdDeviation="20" flood-color="#020617" flood-opacity="0.72" />
+              </filter>
+            </defs>
+
+            <!-- 1. Subtle Top Fabric Head-Strap Receding Upward -->
+            <path d="M 356 8 L 444 8 L 458 84 L 342 84 Z" fill="url(#quest-strap-top)" />
+            <path d="M 366 12 L 366 78 M 434 12 L 434 78" stroke="rgba(148,163,184,0.18)" stroke-width="1.5" />
+
+            <!-- 2. Left & Right Matte-White Rigid Side Strap Arms + Dark Hinge Anchors -->
+            <path
+              d="M 104 182 L 26 196 C 14 199, 8 208, 8 220 L 8 280 C 8 292, 14 301, 26 304 L 104 316 Z"
+              fill="url(#quest-strap-left)"
+            />
+            <path
+              d="M 696 182 L 774 196 C 786 199, 792 208, 792 220 L 792 280 C 792 292, 786 301, 774 304 L 696 316 Z"
+              fill="url(#quest-strap-right)"
+            />
+            <!-- Strap Audio Port / Hinge Accents -->
+            <rect x="76" y="216" width="18" height="68" rx="6" fill="#1E293B" opacity="0.85" />
+            <rect x="706" y="216" width="18" height="68" rx="6" fill="#1E293B" opacity="0.85" />
+
+            <!-- 3. Matte-White Outer Meta Quest Visor Shell Edge (Punched Cleanly at Lenses) -->
+            <path
+              :d="QUEST_SHELL_CUTOUT_PATH"
+              fill="url(#quest-shell-grad)"
+              fill-rule="evenodd"
+              filter="url(#quest-drop-shadow)"
+            />
+            <!-- Crisp Outer Specular Rim Highlight along Top Housing Edge -->
+            <path
+              :d="QUEST_OUTER_SHELL_PATH"
+              fill="none"
+              stroke="rgba(255, 255, 255, 0.55)"
+              stroke-width="2"
+            />
+
+            <!-- 4. Ergonomic Matte-Black Cushioned Facial Interface Contoured Around Nose Bridge -->
+            <path
+              :d="QUEST_CUSHION_CUTOUT_PATH"
+              fill="url(#quest-cushion-grad)"
+              fill-rule="evenodd"
+            />
+            <!-- Sculpted Foam Cushion Specular Crest Ring -->
+            <path
+              :d="QUEST_CUSHION_OUTER_PATH"
+              fill="none"
+              stroke="url(#quest-cushion-crest)"
+              stroke-width="7"
+            />
+
+            <!-- 5. Deep Matte Recessed Interior Optical Chamber -->
+            <path
+              :d="QUEST_CHAMBER_CUTOUT_PATH"
+              fill="url(#quest-chamber-grad)"
+              fill-rule="evenodd"
+            />
+            <!-- Inner Chamber Subtle Step Rim -->
+            <path
+              :d="QUEST_CHAMBER_PATH"
+              fill="none"
+              stroke="rgba(148, 163, 184, 0.16)"
+              stroke-width="1.5"
+            />
+
+            <!-- Soft Silicone Nose-Bridge Light-Blocker Wings -->
+            <path
+              d="M 358 358 C 374 340, 386 326, 400 326 C 414 326, 426 340, 442 358 C 428 346, 414 340, 400 340 C 386 340, 372 346, 358 358 Z"
+              fill="#07090F"
+              stroke="rgba(148, 163, 184, 0.18)"
+              stroke-width="1.2"
+            />
+
+            <!-- Center Brow Proximity Sensor Pill & Subtle IPD Dial Detail -->
+            <rect x="386" y="130" width="28" height="14" rx="7" fill="#05070C" stroke="rgba(148,163,184,0.28)" stroke-width="1.2" />
+            <circle cx="400" cy="137" r="3.6" fill="#1E293B" stroke="#38BDF8" stroke-opacity="0.45" stroke-width="1" />
+
+            <!-- 6. Left Curved Optical Pancake Lens Barrel, Inner Vignette & Anti-Reflective Sheen -->
+            <path
+              :d="QUEST_LEFT_LENS_PATH"
+              fill="none"
+              stroke="#05070B"
+              stroke-width="16"
+            />
+            <path
+              :d="QUEST_LEFT_LENS_PATH"
+              fill="none"
+              stroke="#283548"
+              stroke-width="5.5"
+            />
+            <path
+              :d="QUEST_LEFT_LENS_PATH"
+              fill="url(#quest-lens-sheen-l)"
+              stroke="rgba(186, 230, 253, 0.62)"
+              stroke-width="1.8"
+            />
+            <!-- Subtle Curved Specular Optical Arc (Upper-Left Glass Reflection) -->
+            <path
+              d="M 196 196 C 214 170, 254 162, 294 166"
+              fill="none"
+              stroke="rgba(255, 255, 255, 0.42)"
+              stroke-width="2.4"
+              stroke-linecap="round"
+            />
+
+            <!-- 7. Right Curved Optical Pancake Lens Barrel, Inner Vignette & Anti-Reflective Sheen -->
+            <path
+              :d="QUEST_RIGHT_LENS_PATH"
+              fill="none"
+              stroke="#05070B"
+              stroke-width="16"
+            />
+            <path
+              :d="QUEST_RIGHT_LENS_PATH"
+              fill="none"
+              stroke="#283548"
+              stroke-width="5.5"
+            />
+            <path
+              :d="QUEST_RIGHT_LENS_PATH"
+              fill="url(#quest-lens-sheen-r)"
+              stroke="rgba(186, 230, 253, 0.62)"
+              stroke-width="1.8"
+            />
+            <!-- Subtle Curved Specular Optical Arc (Upper-Left Glass Reflection) -->
+            <path
+              d="M 456 192 C 476 168, 514 162, 556 168"
+              fill="none"
+              stroke="rgba(255, 255, 255, 0.42)"
+              stroke-width="2.4"
+              stroke-linecap="round"
+            />
+          </svg>
+        </div>
       </div>
     </div>
 
@@ -529,13 +694,13 @@ onUnmounted(() => {
           01 · EXTENDED REALITY
         </p>
 
-        <h3 class="font-display text-fluid-h2 font-bold leading-[1.1]">
+        <h3 class="font-display text-fluid-h3 font-bold leading-[1.1]">
           <span class="block text-white">XR — Spatial</span>
           <span class="block text-[#38BDF8]">Plant Walkthrough.</span>
         </h3>
       </div>
 
-      <p data-anim="desc" class="text-base sm:text-lg leading-[1.6] text-[#E2E8F0] max-w-2xl">
+      <p data-anim="desc" class="text-sm sm:text-base lg:text-lg leading-[1.6] text-[#E2E8F0] max-w-2xl">
         {{ xrSentence }}
       </p>
 
@@ -563,7 +728,7 @@ onUnmounted(() => {
         <div class="flex flex-wrap items-center gap-3">
           <RouterLink
             :to="xrMod.routePath"
-            class="group inline-flex items-center justify-center gap-2.5 min-h-[46px] px-6 rounded-xl bg-[#2678C5] text-white text-sm sm:text-base font-semibold shadow-sm hover:bg-[#1D62A3] transition-all duration-200"
+            class="group inline-flex items-center justify-center gap-2 min-h-[40px] sm:min-h-[46px] px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-[#2678C5] text-white text-xs sm:text-sm font-semibold shadow-sm hover:bg-[#1D62A3] transition-all duration-200"
           >
             <ScrambleText text="Explore More" />
             <span class="inline-block transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true">→</span>
@@ -571,7 +736,7 @@ onUnmounted(() => {
 
           <button
             type="button"
-            class="inline-flex items-center gap-2 min-h-[46px] px-5 rounded-xl bg-[#101827] border border-white/25 text-white text-sm sm:text-base font-semibold hover:border-[#38BDF8] hover:text-[#38BDF8] transition-colors"
+            class="inline-flex items-center gap-2 min-h-[40px] sm:min-h-[46px] px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-[#101827] border border-white/25 text-white text-xs sm:text-sm font-semibold hover:border-[#38BDF8] hover:text-[#38BDF8] transition-colors"
             @click="jumpToXrExpanded"
           >
             <span>Enter Walkthrough</span>
