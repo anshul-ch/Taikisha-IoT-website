@@ -127,9 +127,9 @@ function addDemoPlc(): void {
 type HmiSubScreenId = 'booth-oven' | 'utility-tanks' | 'conveyor-line';
 
 const HMI_SUB_SCREENS: Array<{ id: HmiSubScreenId; label: string }> = [
-  { id: 'booth-oven', label: 'Paint Booth & Oven HMI' },
-  { id: 'utility-tanks', label: 'Utility & Tank Farm HMI' },
-  { id: 'conveyor-line', label: 'Conveyor & Line HMI' },
+  { id: 'booth-oven', label: 'Paint Booth & Oven' },
+  { id: 'utility-tanks', label: 'Utility & Tank Farm' },
+  { id: 'conveyor-line', label: 'Conveyor & Line' },
 ];
 
 const activeHmiScreen = ref<HmiSubScreenId>('booth-oven');
@@ -327,34 +327,36 @@ interface CarrierPoint {
 
 const conveyorCarriers = computed<CarrierPoint[]>(() => {
   const ids = ['CR-104', 'CR-105', 'CR-106', 'CR-107'];
-  // Stadium perimeter: top straight (120..480, y=58), right arc (cx=480, cy=108, r=50),
-  // bottom straight (480..120, y=158), left arc (cx=120, cy=108, r=50)
-  const straight = 360;
-  const arc = Math.PI * 50;
+  // Enlarged 660x330 stadium perimeter:
+  // top straight (147..513, y=82), right arc (cx=513, cy=165, r=83),
+  // bottom straight (513..147, y=248), left arc (cx=147, cy=165, r=83)
+  const straight = 366;
+  const radius = 83;
+  const arc = Math.PI * radius;
   const total = 2 * straight + 2 * arc;
 
   return ids.map((id, idx) => {
     const u = ((elapsed.value * 0.085 + idx * 0.25) % 1) * total;
-    let x = 120;
-    let y = 58;
+    let x = 147;
+    let y = 82;
     let zone = 'SPRAY';
     if (u < straight) {
-      x = 120 + u;
-      y = 58;
-      zone = x < 290 ? 'LOAD' : 'SPRAY';
+      x = 147 + u;
+      y = 82;
+      zone = x < 330 ? 'LOAD' : 'SPRAY';
     } else if (u < straight + arc) {
       const a = -Math.PI / 2 + ((u - straight) / arc) * Math.PI;
-      x = 480 + Math.cos(a) * 50;
-      y = 108 + Math.sin(a) * 50;
+      x = 513 + Math.cos(a) * radius;
+      y = 165 + Math.sin(a) * radius;
       zone = 'CURE';
     } else if (u < 2 * straight + arc) {
-      x = 480 - (u - straight - arc);
-      y = 158;
-      zone = x > 300 ? 'CURE' : 'UNLOAD';
+      x = 513 - (u - straight - arc);
+      y = 248;
+      zone = x > 330 ? 'CURE' : 'UNLOAD';
     } else {
       const a = Math.PI / 2 + ((u - 2 * straight - arc) / arc) * Math.PI;
-      x = 120 + Math.cos(a) * 50;
-      y = 108 + Math.sin(a) * 50;
+      x = 147 + Math.cos(a) * radius;
+      y = 165 + Math.sin(a) * radius;
       zone = 'LOAD';
     }
     return { id, x, y, zone };
@@ -511,11 +513,11 @@ onUnmounted(() => {
 
     <!-- 3D-Perspective Interactive i-TIPS Industrial IoT Suite Console -->
     <div
-      class="relative z-10 w-full max-w-[840px] max-h-[236px] sm:max-h-[256px] lg:max-h-none flex flex-col rounded-xl lg:rounded-2xl bg-[#F8FAFC] border border-slate-300/90 shadow-[0_20px_48px_-18px_rgba(11,31,58,0.34)] lg:shadow-[0_32px_68px_-20px_rgba(11,31,58,0.42)] overflow-hidden text-[#0F172A] transition-shadow duration-300"
+      class="relative z-10 w-full max-w-[920px] flex flex-col rounded-xl lg:rounded-2xl bg-[#F8FAFC] border border-slate-300/90 shadow-[0_20px_48px_-18px_rgba(11,31,58,0.34)] lg:shadow-[0_32px_68px_-20px_rgba(11,31,58,0.42)] overflow-hidden text-[#0F172A] transition-shadow duration-300"
       :style="bezelTransformStyle"
     >
       <!-- Top Navy Header Bar: Every Action Button Wired to a Live Interactive Panel -->
-      <div class="shrink-0 px-2.5 sm:px-4 py-1.5 lg:py-2.5 bg-[#0B1F3A] text-white flex items-center justify-between gap-2 border-b border-slate-800">
+      <div class="shrink-0 px-2.5 sm:px-4 py-1.5 lg:py-2 bg-[#0B1F3A] text-white flex items-center justify-between gap-2 border-b border-slate-800">
         <button
           type="button"
           class="flex items-center gap-1.5 lg:gap-2 text-left hover:opacity-95 transition-opacity shrink-0"
@@ -581,7 +583,7 @@ onUnmounted(() => {
       </div>
 
       <!-- Main Body: Left Sidebar + Right Active Module Canvas -->
-      <div class="flex flex-col lg:grid lg:grid-cols-[148px_1fr] flex-1 min-h-0 lg:min-h-[375px]">
+      <div class="flex flex-col lg:grid lg:grid-cols-[136px_1fr] flex-1 min-h-0 lg:min-h-[420px]">
         <!-- Left Industrial Sidebar (Compact Horizontal Scrollable Tabs on Mobile) -->
         <aside class="shrink-0 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 px-1.5 py-1 lg:p-2 flex lg:flex-col gap-1 overflow-x-auto no-scrollbar">
           <button
@@ -590,7 +592,7 @@ onUnmounted(() => {
             type="button"
             class="shrink-0 lg:w-full px-2 lg:px-2.5 py-1 lg:py-2 rounded-md lg:rounded-lg text-left text-[10px] lg:text-xs font-semibold flex items-center justify-between gap-1.5 lg:gap-2 transition-colors"
             :class="
-              activePanel === item.id
+              activePanel === item.id || (item.id === 'scada-screens' && activePanel === 'designer')
                 ? 'bg-[#EBF4FC] text-[#1D5FA0] border border-[#BFDBFE]'
                 : 'text-[#475569] hover:bg-slate-100 border border-transparent'
             "
@@ -622,9 +624,19 @@ onUnmounted(() => {
         </aside>
 
         <!-- Right Interactive Content Area -->
-        <div class="p-2 sm:p-2.5 lg:p-4 bg-[#F1F5F9] flex-1 min-h-0 overflow-y-auto no-scrollbar flex flex-col justify-between gap-2 lg:gap-3">
-          <!-- Sub-header Strip -->
-          <div class="flex items-center justify-between gap-2">
+        <div
+          class="bg-[#F1F5F9] flex-1 min-h-0 overflow-y-auto no-scrollbar flex flex-col gap-2"
+          :class="
+            activePanel === 'scada-screens' || activePanel === 'designer'
+              ? 'p-2 sm:p-2.5 lg:p-3'
+              : 'p-2 sm:p-2.5 lg:p-3.5 justify-between lg:gap-3'
+          "
+        >
+          <!-- Sub-header Strip (Hidden in HMI Run/Edit Mode for Clutter-Free Enlarged Plant Canvas) -->
+          <div
+            v-if="activePanel !== 'scada-screens' && activePanel !== 'designer'"
+            class="flex items-center justify-between gap-2"
+          >
             <p class="text-[10px] lg:text-[11px] font-semibold uppercase tracking-[0.07em] text-[#2678C5] truncate">
               {{ PANEL_TITLES[activePanel] }}
             </p>
@@ -736,38 +748,64 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <!-- 2. SCADA SCREENS: Authentic ISA-101 / Siemens WinCC / Ignition High-Performance Plant HMI -->
-          <div v-else-if="activePanel === 'scada-screens'" class="space-y-2">
-            <!-- Clickable Plant HMI Sub-Screen Selector -->
-            <div class="flex items-center justify-between gap-1.5 overflow-x-auto no-scrollbar">
-              <div class="inline-flex items-center gap-1 rounded-md bg-slate-200/90 border border-slate-300 p-0.5 shrink-0">
+          <!-- 2. SCADA SCREENS (Run Mode): Enlarged ISA-101 High-Performance Plant HMI -->
+          <div v-else-if="activePanel === 'scada-screens'" class="flex-1 flex flex-col gap-2">
+            <!-- Clean HMI Toolbar: Run Mode | Edit Mode Toggle + Screen Tabs -->
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div
+                class="inline-flex items-center gap-0.5 rounded-lg bg-slate-200/95 border border-slate-300 p-0.5 shrink-0"
+                role="tablist"
+                aria-label="HMI display mode"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected="true"
+                  class="px-2.5 py-1 rounded-md text-[11px] font-bold bg-[#0B1F3A] text-white shadow-2xs transition-colors"
+                  @click="selectPanel('scada-screens')"
+                >
+                  Run Mode
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected="false"
+                  class="px-2.5 py-1 rounded-md text-[11px] font-semibold text-[#334155] hover:text-[#0F172A] transition-colors"
+                  @click="selectPanel('designer')"
+                >
+                  Edit Mode
+                </button>
+              </div>
+
+              <div class="inline-flex items-center gap-1 rounded-lg bg-white border border-slate-200 p-0.5 overflow-x-auto no-scrollbar">
                 <button
                   v-for="sub in HMI_SUB_SCREENS"
                   :key="sub.id"
                   type="button"
-                  class="px-2 py-0.5 lg:px-2.5 lg:py-1 rounded text-[9px] lg:text-[11px] font-semibold transition-all whitespace-nowrap"
+                  class="px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all whitespace-nowrap"
                   :class="
                     activeHmiScreen === sub.id
-                      ? 'bg-[#334155] text-white shadow-2xs'
-                      : 'text-[#334155] hover:bg-slate-300/60'
+                      ? 'bg-[#2678C5] text-white shadow-2xs'
+                      : 'text-[#475569] hover:bg-slate-100'
                   "
                   @click="selectHmiScreen(sub.id)"
                 >
                   {{ sub.label }}
                 </button>
               </div>
-              <span class="hidden sm:inline-flex items-center gap-1.5 text-[10px] font-mono font-semibold text-[#334155] bg-[#E5E7EB] border border-slate-300 px-2 py-0.5 rounded tabular-nums shrink-0">
-                <span class="w-1.5 h-1.5 rounded-full bg-[#16A34A]" />
-                ISA-101 · 12 ms PLC
-              </span>
             </div>
 
-            <!-- HMI 01: Paint Booth & 3-Zone Curing Oven P&ID (ISA-101 High-Performance Steel Faceplate) -->
+            <!-- HMI 01: Paint Booth & 3-Zone Curing Oven P&ID (Enlarged 660x330 ISA-101 Canvas) -->
             <div
               v-if="activeHmiScreen === 'booth-oven'"
-              class="rounded-lg bg-[#E5E7EB] border border-slate-300 p-2 text-[#1E293B] shadow-inner space-y-1.5"
+              class="flex-1 rounded-lg bg-[#E5E7EB] border border-slate-300 p-1.5 text-[#1E293B] shadow-inner flex items-center"
             >
-              <svg viewBox="0 0 600 206" class="w-full h-auto block" role="img" aria-label="ISA-101 Paint Booth and 3-Zone Curing Oven Plant HMI">
+              <svg
+                viewBox="0 0 660 330"
+                class="w-full h-auto block"
+                role="img"
+                aria-label="ISA-101 Paint Booth and 3-Zone Curing Oven Plant HMI"
+              >
                 <defs>
                   <linearGradient id="isaSteelVessel" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stop-color="#F1F5F9" />
@@ -784,421 +822,377 @@ onUnmounted(() => {
                 </defs>
 
                 <!-- Recessed ISA-101 Steel Faceplate Background -->
-                <rect x="0" y="0" width="600" height="206" rx="4" fill="#E5E7EB" />
-                <rect x="4" y="4" width="592" height="198" rx="3" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1" />
+                <rect x="0" y="0" width="660" height="330" rx="5" fill="#E5E7EB" />
+                <rect x="4" y="4" width="652" height="322" rx="4" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.5" />
 
-                <!-- P&ID Standardized Duct & Process Piping (Double-Wall Industrial Pipe + Directional Arrows) -->
                 <!-- Supply Air Duct: AHU-01 -> V-101 -> Paint Booth A1 -->
-                <path d="M 108 76 L 166 76 L 166 42 L 264 42 L 264 56" fill="none" stroke="#334155" stroke-width="9" stroke-linejoin="miter" />
-                <path d="M 108 76 L 166 76 L 166 42 L 264 42 L 264 56" fill="none" stroke="#CBD5E1" stroke-width="6" stroke-linejoin="miter" />
+                <path d="M 150 104 L 198 104 L 198 34 L 314 34 L 314 62" fill="none" stroke="#334155" stroke-width="11" stroke-linejoin="miter" />
+                <path d="M 150 104 L 198 104 L 198 34 L 314 34 L 314 62" fill="none" stroke="#CBD5E1" stroke-width="7" stroke-linejoin="miter" />
                 <path
-                  d="M 108 76 L 166 76 L 166 42 L 264 42 L 264 56"
+                  d="M 150 104 L 198 104 L 198 34 L 314 34 L 314 62"
                   fill="none"
                   :stroke="supplyValveOpen ? '#2678C5' : '#94A3B8'"
                   stroke-width="2"
-                  stroke-dasharray="6 6"
+                  stroke-dasharray="7 6"
                   :stroke-dashoffset="supplyValveOpen ? pipeDashOffset : 0"
                 />
-                <!-- Directional Flow Arrowheads on Duct -->
-                <polygon points="184,38 192,42 184,46" fill="#334155" />
-                <polygon points="236,38 244,42 236,46" fill="#334155" />
+                <polygon points="248,29 258,34 248,39" fill="#334155" />
 
-                <!-- Transfer Conveyor / Heated Tunnel Duct: Booth A1 -> Curing Oven -->
-                <path d="M 352 118 L 392 118" fill="none" stroke="#334155" stroke-width="9" />
-                <path d="M 352 118 L 392 118" fill="none" stroke="#CBD5E1" stroke-width="6" />
+                <!-- Transfer Conveyor / Heated Duct: Booth A1 -> Curing Oven -->
+                <path d="M 412 174 L 444 174" fill="none" stroke="#334155" stroke-width="11" />
+                <path d="M 412 174 L 444 174" fill="none" stroke="#CBD5E1" stroke-width="7" />
                 <path
-                  d="M 352 118 L 392 118"
+                  d="M 412 174 L 444 174"
                   fill="none"
                   stroke="#D97706"
                   stroke-width="2"
-                  stroke-dasharray="5 5"
+                  stroke-dasharray="6 5"
                   :stroke-dashoffset="pipeDashOffset"
                 />
-                <polygon points="369,114 377,118 369,122" fill="#334155" />
+                <polygon points="424,169 434,174 424,179" fill="#334155" />
 
-                <!-- Exhaust Duct Stack from Oven with Damper D-204 -->
-                <path d="M 550 56 L 550 22 L 586 22" fill="none" stroke="#334155" stroke-width="8" stroke-linejoin="miter" />
-                <path d="M 550 56 L 550 22 L 586 22" fill="none" stroke="#CBD5E1" stroke-width="5" stroke-linejoin="miter" />
-                <polygon points="572,18 580,22 572,26" fill="#334155" />
-                <!-- Exhaust Damper Louver Symbol (D-204) -->
-                <rect x="541" y="31" width="18" height="12" fill="#F8FAFC" stroke="#334155" stroke-width="1.4" />
-                <line
-                  x1="544"
-                  y1="37"
-                  x2="556"
-                  :y2="exhaustDamperAuto ? 34 : 40"
-                  stroke="#334155"
-                  stroke-width="1.6"
-                />
-                <circle cx="566" cy="37" r="3" :fill="exhaustDamperAuto ? '#16A34A' : '#D97706'" stroke="#334155" stroke-width="0.8" />
-                <text x="538" y="28" text-anchor="end" fill="#334155" font-size="7.5" font-family="monospace" font-weight="700">D-204</text>
-
-                <!-- 1. ISA AHU-01 Centrifugal Blower Assembly -->
-                <rect x="14" y="40" width="98" height="124" rx="2" fill="url(#isaSteelVessel)" stroke="#334155" stroke-width="1.5" />
-                <rect x="14" y="40" width="98" height="16" fill="#CBD5E1" stroke="#334155" stroke-width="1.2" />
-                <text x="20" y="51" fill="#0F172A" font-size="8.5" font-family="monospace" font-weight="700">AHU-01</text>
-                <!-- Status Lamp (RUN Green) -->
-                <circle cx="101" cy="48" r="3.5" fill="#16A34A" stroke="#1E293B" stroke-width="0.8" />
-
-                <!-- Intake Filter Bank P&ID Symbol (Zig-Zag Pleated Element) -->
-                <rect x="22" y="64" width="16" height="44" fill="#F8FAFC" stroke="#334155" stroke-width="1.2" />
-                <polyline points="24,68 36,74 24,80 36,86 24,92 36,98 24,104" fill="none" stroke="#475569" stroke-width="1.1" />
-
-                <!-- ISA Centrifugal Blower Volute Scroll & Rotating Impeller -->
-                <path d="M 76 66 L 106 66 L 106 80 L 94 80" fill="#CBD5E1" stroke="#334155" stroke-width="1.4" />
-                <circle cx="76" cy="86" r="20" fill="#E2E8F0" stroke="#334155" stroke-width="1.5" />
-                <circle cx="76" cy="86" r="14" fill="#F8FAFC" stroke="#64748B" stroke-width="1" />
-                <g :transform="`translate(76, 86) rotate(${ahuFanAngle.toFixed(1)})`">
-                  <line x1="-11" y1="0" x2="11" y2="0" stroke="#334155" stroke-width="2" />
-                  <line x1="0" y1="-11" x2="0" y2="11" stroke="#334155" stroke-width="2" />
-                  <circle cx="0" cy="0" r="3" fill="#16A34A" stroke="#334155" stroke-width="1" />
+                <!-- Exhaust Duct Stack from Oven with Interactive Damper D-204 -->
+                <path d="M 594 62 L 594 22 L 646 22" fill="none" stroke="#334155" stroke-width="10" stroke-linejoin="miter" />
+                <path d="M 594 62 L 594 22 L 646 22" fill="none" stroke="#CBD5E1" stroke-width="6" stroke-linejoin="miter" />
+                <polygon points="630,17 640,22 630,27" fill="#334155" />
+                <g class="cursor-pointer" @click="toggleExhaustDamper">
+                  <title>Click to toggle D-204 Exhaust Damper</title>
+                  <rect x="581" y="32" width="26" height="18" rx="2" fill="#F8FAFC" stroke="#334155" stroke-width="1.8" />
+                  <line
+                    x1="585"
+                    y1="41"
+                    x2="603"
+                    :y2="exhaustDamperAuto ? 36 : 46"
+                    stroke="#334155"
+                    stroke-width="2"
+                  />
+                  <circle cx="618" cy="41" r="5" :fill="exhaustDamperAuto ? '#16A34A' : '#D97706'" stroke="#1E293B" stroke-width="1.2" />
+                  <text x="574" y="45" text-anchor="end" fill="#1E293B" font-size="13" font-family="monospace" font-weight="700">
+                    D-204
+                  </text>
                 </g>
 
-                <!-- Dark Tabular Readout Box for AHU-01 -->
-                <rect x="20" y="116" width="86" height="40" rx="2" fill="#0F172A" stroke="#334155" stroke-width="1" />
-                <text x="25" y="128" fill="#94A3B8" font-size="7.5" font-family="monospace">PV:</text>
-                <text x="101" y="128" text-anchor="end" fill="#F8FAFC" font-size="8.5" font-family="monospace" font-weight="700">{{ boothTempC }} °C</text>
-                <text x="25" y="140" fill="#94A3B8" font-size="7.5" font-family="monospace">SP:</text>
-                <text x="101" y="140" text-anchor="end" fill="#CBD5E1" font-size="8" font-family="monospace">24.5 °C</text>
-                <line x1="24" y1="145" x2="102" y2="145" stroke="#334155" stroke-width="0.8" />
-                <text x="25" y="153" fill="#22C55E" font-size="7.2" font-family="monospace" font-weight="700">RUN · 1480 RPM</text>
+                <!-- 1. ISA AHU-01 Centrifugal Blower Assembly -->
+                <rect x="14" y="34" width="138" height="266" rx="3" fill="url(#isaSteelVessel)" stroke="#334155" stroke-width="2" />
+                <rect x="14" y="34" width="138" height="28" fill="#CBD5E1" stroke="#334155" stroke-width="1.6" />
+                <text x="24" y="53" fill="#0F172A" font-size="14" font-family="monospace" font-weight="700">AHU-01</text>
+                <circle cx="137" cy="48" r="5" fill="#16A34A" stroke="#1E293B" stroke-width="1.2" />
 
-                <!-- ISA Motorized Control Valve Symbol (V-101) with Diaphragm Actuator -->
+                <!-- Intake Filter Bank P&ID Symbol -->
+                <rect x="24" y="76" width="22" height="82" fill="#F8FAFC" stroke="#334155" stroke-width="1.6" />
+                <polyline points="27,82 43,92 27,102 43,112 27,122 43,132 27,142 43,152" fill="none" stroke="#475569" stroke-width="1.6" />
+
+                <!-- ISA Centrifugal Blower Volute Scroll & Rotating Impeller -->
+                <path d="M 102 88 L 146 88 L 146 112 L 128 112" fill="#CBD5E1" stroke="#334155" stroke-width="1.8" />
+                <circle cx="102" cy="118" r="31" fill="#E2E8F0" stroke="#334155" stroke-width="2" />
+                <circle cx="102" cy="118" r="22" fill="#F8FAFC" stroke="#64748B" stroke-width="1.4" />
+                <g :transform="`translate(102, 118) rotate(${ahuFanAngle.toFixed(1)})`">
+                  <line x1="-17" y1="0" x2="17" y2="0" stroke="#334155" stroke-width="2.6" />
+                  <line x1="0" y1="-17" x2="0" y2="17" stroke="#334155" stroke-width="2.6" />
+                  <circle cx="0" cy="0" r="5" fill="#16A34A" stroke="#334155" stroke-width="1.4" />
+                </g>
+
+                <!-- High-Contrast Dark Tabular Readout Box for AHU-01 (13px-16px Legible Readouts) -->
+                <rect x="22" y="176" width="122" height="114" rx="3" fill="#0F172A" stroke="#334155" stroke-width="1.5" />
+                <text x="30" y="202" fill="#94A3B8" font-size="13" font-family="monospace" font-weight="600">PV</text>
+                <text x="136" y="203" text-anchor="end" fill="#F8FAFC" font-size="16" font-family="monospace" font-weight="700">{{ boothTempC }}°C</text>
+                <text x="30" y="232" fill="#94A3B8" font-size="13" font-family="monospace" font-weight="600">SP</text>
+                <text x="136" y="232" text-anchor="end" fill="#CBD5E1" font-size="14" font-family="monospace" font-weight="600">24.5°C</text>
+                <line x1="30" y1="248" x2="136" y2="248" stroke="#334155" stroke-width="1.2" />
+                <text x="83" y="274" text-anchor="middle" fill="#22C55E" font-size="13" font-family="monospace" font-weight="700">RUN · 1480</text>
+
+                <!-- Interactive ISA Motorized Control Valve Symbol (V-101) -->
                 <g class="cursor-pointer" @click="toggleSupplyValve">
-                  <line x1="138" y1="76" x2="138" y2="62" stroke="#334155" stroke-width="1.5" />
-                  <path d="M 130 62 A 8 7 0 0 1 146 62 Z" fill="#CBD5E1" stroke="#334155" stroke-width="1.3" />
-                  <polygon points="127,69 138,76 127,83" :fill="supplyValveOpen ? '#16A34A' : '#D97706'" stroke="#334155" stroke-width="1.2" />
-                  <polygon points="149,69 138,76 149,83" :fill="supplyValveOpen ? '#16A34A' : '#D97706'" stroke="#334155" stroke-width="1.2" />
-                  <text x="138" y="94" text-anchor="middle" fill="#1E293B" font-size="7.5" font-family="monospace" font-weight="700">V-101</text>
-                  <text x="138" y="103" text-anchor="middle" :fill="supplyValveOpen ? '#15803D' : '#B45309'" font-size="6.8" font-family="monospace" font-weight="700">
+                  <title>Click to toggle V-101 Supply Valve</title>
+                  <line x1="176" y1="104" x2="176" y2="82" stroke="#334155" stroke-width="2" />
+                  <path d="M 164 82 A 12 10 0 0 1 188 82 Z" fill="#CBD5E1" stroke="#334155" stroke-width="1.8" />
+                  <polygon points="161,94 176,104 161,114" :fill="supplyValveOpen ? '#16A34A' : '#D97706'" stroke="#334155" stroke-width="1.6" />
+                  <polygon points="191,94 176,104 191,114" :fill="supplyValveOpen ? '#16A34A' : '#D97706'" stroke="#334155" stroke-width="1.6" />
+                  <text x="176" y="132" text-anchor="middle" fill="#0F172A" font-size="13" font-family="monospace" font-weight="700">V-101</text>
+                  <text x="176" y="149" text-anchor="middle" :fill="supplyValveOpen ? '#15803D' : '#B45309'" font-size="13" font-family="monospace" font-weight="700">
                     {{ supplyValveOpen ? 'OPEN' : '60%' }}
                   </text>
                 </g>
 
                 <!-- 2. ISA Paint Booth A1 Chamber -->
-                <rect x="176" y="56" width="176" height="122" rx="2" fill="url(#isaSteelVessel)" stroke="#334155" stroke-width="1.5" />
-                <rect x="176" y="56" width="176" height="16" fill="#CBD5E1" stroke="#334155" stroke-width="1.2" />
-                <text x="183" y="67" fill="#0F172A" font-size="8.5" font-family="monospace" font-weight="700">PB-A1 · PAINT BOOTH</text>
-                <circle cx="342" cy="64" r="3.5" fill="#16A34A" stroke="#1E293B" stroke-width="0.8" />
+                <rect x="212" y="62" width="200" height="238" rx="3" fill="url(#isaSteelVessel)" stroke="#334155" stroke-width="2" />
+                <rect x="212" y="62" width="200" height="28" fill="#CBD5E1" stroke="#334155" stroke-width="1.6" />
+                <text x="222" y="81" fill="#0F172A" font-size="14" font-family="monospace" font-weight="700">PB-A1 · BOOTH</text>
+                <circle cx="397" cy="76" r="5" fill="#16A34A" stroke="#1E293B" stroke-width="1.2" />
 
-                <!-- Upper Filter Plenum Strip -->
-                <rect x="182" y="75" width="164" height="6" fill="#CBD5E1" stroke="#64748B" stroke-width="0.9" />
-                <!-- Laminar Downdraft Arrows -->
-                <g stroke="#475569" stroke-width="1.2" marker-end="url(#isaFlowArrow)">
-                  <line x1="210" y1="84" x2="210" y2="104" stroke-dasharray="3 2" :stroke-dashoffset="pipeDashOffset" />
-                  <line x1="264" y1="84" x2="264" y2="104" stroke-dasharray="3 2" :stroke-dashoffset="pipeDashOffset" />
-                  <line x1="318" y1="84" x2="318" y2="104" stroke-dasharray="3 2" :stroke-dashoffset="pipeDashOffset" />
+                <!-- Upper Filter Plenum & Laminar Downdraft Arrows -->
+                <rect x="220" y="95" width="184" height="8" fill="#CBD5E1" stroke="#64748B" stroke-width="1.2" />
+                <g stroke="#475569" stroke-width="1.8" marker-end="url(#isaFlowArrow)">
+                  <line x1="254" y1="107" x2="254" y2="132" stroke-dasharray="4 3" :stroke-dashoffset="pipeDashOffset" />
+                  <line x1="312" y1="107" x2="312" y2="132" stroke-dasharray="4 3" :stroke-dashoffset="pipeDashOffset" />
+                  <line x1="370" y1="107" x2="370" y2="132" stroke-dasharray="4 3" :stroke-dashoffset="pipeDashOffset" />
                 </g>
 
-                <!-- Automotive Body-in-White Silhouette (Muted ISA Gray) -->
-                <path d="M 218 128 L 230 112 L 288 112 L 306 122 L 312 128 Z" fill="#94A3B8" stroke="#334155" stroke-width="1.3" />
-                <line x1="184" y1="130" x2="344" y2="130" stroke="#475569" stroke-width="2" stroke-dasharray="6 3" />
+                <!-- Body-in-White Silhouette -->
+                <path d="M 254 164 L 270 144 L 340 144 L 362 156 L 370 164 Z" fill="#94A3B8" stroke="#334155" stroke-width="1.8" />
+                <line x1="222" y1="168" x2="402" y2="168" stroke="#475569" stroke-width="2.2" stroke-dasharray="7 4" />
 
-                <!-- 3 Crisp Dark Tabular Digital PV/SP Instrument Boxes -->
-                <rect x="182" y="138" width="52" height="33" rx="2" fill="#0F172A" stroke="#334155" stroke-width="1" />
-                <text x="208" y="147" text-anchor="middle" fill="#94A3B8" font-size="6.6" font-family="monospace">AIR VEL</text>
-                <text x="208" y="157" text-anchor="middle" fill="#F8FAFC" font-size="8" font-family="monospace" font-weight="700">{{ boothAirflowMs }}m/s</text>
-                <text x="208" y="167" text-anchor="middle" fill="#64748B" font-size="6.4" font-family="monospace">SP: 0.40</text>
+                <!-- 3 Enlarged Crisp Dark Tabular Digital PV/SP Instrument Boxes (13px-16px Legible) -->
+                <rect x="220" y="178" width="89" height="56" rx="3" fill="#0F172A" stroke="#334155" stroke-width="1.4" />
+                <text x="264" y="194" text-anchor="middle" fill="#94A3B8" font-size="12" font-family="monospace" font-weight="600">AIR VEL</text>
+                <text x="264" y="213" text-anchor="middle" fill="#F8FAFC" font-size="15" font-family="monospace" font-weight="700">{{ boothAirflowMs }}m/s</text>
+                <text x="264" y="229" text-anchor="middle" fill="#CBD5E1" font-size="12" font-family="monospace">SP 0.40</text>
 
-                <rect x="238" y="138" width="52" height="33" rx="2" fill="#0F172A" stroke="#334155" stroke-width="1" />
-                <text x="264" y="147" text-anchor="middle" fill="#94A3B8" font-size="6.6" font-family="monospace">REL HUM</text>
-                <text x="264" y="157" text-anchor="middle" fill="#F8FAFC" font-size="8" font-family="monospace" font-weight="700">{{ boothHumPct }}.0%</text>
-                <text x="264" y="167" text-anchor="middle" fill="#64748B" font-size="6.4" font-family="monospace">SP: 60.0</text>
+                <rect x="315" y="178" width="89" height="56" rx="3" fill="#0F172A" stroke="#334155" stroke-width="1.4" />
+                <text x="359" y="194" text-anchor="middle" fill="#94A3B8" font-size="12" font-family="monospace" font-weight="600">REL HUM</text>
+                <text x="359" y="213" text-anchor="middle" fill="#F8FAFC" font-size="15" font-family="monospace" font-weight="700">{{ boothHumPct }}.0%</text>
+                <text x="359" y="229" text-anchor="middle" fill="#CBD5E1" font-size="12" font-family="monospace">SP 60.0</text>
 
-                <rect x="294" y="138" width="52" height="33" rx="2" fill="#0F172A" stroke="#334155" stroke-width="1" />
-                <text x="320" y="147" text-anchor="middle" fill="#94A3B8" font-size="6.6" font-family="monospace">DIFF PR</text>
-                <text x="320" y="157" text-anchor="middle" fill="#F8FAFC" font-size="8" font-family="monospace" font-weight="700">{{ boothDiffPa }}</text>
-                <text x="320" y="167" text-anchor="middle" fill="#64748B" font-size="6.4" font-family="monospace">SP: +12.0</text>
+                <rect x="220" y="240" width="184" height="50" rx="3" fill="#0F172A" stroke="#334155" stroke-width="1.4" />
+                <text x="230" y="261" fill="#94A3B8" font-size="13" font-family="monospace" font-weight="600">DIFF PR</text>
+                <text x="230" y="280" fill="#CBD5E1" font-size="13" font-family="monospace">SP: +12.0</text>
+                <text x="394" y="272" text-anchor="end" fill="#F8FAFC" font-size="17" font-family="monospace" font-weight="700">{{ boothDiffPa }}</text>
 
                 <!-- 3. ISA 3-Zone Curing Oven Chamber (OV-01) -->
-                <rect x="392" y="56" width="194" height="122" rx="2" fill="url(#isaOvenChamber)" stroke="#334155" stroke-width="1.5" />
-                <rect x="392" y="56" width="194" height="16" fill="#CBD5E1" stroke="#334155" stroke-width="1.2" />
-                <text x="399" y="67" fill="#0F172A" font-size="8.5" font-family="monospace" font-weight="700">OV-01 · 3-ZONE CURING OVEN</text>
-                <circle cx="576" cy="64" r="3.5" fill="#D97706" stroke="#1E293B" stroke-width="0.8" />
+                <rect x="444" y="62" width="202" height="238" rx="3" fill="url(#isaOvenChamber)" stroke="#334155" stroke-width="2" />
+                <rect x="444" y="62" width="202" height="28" fill="#CBD5E1" stroke="#334155" stroke-width="1.6" />
+                <text x="454" y="81" fill="#0F172A" font-size="14" font-family="monospace" font-weight="700">OV-01 · 3-ZONE OVEN</text>
+                <circle cx="632" cy="76" r="5" fill="#D97706" stroke="#1E293B" stroke-width="1.2" />
 
-                <!-- Zone 1 -->
-                <rect x="399" y="78" width="56" height="92" rx="2" fill="#F8FAFC" stroke="#475569" stroke-width="1.2" />
-                <text x="427" y="90" text-anchor="middle" fill="#334155" font-size="7.5" font-family="monospace" font-weight="700">Z1 HEAT</text>
-                <!-- Heater Coil Symbol -->
-                <polyline points="409,98 415,104 421,98 427,104 433,98 439,104 445,98" fill="none" stroke="#64748B" stroke-width="1.3" />
-                <rect x="403" y="112" width="48" height="36" rx="1.5" fill="#0F172A" stroke="#334155" stroke-width="1" />
-                <text x="427" y="123" text-anchor="middle" fill="#94A3B8" font-size="6.2" font-family="monospace">PV (°C)</text>
-                <text x="427" y="134" text-anchor="middle" fill="#F8FAFC" font-size="8.8" font-family="monospace" font-weight="700">{{ ovenZ1Temp }}</text>
-                <text x="427" y="144" text-anchor="middle" fill="#94A3B8" font-size="6.4" font-family="monospace">SP: 180.0</text>
-                <circle cx="412" cy="159" r="3" fill="#16A34A" stroke="#334155" stroke-width="0.7" />
-                <text x="420" y="162" fill="#15803D" font-size="7" font-family="monospace" font-weight="700">RUN</text>
+                <!-- Zone 1 Horizontal Strip -->
+                <rect x="452" y="98" width="186" height="60" rx="3" fill="#F8FAFC" stroke="#475569" stroke-width="1.6" />
+                <text x="462" y="118" fill="#0F172A" font-size="13" font-family="monospace" font-weight="700">Z1 HEAT</text>
+                <circle cx="466" cy="140" r="4.5" fill="#16A34A" stroke="#334155" stroke-width="1" />
+                <text x="476" y="145" fill="#15803D" font-size="13" font-family="monospace" font-weight="700">RUN</text>
+                <rect x="526" y="104" width="106" height="48" rx="2.5" fill="#0F172A" stroke="#334155" stroke-width="1.3" />
+                <text x="579" y="125" text-anchor="middle" fill="#F8FAFC" font-size="16" font-family="monospace" font-weight="700">{{ ovenZ1Temp }}°C</text>
+                <text x="579" y="144" text-anchor="middle" fill="#CBD5E1" font-size="13" font-family="monospace">SP 180.0</text>
 
-                <!-- Zone 2 (Amber Warning Highlight per ISA-101 Exception Styling) -->
-                <rect x="461" y="78" width="56" height="92" rx="2" fill="#FEF3C7" stroke="#D97706" stroke-width="1.4" />
-                <text x="489" y="90" text-anchor="middle" fill="#92400E" font-size="7.5" font-family="monospace" font-weight="700">Z2 PEAK</text>
-                <polyline points="471,98 477,104 483,98 489,104 495,98 501,104 507,98" fill="none" stroke="#B45309" stroke-width="1.3" />
-                <rect x="465" y="112" width="48" height="36" rx="1.5" fill="#0F172A" stroke="#D97706" stroke-width="1" />
-                <text x="489" y="123" text-anchor="middle" fill="#FCD34D" font-size="6.2" font-family="monospace">PV (°C)</text>
-                <text x="489" y="134" text-anchor="middle" fill="#FBBF24" font-size="8.8" font-family="monospace" font-weight="700">{{ ovenZ2Temp }}</text>
-                <text x="489" y="144" text-anchor="middle" fill="#94A3B8" font-size="6.4" font-family="monospace">SP: 185.0</text>
-                <circle cx="473" cy="159" r="3" fill="#D97706" stroke="#334155" stroke-width="0.7" />
-                <text x="480" y="162" fill="#B45309" font-size="7" font-family="monospace" font-weight="700">WARN</text>
+                <!-- Zone 2 Horizontal Strip (ISA-101 Amber Warning Exception) -->
+                <rect x="452" y="164" width="186" height="60" rx="3" fill="#FEF3C7" stroke="#D97706" stroke-width="1.8" />
+                <text x="462" y="184" fill="#92400E" font-size="13" font-family="monospace" font-weight="700">Z2 PEAK</text>
+                <circle cx="466" cy="206" r="4.5" fill="#D97706" stroke="#334155" stroke-width="1" />
+                <text x="476" y="211" fill="#B45309" font-size="13" font-family="monospace" font-weight="700">WARN</text>
+                <rect x="526" y="170" width="106" height="48" rx="2.5" fill="#0F172A" stroke="#D97706" stroke-width="1.4" />
+                <text x="579" y="191" text-anchor="middle" fill="#FBBF24" font-size="16" font-family="monospace" font-weight="700">{{ ovenZ2Temp }}°C</text>
+                <text x="579" y="210" text-anchor="middle" fill="#CBD5E1" font-size="13" font-family="monospace">SP 185.0</text>
 
-                <!-- Zone 3 -->
-                <rect x="523" y="78" width="56" height="92" rx="2" fill="#F8FAFC" stroke="#475569" stroke-width="1.2" />
-                <text x="551" y="90" text-anchor="middle" fill="#334155" font-size="7.5" font-family="monospace" font-weight="700">Z3 SOAK</text>
-                <polyline points="533,98 539,104 545,98 551,104 557,98 563,104 569,98" fill="none" stroke="#64748B" stroke-width="1.3" />
-                <rect x="527" y="112" width="48" height="36" rx="1.5" fill="#0F172A" stroke="#334155" stroke-width="1" />
-                <text x="551" y="123" text-anchor="middle" fill="#94A3B8" font-size="6.2" font-family="monospace">PV (°C)</text>
-                <text x="551" y="134" text-anchor="middle" fill="#F8FAFC" font-size="8.8" font-family="monospace" font-weight="700">{{ ovenZ3Temp }}</text>
-                <text x="551" y="144" text-anchor="middle" fill="#94A3B8" font-size="6.4" font-family="monospace">SP: 180.0</text>
-                <circle cx="536" cy="159" r="3" fill="#16A34A" stroke="#334155" stroke-width="0.7" />
-                <text x="544" y="162" fill="#15803D" font-size="7" font-family="monospace" font-weight="700">RUN</text>
+                <!-- Zone 3 Horizontal Strip -->
+                <rect x="452" y="230" width="186" height="60" rx="3" fill="#F8FAFC" stroke="#475569" stroke-width="1.6" />
+                <text x="462" y="250" fill="#0F172A" font-size="13" font-family="monospace" font-weight="700">Z3 SOAK</text>
+                <circle cx="466" cy="272" r="4.5" fill="#16A34A" stroke="#334155" stroke-width="1" />
+                <text x="476" y="277" fill="#15803D" font-size="13" font-family="monospace" font-weight="700">RUN</text>
+                <rect x="526" y="236" width="106" height="48" rx="2.5" fill="#0F172A" stroke="#334155" stroke-width="1.3" />
+                <text x="579" y="257" text-anchor="middle" fill="#F8FAFC" font-size="16" font-family="monospace" font-weight="700">{{ ovenZ3Temp }}°C</text>
+                <text x="579" y="276" text-anchor="middle" fill="#CBD5E1" font-size="13" font-family="monospace">SP 180.0</text>
 
-                <!-- ISA Legend Bar along Bottom Edge -->
-                <text x="16" y="193" fill="#475569" font-size="7.2" font-family="monospace">PLC-S7-1500 · AREA 02 COATING LINE</text>
-                <circle cx="430" cy="190" r="3" fill="#16A34A" />
-                <text x="437" y="193" fill="#334155" font-size="7" font-family="monospace">RUN</text>
-                <circle cx="470" cy="190" r="3" fill="#D97706" />
-                <text x="477" y="193" fill="#334155" font-size="7" font-family="monospace">WARN</text>
-                <circle cx="516" cy="190" r="3" fill="#DC2626" />
-                <text x="523" y="193" fill="#334155" font-size="7" font-family="monospace">ALARM</text>
-                <circle cx="566" cy="190" r="3" fill="#94A3B8" />
-                <text x="573" y="193" fill="#334155" font-size="7" font-family="monospace">OFF</text>
+                <!-- Crisp Bottom ISA Status Legend -->
+                <text x="16" y="319" fill="#475569" font-size="12" font-family="monospace" font-weight="600">PLC-S7-1500 · AREA 02 COATING LINE</text>
+                <circle cx="458" cy="315" r="4.5" fill="#16A34A" />
+                <text x="468" y="319" fill="#334155" font-size="12" font-family="monospace" font-weight="700">RUN</text>
+                <circle cx="516" cy="315" r="4.5" fill="#D97706" />
+                <text x="526" y="319" fill="#334155" font-size="12" font-family="monospace" font-weight="700">WARN</text>
+                <circle cx="584" cy="315" r="4.5" fill="#DC2626" />
+                <text x="594" y="319" fill="#334155" font-size="12" font-family="monospace" font-weight="700">ALARM</text>
               </svg>
-
-              <!-- Interactive ISA Control Buttons -->
-              <div class="flex flex-wrap items-center justify-between gap-1.5 pt-0.5 text-[10px]">
-                <div class="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded border font-mono font-semibold transition-colors"
-                    :class="
-                      supplyValveOpen
-                        ? 'bg-white border-slate-300 text-[#0F172A] hover:border-[#334155]'
-                        : 'bg-amber-50 border-amber-400 text-amber-900'
-                    "
-                    @click="toggleSupplyValve"
-                  >
-                    <span class="w-2 h-2 rounded-full" :class="supplyValveOpen ? 'bg-[#16A34A]' : 'bg-[#D97706]'" />
-                    <span>V-101: {{ supplyValveOpen ? 'OPEN' : 'THROTTLE 60%' }}</span>
-                  </button>
-                  <button
-                    type="button"
-                    class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded border font-mono font-semibold transition-colors"
-                    :class="
-                      exhaustDamperAuto
-                        ? 'bg-white border-slate-300 text-[#0F172A] hover:border-[#334155]'
-                        : 'bg-amber-50 border-amber-400 text-amber-900'
-                    "
-                    @click="toggleExhaustDamper"
-                  >
-                    <span class="w-2 h-2 rounded-full" :class="exhaustDamperAuto ? 'bg-[#16A34A]' : 'bg-[#D97706]'" />
-                    <span>D-204: {{ exhaustDamperAuto ? 'AUTO' : 'MAN 75%' }}</span>
-                  </button>
-                </div>
-                <span class="hidden sm:inline text-[#64748B] font-mono text-[9.5px]">Click field valves to actuate</span>
-              </div>
             </div>
 
-            <!-- HMI 02: Utility & Tank Farm P&ID (ISA-101 Level Vessels & Centrifugal Pumps) -->
+            <!-- HMI 02: Utility & Tank Farm P&ID (Enlarged 660x330 ISA-101 Canvas) -->
             <div
               v-else-if="activeHmiScreen === 'utility-tanks'"
-              class="rounded-lg bg-[#E5E7EB] border border-slate-300 p-2 text-[#1E293B] shadow-inner space-y-1.5"
+              class="flex-1 rounded-lg bg-[#E5E7EB] border border-slate-300 p-1.5 text-[#1E293B] shadow-inner flex items-center"
             >
-              <svg viewBox="0 0 600 206" class="w-full h-auto block" role="img" aria-label="ISA-101 Utility Tank Farm and Pump Bank Plant HMI">
-                <rect x="0" y="0" width="600" height="206" rx="4" fill="#E5E7EB" />
-                <rect x="4" y="4" width="592" height="198" rx="3" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1" />
+              <svg
+                viewBox="0 0 660 330"
+                class="w-full h-auto block"
+                role="img"
+                aria-label="ISA-101 Utility Tank Farm and Pump Bank Plant HMI"
+              >
+                <rect x="0" y="0" width="660" height="330" rx="5" fill="#E5E7EB" />
+                <rect x="4" y="4" width="652" height="322" rx="4" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.5" />
 
                 <!-- P&ID Suction & Discharge Header Piping -->
-                <path d="M 65 148 L 65 178 L 368 178 L 368 68 L 410 68" fill="none" stroke="#334155" stroke-width="8" stroke-linejoin="miter" />
-                <path d="M 65 148 L 65 178 L 368 178 L 368 68 L 410 68" fill="none" stroke="#CBD5E1" stroke-width="5" stroke-linejoin="miter" />
-                <path d="M 165 148 L 165 178 M 265 148 L 265 178 M 368 136 L 410 136" fill="none" stroke="#334155" stroke-width="8" />
-                <path d="M 165 148 L 165 178 M 265 148 L 265 178 M 368 136 L 410 136" fill="none" stroke="#CBD5E1" stroke-width="5" />
+                <path d="M 68 250 L 68 292 L 382 292 L 382 108 L 412 108" fill="none" stroke="#334155" stroke-width="11" stroke-linejoin="miter" />
+                <path d="M 68 250 L 68 292 L 382 292 L 382 108 L 412 108" fill="none" stroke="#CBD5E1" stroke-width="7" stroke-linejoin="miter" />
+                <path d="M 182 250 L 182 292 M 296 250 L 296 292 M 382 224 L 412 224" fill="none" stroke="#334155" stroke-width="11" />
+                <path d="M 182 250 L 182 292 M 296 250 L 296 292 M 382 224 L 412 224" fill="none" stroke="#CBD5E1" stroke-width="7" />
                 <path
-                  d="M 65 156 L 65 178 L 368 178 L 368 68 L 410 68"
+                  d="M 68 260 L 68 292 L 382 292 L 382 108 L 412 108"
                   fill="none"
                   stroke="#2678C5"
                   stroke-width="2"
-                  stroke-dasharray="6 5"
+                  stroke-dasharray="7 6"
                   :stroke-dashoffset="pipeDashOffset"
                 />
-                <!-- Discharge Manifold to Flow/Pressure Instruments -->
-                <path d="M 454 54 L 486 54 L 486 136 L 454 136 M 486 95 L 510 95" fill="none" stroke="#334155" stroke-width="8" stroke-linejoin="miter" />
-                <path d="M 454 54 L 486 54 L 486 136 L 454 136 M 486 95 L 510 95" fill="none" stroke="#CBD5E1" stroke-width="5" stroke-linejoin="miter" />
-                <polygon points="326,174 334,178 326,182" fill="#334155" />
-                <polygon points="494,91 502,95 494,99" fill="#334155" />
 
-                <!-- Standardized Cylindrical Level-Gauge Tank Vessels (TK-101 / TK-102 / TK-103) -->
-                <g v-for="tk in [
-                  { id: 'TK-101', name: 'LUBE OIL', pct: lubeTankPct, sp: '85%', x: 26 },
-                  { id: 'TK-102', name: 'HYDRAULIC', pct: hydTankPct, sp: '88%', x: 126 },
-                  { id: 'TK-103', name: 'CHILLED H2O', pct: chilledTankPct, sp: '75%', x: 226 },
-                ]" :key="tk.id">
-                  <text :x="tk.x + 39" y="20" text-anchor="middle" fill="#0F172A" font-size="8" font-family="monospace" font-weight="700">
-                    {{ tk.id }} · {{ tk.name }}
+                <!-- Discharge Manifold to Flow/Pressure Instruments -->
+                <path d="M 468 88 L 494 88 L 494 224 L 468 224 M 494 156 L 516 156" fill="none" stroke="#334155" stroke-width="11" stroke-linejoin="miter" />
+                <path d="M 468 88 L 494 88 L 494 224 L 468 224 M 494 156 L 516 156" fill="none" stroke="#CBD5E1" stroke-width="7" stroke-linejoin="miter" />
+                <polygon points="338,287 348,292 338,297" fill="#334155" />
+                <polygon points="502,151 512,156 502,161" fill="#334155" />
+
+                <!-- 3 Enlarged Cylindrical Level-Gauge Tank Vessels (TK-101 / TK-102 / TK-103) -->
+                <g
+                  v-for="tk in [
+                    { id: 'TK-101', name: 'LUBE OIL', pct: lubeTankPct, sp: '85%', x: 20 },
+                    { id: 'TK-102', name: 'HYDRAULIC', pct: hydTankPct, sp: '88%', x: 134 },
+                    { id: 'TK-103', name: 'CHILL H2O', pct: chilledTankPct, sp: '75%', x: 248 },
+                  ]"
+                  :key="tk.id"
+                >
+                  <text :x="tk.x + 48" y="25" text-anchor="middle" fill="#0F172A" font-size="14" font-family="monospace" font-weight="700">
+                    {{ tk.id }}
+                  </text>
+                  <text :x="tk.x + 48" y="41" text-anchor="middle" fill="#475569" font-size="12" font-family="monospace" font-weight="600">
+                    {{ tk.name }}
                   </text>
                   <!-- Dished Vessel Shell -->
                   <path
-                    :d="`M ${tk.x} 36 Q ${tk.x + 39} 24 ${tk.x + 78} 36 L ${tk.x + 78} 138 Q ${tk.x + 39} 150 ${tk.x} 138 Z`"
+                    :d="`M ${tk.x} 64 Q ${tk.x + 48} 48 ${tk.x + 96} 64 L ${tk.x + 96} 236 Q ${tk.x + 48} 252 ${tk.x} 236 Z`"
                     fill="#E2E8F0"
                     stroke="#334155"
-                    stroke-width="1.5"
+                    stroke-width="2"
                   />
                   <!-- Muted ISA-101 Fluid Fill Level -->
                   <rect
-                    :x="tk.x + 4"
-                    :y="136 - tk.pct * 0.96"
-                    width="54"
-                    :height="tk.pct * 0.96"
+                    :x="tk.x + 5"
+                    :y="232 - tk.pct * 1.56"
+                    width="68"
+                    :height="tk.pct * 1.56"
                     fill="#64748B"
-                    fill-opacity="0.58"
+                    fill-opacity="0.56"
                   />
                   <line
-                    :x1="tk.x + 4"
-                    :y1="136 - tk.pct * 0.96"
-                    :x2="tk.x + 58"
-                    :y2="136 - tk.pct * 0.96"
+                    :x1="tk.x + 5"
+                    :y1="232 - tk.pct * 1.56"
+                    :x2="tk.x + 73"
+                    :y2="232 - tk.pct * 1.56"
                     stroke="#1E293B"
-                    stroke-width="1.5"
+                    stroke-width="2"
                   />
                   <!-- Calibrated Sight-Glass Graduation Ticks -->
-                  <line :x1="tk.x + 62" y1="40" :x2="tk.x + 62" y2="136" stroke="#475569" stroke-width="1" />
-                  <line :x1="tk.x + 62" y1="40" :x2="tk.x + 72" y2="40" stroke="#475569" stroke-width="1" />
-                  <line :x1="tk.x + 62" y1="64" :x2="tk.x + 70" y2="64" stroke="#475569" stroke-width="1" />
-                  <line :x1="tk.x + 62" y1="88" :x2="tk.x + 72" y2="88" stroke="#475569" stroke-width="1" />
-                  <line :x1="tk.x + 62" y1="112" :x2="tk.x + 70" y2="112" stroke="#475569" stroke-width="1" />
-                  <line :x1="tk.x + 62" y1="136" :x2="tk.x + 72" y2="136" stroke="#475569" stroke-width="1" />
-                  <!-- Dark Tabular Level Readout -->
-                  <rect :x="tk.x + 7" y="72" width="48" height="28" rx="1.5" fill="#0F172A" stroke="#334155" stroke-width="1" />
-                  <text :x="tk.x + 31" y="84" text-anchor="middle" fill="#F8FAFC" font-size="9.5" font-family="monospace" font-weight="700">
+                  <line :x1="tk.x + 78" y1="74" :x2="tk.x + 78" y2="232" stroke="#475569" stroke-width="1.5" />
+                  <line :x1="tk.x + 78" y1="74" :x2="tk.x + 90" y2="74" stroke="#475569" stroke-width="1.5" />
+                  <line :x1="tk.x + 78" y1="113" :x2="tk.x + 87" y2="113" stroke="#475569" stroke-width="1.5" />
+                  <line :x1="tk.x + 78" y1="153" :x2="tk.x + 90" y2="153" stroke="#475569" stroke-width="1.5" />
+                  <line :x1="tk.x + 78" y1="192" :x2="tk.x + 87" y2="192" stroke="#475569" stroke-width="1.5" />
+                  <line :x1="tk.x + 78" y1="232" :x2="tk.x + 90" y2="232" stroke="#475569" stroke-width="1.5" />
+
+                  <!-- Enlarged Dark Tabular Level Readout (13px-17px Legible) -->
+                  <rect :x="tk.x + 8" y="124" width="66" height="52" rx="3" fill="#0F172A" stroke="#334155" stroke-width="1.4" />
+                  <text :x="tk.x + 41" y="148" text-anchor="middle" fill="#F8FAFC" font-size="17" font-family="monospace" font-weight="700">
                     {{ tk.pct }}%
                   </text>
-                  <text :x="tk.x + 31" y="95" text-anchor="middle" fill="#94A3B8" font-size="6.4" font-family="monospace">
-                    SP: {{ tk.sp }}
+                  <text :x="tk.x + 41" y="167" text-anchor="middle" fill="#CBD5E1" font-size="13" font-family="monospace">
+                    SP {{ tk.sp }}
                   </text>
-                  <!-- Tank Status Lamp -->
-                  <circle :cx="tk.x + 69" cy="126" r="3" fill="#16A34A" stroke="#1E293B" stroke-width="0.7" />
+                  <circle :cx="tk.x + 86" cy="218" r="4.5" fill="#16A34A" stroke="#1E293B" stroke-width="1" />
                 </g>
 
-                <!-- ISA Centrifugal Pump Bank (P-01 Duty / P-02 Standby) -->
+                <!-- Interactive ISA Centrifugal Pump Bank (Click to Swap Duty/Standby) -->
                 <g class="cursor-pointer" @click="swapDutyPump">
+                  <title>Click to swap Duty / Standby Pump</title>
                   <!-- Pump P-01 -->
-                  <polygon points="418,86 432,68 446,86" fill="#CBD5E1" stroke="#334155" stroke-width="1.3" />
-                  <rect x="432" y="48" width="24" height="12" fill="#CBD5E1" stroke="#334155" stroke-width="1.4" />
-                  <circle cx="432" cy="68" r="19" :fill="activeDutyPump === 'P-01' ? '#DCFCE7' : '#E2E8F0'" stroke="#334155" stroke-width="1.6" />
-                  <polygon points="424,60 443,68 424,76" :fill="activeDutyPump === 'P-01' ? '#16A34A' : '#94A3B8'" stroke="#334155" stroke-width="1" />
-                  <text x="432" y="34" text-anchor="middle" fill="#0F172A" font-size="8" font-family="monospace" font-weight="700">
+                  <polygon points="418,136 438,108 458,136" fill="#CBD5E1" stroke="#334155" stroke-width="1.8" />
+                  <rect x="438" y="80" width="32" height="16" fill="#CBD5E1" stroke="#334155" stroke-width="1.8" />
+                  <circle cx="438" cy="108" r="28" :fill="activeDutyPump === 'P-01' ? '#DCFCE7' : '#E2E8F0'" stroke="#334155" stroke-width="2" />
+                  <polygon points="426,95 454,108 426,121" :fill="activeDutyPump === 'P-01' ? '#16A34A' : '#94A3B8'" stroke="#334155" stroke-width="1.4" />
+                  <text x="438" y="60" text-anchor="middle" fill="#0F172A" font-size="13" font-family="monospace" font-weight="700">
                     P-01 · {{ activeDutyPump === 'P-01' ? 'RUN' : 'STBY' }}
                   </text>
 
                   <!-- Pump P-02 -->
-                  <polygon points="418,154 432,136 446,154" fill="#CBD5E1" stroke="#334155" stroke-width="1.3" />
-                  <rect x="432" y="116" width="24" height="12" fill="#CBD5E1" stroke="#334155" stroke-width="1.4" />
-                  <circle cx="432" cy="136" r="19" :fill="activeDutyPump === 'P-02' ? '#DCFCE7' : '#E2E8F0'" stroke="#334155" stroke-width="1.6" />
-                  <polygon points="424,128 443,136 424,144" :fill="activeDutyPump === 'P-02' ? '#16A34A' : '#94A3B8'" stroke="#334155" stroke-width="1" />
-                  <text x="432" y="172" text-anchor="middle" fill="#0F172A" font-size="8" font-family="monospace" font-weight="700">
+                  <polygon points="418,252 438,224 458,252" fill="#CBD5E1" stroke="#334155" stroke-width="1.8" />
+                  <rect x="438" y="196" width="32" height="16" fill="#CBD5E1" stroke="#334155" stroke-width="1.8" />
+                  <circle cx="438" cy="224" r="28" :fill="activeDutyPump === 'P-02' ? '#DCFCE7' : '#E2E8F0'" stroke="#334155" stroke-width="2" />
+                  <polygon points="426,211 454,224 426,237" :fill="activeDutyPump === 'P-02' ? '#16A34A' : '#94A3B8'" stroke="#334155" stroke-width="1.4" />
+                  <text x="438" y="274" text-anchor="middle" fill="#0F172A" font-size="13" font-family="monospace" font-weight="700">
                     P-02 · {{ activeDutyPump === 'P-02' ? 'RUN' : 'STBY' }}
                   </text>
                 </g>
 
-                <!-- ISA Field Instrument Bubbles & Dark Tabular Readouts -->
-                <rect x="506" y="24" width="84" height="62" rx="2" fill="#E2E8F0" stroke="#334155" stroke-width="1.4" />
-                <text x="548" y="36" text-anchor="middle" fill="#0F172A" font-size="7.5" font-family="monospace" font-weight="700">FT-201 FLOW</text>
-                <rect x="512" y="42" width="72" height="38" rx="1.5" fill="#0F172A" stroke="#334155" stroke-width="1" />
-                <text x="548" y="57" text-anchor="middle" fill="#F8FAFC" font-size="11" font-family="monospace" font-weight="700">{{ utilityFlowLpm }}</text>
-                <text x="548" y="68" text-anchor="middle" fill="#94A3B8" font-size="6.8" font-family="monospace">L/min · SP 150</text>
+                <!-- Enlarged ISA Field Instrument Faceplates -->
+                <rect x="516" y="34" width="130" height="114" rx="3" fill="#E2E8F0" stroke="#334155" stroke-width="2" />
+                <text x="581" y="56" text-anchor="middle" fill="#0F172A" font-size="13" font-family="monospace" font-weight="700">FT-201 FLOW</text>
+                <rect x="524" y="66" width="114" height="72" rx="3" fill="#0F172A" stroke="#334155" stroke-width="1.4" />
+                <text x="581" y="99" text-anchor="middle" fill="#F8FAFC" font-size="20" font-family="monospace" font-weight="700">{{ utilityFlowLpm }}</text>
+                <text x="581" y="124" text-anchor="middle" fill="#CBD5E1" font-size="13" font-family="monospace">L/m · SP 150</text>
 
-                <rect x="506" y="106" width="84" height="66" rx="2" fill="#E2E8F0" stroke="#334155" stroke-width="1.4" />
-                <text x="548" y="118" text-anchor="middle" fill="#0F172A" font-size="7.5" font-family="monospace" font-weight="700">PT-204 HDR</text>
-                <rect x="512" y="124" width="72" height="42" rx="1.5" fill="#0F172A" stroke="#334155" stroke-width="1" />
-                <text x="548" y="141" text-anchor="middle" fill="#F8FAFC" font-size="11" font-family="monospace" font-weight="700">{{ headerPressureBar }}</text>
-                <text x="548" y="153" text-anchor="middle" fill="#94A3B8" font-size="6.8" font-family="monospace">bar · SP 4.50</text>
-                <circle cx="518" cy="115" r="2.8" fill="#16A34A" />
+                <rect x="516" y="176" width="130" height="116" rx="3" fill="#E2E8F0" stroke="#334155" stroke-width="2" />
+                <circle cx="531" cy="193" r="4.5" fill="#16A34A" />
+                <text x="588" y="198" text-anchor="middle" fill="#0F172A" font-size="13" font-family="monospace" font-weight="700">PT-204 HDR</text>
+                <rect x="524" y="208" width="114" height="74" rx="3" fill="#0F172A" stroke="#334155" stroke-width="1.4" />
+                <text x="581" y="241" text-anchor="middle" fill="#F8FAFC" font-size="20" font-family="monospace" font-weight="700">{{ headerPressureBar }}</text>
+                <text x="581" y="266" text-anchor="middle" fill="#CBD5E1" font-size="13" font-family="monospace">bar · SP 4.50</text>
               </svg>
-
-              <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[10px]">
-                <button
-                  type="button"
-                  class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded border border-slate-300 bg-white text-[#0F172A] hover:border-[#334155] font-mono font-semibold transition-colors"
-                  @click="swapDutyPump"
-                >
-                  <span class="w-2 h-2 rounded-full bg-[#16A34A]" />
-                  <span>Swap Duty Pump ({{ activeDutyPump }})</span>
-                </button>
-                <span class="text-[#475569] font-mono tabular-nums">HDR: {{ headerPressureBar }} bar · {{ utilityFlowLpm }} L/m</span>
-              </div>
             </div>
 
-            <!-- HMI 03: Conveyor & Overhead Line HMI (ISA-101 Faceplate) -->
+            <!-- HMI 03: Conveyor & Overhead Line HMI (Enlarged 660x330 ISA-101 Canvas) -->
             <div
               v-else
-              class="rounded-lg bg-[#E5E7EB] border border-slate-300 p-2 text-[#1E293B] shadow-inner space-y-1.5"
+              class="flex-1 rounded-lg bg-[#E5E7EB] border border-slate-300 p-1.5 text-[#1E293B] shadow-inner flex items-center"
             >
-              <svg viewBox="0 0 600 206" class="w-full h-auto block" role="img" aria-label="ISA-101 Overhead Conveyor and Line Plant HMI">
-                <rect x="0" y="0" width="600" height="206" rx="4" fill="#E5E7EB" />
-                <rect x="4" y="4" width="592" height="198" rx="3" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1" />
+              <svg
+                viewBox="0 0 660 330"
+                class="w-full h-auto block"
+                role="img"
+                aria-label="ISA-101 Overhead Conveyor and Line Plant HMI"
+              >
+                <rect x="0" y="0" width="660" height="330" rx="5" fill="#E5E7EB" />
+                <rect x="4" y="4" width="652" height="322" rx="4" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.5" />
 
-                <!-- Standardized Monorail Double-Line Track -->
-                <rect x="70" y="58" width="460" height="100" rx="50" fill="none" stroke="#334155" stroke-width="12" />
-                <rect x="70" y="58" width="460" height="100" rx="50" fill="none" stroke="#CBD5E1" stroke-width="8" />
+                <!-- Enlarged Monorail Double-Line Stadium Track -->
+                <rect x="64" y="82" width="532" height="166" rx="83" fill="none" stroke="#334155" stroke-width="14" />
+                <rect x="64" y="82" width="532" height="166" rx="83" fill="none" stroke="#CBD5E1" stroke-width="9" />
                 <rect
-                  x="70"
-                  y="58"
-                  width="460"
-                  height="100"
-                  rx="50"
+                  x="64"
+                  y="82"
+                  width="532"
+                  height="166"
+                  rx="83"
                   fill="none"
                   stroke="#2678C5"
                   stroke-width="2"
-                  stroke-dasharray="9 7"
+                  stroke-dasharray="10 8"
                   :stroke-dashoffset="pipeDashOffset"
                 />
 
                 <!-- Center ISA VFD Drive Motor Control Block -->
-                <rect x="184" y="76" width="232" height="64" rx="2" fill="#E2E8F0" stroke="#334155" stroke-width="1.5" />
-                <rect x="184" y="76" width="232" height="15" fill="#CBD5E1" stroke="#334155" stroke-width="1.1" />
-                <text x="191" y="86" fill="#0F172A" font-size="8" font-family="monospace" font-weight="700">M-01 · MAIN VFD DRIVE</text>
-                <circle cx="406" cy="83.5" r="3" fill="#16A34A" stroke="#1E293B" stroke-width="0.7" />
+                <rect x="182" y="110" width="296" height="110" rx="3" fill="#E2E8F0" stroke="#334155" stroke-width="2" />
+                <rect x="182" y="110" width="296" height="28" fill="#CBD5E1" stroke="#334155" stroke-width="1.6" />
+                <text x="194" y="129" fill="#0F172A" font-size="14" font-family="monospace" font-weight="700">M-01 · MAIN VFD DRIVE</text>
+                <circle cx="463" cy="124" r="5" fill="#16A34A" stroke="#1E293B" stroke-width="1.2" />
 
-                <rect x="192" y="96" width="104" height="38" rx="1.5" fill="#0F172A" stroke="#334155" stroke-width="1" />
-                <text x="244" y="106" text-anchor="middle" fill="#94A3B8" font-size="6.6" font-family="monospace">VFD FREQ (PV)</text>
-                <text x="244" y="119" text-anchor="middle" fill="#F8FAFC" font-size="10.5" font-family="monospace" font-weight="700">{{ vfdFreqHz }} Hz</text>
-                <text x="244" y="129" text-anchor="middle" fill="#94A3B8" font-size="6.4" font-family="monospace">SP: 50.0 Hz</text>
+                <rect x="192" y="146" width="134" height="66" rx="3" fill="#0F172A" stroke="#334155" stroke-width="1.4" />
+                <text x="259" y="164" text-anchor="middle" fill="#94A3B8" font-size="12" font-family="monospace" font-weight="600">VFD FREQ</text>
+                <text x="259" y="186" text-anchor="middle" fill="#F8FAFC" font-size="17" font-family="monospace" font-weight="700">{{ vfdFreqHz }} Hz</text>
+                <text x="259" y="204" text-anchor="middle" fill="#CBD5E1" font-size="13" font-family="monospace">SP: 50.0 Hz</text>
 
-                <rect x="304" y="96" width="104" height="38" rx="1.5" fill="#0F172A" stroke="#334155" stroke-width="1" />
-                <text x="356" y="106" text-anchor="middle" fill="#94A3B8" font-size="6.6" font-family="monospace">LINE SPEED (PV)</text>
-                <text x="356" y="119" text-anchor="middle" fill="#F8FAFC" font-size="10.5" font-family="monospace" font-weight="700">{{ conveyorSpeedMs }} m/s</text>
-                <text x="356" y="129" text-anchor="middle" fill="#94A3B8" font-size="6.4" font-family="monospace">SP: 1.25 m/s</text>
+                <rect x="334" y="146" width="134" height="66" rx="3" fill="#0F172A" stroke="#334155" stroke-width="1.4" />
+                <text x="401" y="164" text-anchor="middle" fill="#94A3B8" font-size="12" font-family="monospace" font-weight="600">LINE SPEED</text>
+                <text x="401" y="186" text-anchor="middle" fill="#F8FAFC" font-size="17" font-family="monospace" font-weight="700">{{ conveyorSpeedMs }} m/s</text>
+                <text x="401" y="204" text-anchor="middle" fill="#CBD5E1" font-size="13" font-family="monospace">SP: 1.25 m/s</text>
 
-                <!-- 4 ISA Station Interlock Status Faceplates -->
-                <g font-family="monospace" font-size="8" font-weight="700">
-                  <rect x="92" y="14" width="128" height="22" rx="2" fill="#F8FAFC" stroke="#334155" stroke-width="1.2" />
-                  <circle cx="104" cy="25" r="3.5" fill="#16A34A" />
-                  <text x="114" y="28" fill="#0F172A">ST-01 LOAD · RDY</text>
+                <!-- 4 Enlarged ISA Station Interlock Status Faceplates -->
+                <g font-family="monospace" font-size="13" font-weight="700">
+                  <rect x="74" y="16" width="206" height="34" rx="3" fill="#F8FAFC" stroke="#334155" stroke-width="1.8" />
+                  <circle cx="94" cy="33" r="5" fill="#16A34A" />
+                  <text x="108" y="38" fill="#0F172A">ST-01 LOAD · RDY</text>
 
-                  <rect x="380" y="14" width="134" height="22" rx="2" fill="#F8FAFC" stroke="#334155" stroke-width="1.2" />
-                  <circle cx="392" cy="25" r="3.5" fill="#16A34A" />
-                  <text x="402" y="28" fill="#0F172A">ST-02 SPRAY · RUN</text>
+                  <rect x="380" y="16" width="210" height="34" rx="3" fill="#F8FAFC" stroke="#334155" stroke-width="1.8" />
+                  <circle cx="400" cy="33" r="5" fill="#16A34A" />
+                  <text x="414" y="38" fill="#0F172A">ST-02 SPRAY · RUN</text>
 
-                  <rect x="380" y="172" width="134" height="22" rx="2" fill="#FEF3C7" stroke="#D97706" stroke-width="1.2" />
-                  <circle cx="392" cy="183" r="3.5" fill="#D97706" />
-                  <text x="402" y="186" fill="#92400E">ST-03 CURE · WARN</text>
+                  <rect x="380" y="280" width="210" height="34" rx="3" fill="#FEF3C7" stroke="#D97706" stroke-width="1.8" />
+                  <circle cx="400" cy="297" r="5" fill="#D97706" />
+                  <text x="414" y="302" fill="#92400E">ST-03 CURE · WARN</text>
 
-                  <rect x="92" y="172" width="128" height="22" rx="2" fill="#F8FAFC" stroke="#334155" stroke-width="1.2" />
-                  <circle cx="104" cy="183" r="3.5" fill="#16A34A" />
-                  <text x="114" y="186" fill="#0F172A">ST-04 UNLD · RDY</text>
+                  <rect x="74" y="280" width="206" height="34" rx="3" fill="#F8FAFC" stroke="#334155" stroke-width="1.8" />
+                  <circle cx="94" cy="297" r="5" fill="#16A34A" />
+                  <text x="108" y="302" fill="#0F172A">ST-04 UNLD · RDY</text>
                 </g>
 
-                <!-- Live Gliding Carrier IDs -->
+                <!-- Enlarged Gliding Carrier Badges -->
                 <g v-for="c in conveyorCarriers" :key="c.id" :transform="`translate(${c.x.toFixed(1)}, ${c.y.toFixed(1)})`">
-                  <rect x="-23" y="-10" width="46" height="20" rx="2" fill="#0F172A" stroke="#334155" stroke-width="1.4" />
-                  <text x="0" y="3" text-anchor="middle" fill="#F8FAFC" font-size="8" font-family="monospace" font-weight="700">{{ c.id }}</text>
+                  <rect x="-32" y="-14" width="64" height="28" rx="3" fill="#0F172A" stroke="#334155" stroke-width="1.8" />
+                  <text x="0" y="5" text-anchor="middle" fill="#F8FAFC" font-size="13" font-family="monospace" font-weight="700">{{ c.id }}</text>
                 </g>
               </svg>
-
-              <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[10px] text-[#334155]">
-                <span class="inline-flex items-center gap-1.5 font-mono font-semibold text-[#15803D]">
-                  <span class="w-2 h-2 rounded-full bg-[#16A34A]" />
-                  E-Stop &amp; Curtain Interlock: OK
-                </span>
-                <span class="font-mono text-[#475569] tabular-nums">4 Active Carriers · Pitch 3.2 m</span>
-              </div>
             </div>
           </div>
 
@@ -1464,24 +1458,47 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <!-- 7. SCADA DESIGNER: Mini Live Screen-Builder Canvas with Draggable PLC Tag Widgets -->
-          <div v-else class="space-y-2.5">
-            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-              <span class="text-[#475569]">
-                Drag any live PLC tag widget to arrange custom HMI screens.
-              </span>
+          <!-- 7. SCADA DESIGNER (Edit Mode): Enlarged Draggable HMI Canvas -->
+          <div v-else class="flex-1 flex flex-col gap-2">
+            <!-- Clean HMI Toolbar: Run Mode | Edit Mode Toggle + Reset Layout -->
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div
+                class="inline-flex items-center gap-0.5 rounded-lg bg-slate-200/95 border border-slate-300 p-0.5 shrink-0"
+                role="tablist"
+                aria-label="HMI display mode"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected="false"
+                  class="px-2.5 py-1 rounded-md text-[11px] font-semibold text-[#334155] hover:text-[#0F172A] transition-colors"
+                  @click="selectPanel('scada-screens')"
+                >
+                  Run Mode
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected="true"
+                  class="px-2.5 py-1 rounded-md text-[11px] font-bold bg-[#0B1F3A] text-white shadow-2xs transition-colors"
+                  @click="selectPanel('designer')"
+                >
+                  Edit Mode
+                </button>
+              </div>
+
               <button
                 type="button"
                 class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-semibold text-[#0F172A] hover:border-[#2678C5] hover:text-[#2678C5] transition-colors"
                 @click="resetDesignerLayout"
               >
-                Reset Canvas
+                Reset Layout
               </button>
             </div>
 
             <div
               ref="designerCanvasRef"
-              class="relative w-full h-[225px] rounded-xl bg-white border-2 border-dashed border-[#94A3B8]/60 overflow-hidden touch-none"
+              class="relative w-full flex-1 min-h-[280px] lg:min-h-[340px] rounded-xl bg-white border-2 border-dashed border-[#94A3B8]/60 overflow-hidden touch-none"
               style="
                 background-image:
                   linear-gradient(to right, rgba(38, 120, 197, 0.08) 1px, transparent 1px),
@@ -1495,7 +1512,7 @@ onUnmounted(() => {
               <div
                 v-for="w in designerWidgets"
                 :key="w.id"
-                class="absolute -translate-x-1/2 -translate-y-1/2 w-[142px] sm:w-[156px] rounded-xl bg-white border-2 p-2 shadow-md cursor-grab active:cursor-grabbing transition-shadow"
+                class="absolute -translate-x-1/2 -translate-y-1/2 w-[158px] sm:w-[174px] rounded-xl bg-white border-2 p-2.5 shadow-md cursor-grab active:cursor-grabbing transition-shadow"
                 :style="{
                   left: `${w.x}%`,
                   top: `${w.y}%`,
@@ -1504,29 +1521,19 @@ onUnmounted(() => {
                 }"
                 @pointerdown="startWidgetDrag(w.id, $event)"
               >
-                <div class="flex items-center justify-between text-[9px] font-bold uppercase tracking-wider">
+                <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider">
                   <span class="truncate" :style="{ color: w.accent }">{{ w.plc }}</span>
                   <span class="text-slate-400">⋮⋮</span>
                 </div>
-                <p class="mt-0.5 text-[11px] font-semibold text-[#0F172A] truncate">{{ w.label }}</p>
-                <div class="mt-1 flex items-baseline justify-between">
-                  <span class="font-display text-sm font-bold tabular-nums" :style="{ color: w.accent }">
+                <p class="mt-0.5 text-xs font-semibold text-[#0F172A] truncate">{{ w.label }}</p>
+                <div class="mt-1.5 flex items-baseline justify-between">
+                  <span class="font-display text-base font-bold tabular-nums" :style="{ color: w.accent }">
                     {{ designerLiveValue(w.id) }} {{ w.unit }}
                   </span>
-                  <span class="text-[9px] font-mono text-[#64748B]">{{ w.tag.split('.')[1] }}</span>
+                  <span class="text-[10px] font-mono text-[#64748B]">{{ w.tag.split('.')[1] }}</span>
                 </div>
               </div>
             </div>
-          </div>
-
-          <!-- Bottom Quick Status Bar (Desktop Only to Keep Mobile Console Compact) -->
-          <div class="hidden lg:flex pt-1 flex-wrap items-center justify-between gap-2 text-[11px] text-[#64748B]">
-            <span class="font-medium">
-              Click any sidebar tab or header button above to inspect live modules.
-            </span>
-            <span class="font-semibold text-[#2678C5]">
-              Taikisha Engineering India · i-TIPS
-            </span>
           </div>
         </div>
       </div>

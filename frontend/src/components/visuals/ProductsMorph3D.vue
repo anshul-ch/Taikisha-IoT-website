@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
   detectWebGLSupport,
   getRecommendedPixelRatio,
@@ -48,70 +49,197 @@ const HUD_BY_PRODUCT: Record<MorphProductId, HudMeta> = {
     hudTitle: '03 · INDUSTRIAL EDGE-AI COMPUTE',
     hudTag: '100% ON-PREMISE · AIR-GAPPED',
     accentHex: '#0D9488',
-    detailLine: 'LOCAL WORKSTATION · MULTILINGUAL VOICE & RAG · ZERO CLOUD DEPENDENCY',
+    detailLine: 'ON-PREMISE APPLIANCE · MULTILINGUAL VOICE & RAG · ZERO CLOUD',
   },
 };
 
 const activeHud = computed(() => HUD_BY_PRODUCT[props.activeProduct]);
 
-// Live i-Assist Multilingual On-Premise AI Demo State
+// Live i-Assist Multilingual On-Premise Streaming State (Randomized Non-Repeating Pool)
 type AssistLangCode = 'en' | 'hi' | 'ja';
 
-interface AssistLangDemo {
+interface AssistQueryItem {
+  prompt: string;
+  response: string;
+}
+
+interface AssistLangTab {
   code: AssistLangCode;
   label: string;
-  queryLabel: string;
-  query: string;
-  response: string;
   badge: string;
   accentHex: number;
 }
 
-const ASSIST_LANG_DEMOS: AssistLangDemo[] = [
-  {
-    code: 'en',
-    label: 'English',
-    queryLabel: 'Query',
-    query: 'Booth 2 OEE?',
-    response: '94.2% · Optimal',
-    badge: '100% On-Premise · 18 ms',
-    accentHex: 0x0d9488,
-  },
-  {
-    code: 'hi',
-    label: 'हिन्दी',
-    queryLabel: 'प्रश्न',
-    query: 'बूथ 2 का OEE?',
-    response: '94.2% · सामान्य',
-    badge: '100% ऑन-प्रिमाइस · 18 ms',
-    accentHex: 0x2678c5,
-  },
-  {
-    code: 'ja',
-    label: '日本語',
-    queryLabel: '質問',
-    query: 'ブース2のOEEは？',
-    response: '94.2% · 正常',
-    badge: '100% オンプレミス · 18 ms',
-    accentHex: 0x0284c7,
-  },
+const ASSIST_LANG_TABS: AssistLangTab[] = [
+  { code: 'en', label: 'English', badge: '100% On-Premise · Air-Gapped', accentHex: 0x0d9488 },
+  { code: 'hi', label: 'हिन्दी', badge: '100% ऑन-प्रिमाइस · एयर-गैप्ड', accentHex: 0x2678c5 },
+  { code: 'ja', label: '日本語', badge: '100% オンプレミス · ローカル', accentHex: 0x0284c7 },
 ];
 
-const activeAssistLang = ref<AssistLangCode>('en');
-const assistLangPinned = ref(false);
-let assistLangPulse = 0;
-let assistLangAutoAccum = 0;
+const ASSIST_QUERY_POOLS: Record<AssistLangCode, AssistQueryItem[]> = {
+  en: [
+    {
+      prompt: 'Booth 2 OEE & active faults?',
+      response: 'OEE 94.2% · 0 active faults · 18 ms local',
+    },
+    {
+      prompt: 'Summarize Line 3 vision defects this shift',
+      response: '2 surface scratches flagged on Cam-04 · 99.6% pass rate',
+    },
+    {
+      prompt: 'Current Paint Shop EMS power load?',
+      response: '143.7 kW · Power Factor 0.98 · 4% below shift target',
+    },
+    {
+      prompt: 'Curing Oven Zone 2 temperature trend?',
+      response: '182.4 °C · Stable within ±1.5 °C setpoint',
+    },
+    {
+      prompt: 'Check Lube Tank 1 level & maintenance SOP',
+      response: '87% nominal · Next filter swap in 140 runtime hrs',
+    },
+  ],
+  hi: [
+    {
+      prompt: 'बूथ 2 का OEE और अलार्म?',
+      response: 'OEE 94.2% · कोई अलार्म नहीं · 18 ms लोकल',
+    },
+    {
+      prompt: 'लाइन 3 विज़न डिफेक्ट रिपोर्ट?',
+      response: 'Cam-04 पर 2 स्क्रैच डिटेक्ट · 99.6% पास रेट',
+    },
+    {
+      prompt: 'पेंट शॉप की वर्तमान बिजली खपत?',
+      response: '143.7 kW · पावर फैक्टर 0.98 · लक्ष्य से 4% कम',
+    },
+    {
+      prompt: 'क्योरिंग ओवन ज़ोन 2 का तापमान?',
+      response: '182.4 °C · सेटपॉइंट के भीतर स्थिर',
+    },
+    {
+      prompt: 'ल्यूब टैंक 1 का स्तर क्या है?',
+      response: '87% सामान्य · अगला फिल्टर बदलाव 140 घंटे में',
+    },
+  ],
+  ja: [
+    {
+      prompt: 'ブース2のOEEと異常は？',
+      response: 'OEE 94.2% · 異常なし · 18 ms ローカル',
+    },
+    {
+      prompt: 'ライン3の外観検査不良を確認',
+      response: 'Cam-04で2件検出 · 良品率 99.6%',
+    },
+    {
+      prompt: '塗装ラインの現在の電力負荷は？',
+      response: '143.7 kW · 力率 0.98 · 目標比 -4%',
+    },
+    {
+      prompt: '乾燥炉ゾーン2の温度推移は？',
+      response: '182.4 °C · 設定値 ±1.5 °C 以内で安定',
+    },
+    {
+      prompt: '潤滑油タンク1の残量を確認',
+      response: '87% 正常 · 次回フィルタ交換まで140時間',
+    },
+  ],
+};
 
-const currentAssistDemo = computed<AssistLangDemo>(
-  () => ASSIST_LANG_DEMOS.find((d) => d.code === activeAssistLang.value) ?? ASSIST_LANG_DEMOS[0],
+const activeAssistLang = ref<AssistLangCode>('en');
+const activeAssistPrompt = ref<string>(ASSIST_QUERY_POOLS.en[0].prompt);
+const streamedAssistResponse = ref<string>(ASSIST_QUERY_POOLS.en[0].response);
+const isAssistStreaming = ref<boolean>(false);
+
+const lastQueryIndexByLang: Record<AssistLangCode, number> = {
+  en: -1,
+  hi: -1,
+  ja: -1,
+};
+
+let assistStreamEnergy = 0;
+let assistAutoCycleAccum = 0;
+let assistStreamTimer: number | null = null;
+
+const currentAssistTab = computed<AssistLangTab>(
+  () => ASSIST_LANG_TABS.find((t) => t.code === activeAssistLang.value) ?? ASSIST_LANG_TABS[0],
 );
 
-function selectAssistLang(code: AssistLangCode, pin = true): void {
-  activeAssistLang.value = code;
-  assistLangPulse = 1.0;
-  assistLangAutoAccum = 0;
-  if (pin) assistLangPinned.value = true;
+function segmentGraphemes(text: string, lang: AssistLangCode): string[] {
+  const intlAny = Intl as unknown as {
+    Segmenter?: new (
+      locale: string,
+      opts: { granularity: 'grapheme' },
+    ) => { segment: (input: string) => Iterable<{ segment: string }> };
+  };
+  if (typeof intlAny.Segmenter === 'function') {
+    const seg = new intlAny.Segmenter(lang, { granularity: 'grapheme' });
+    return Array.from(seg.segment(text), (s) => s.segment);
+  }
+  return Array.from(text);
 }
+
+function stopAssistStreamTimer(): void {
+  if (assistStreamTimer !== null) {
+    window.clearInterval(assistStreamTimer);
+    assistStreamTimer = null;
+  }
+}
+
+function triggerAssistQuery(code: AssistLangCode): void {
+  stopAssistStreamTimer();
+  const pool = ASSIST_QUERY_POOLS[code];
+  const prevIdx = lastQueryIndexByLang[code];
+  const candidateIndices: number[] = [];
+  for (let i = 0; i < pool.length; i += 1) {
+    if (i !== prevIdx) candidateIndices.push(i);
+  }
+  const pickedIdx = candidateIndices[Math.floor(Math.random() * candidateIndices.length)] ?? 0;
+  lastQueryIndexByLang[code] = pickedIdx;
+
+  const item = pool[pickedIdx];
+  activeAssistLang.value = code;
+  activeAssistPrompt.value = item.prompt;
+  assistAutoCycleAccum = 0;
+  assistStreamEnergy = 1.0;
+
+  if (prefersReducedMotionNow()) {
+    streamedAssistResponse.value = item.response;
+    isAssistStreaming.value = false;
+    return;
+  }
+
+  const units = segmentGraphemes(item.response, code);
+  const step = Math.max(1, Math.ceil(units.length / 26));
+  let cursor = 0;
+  streamedAssistResponse.value = '';
+  isAssistStreaming.value = true;
+
+  assistStreamTimer = window.setInterval(() => {
+    cursor = Math.min(units.length, cursor + step);
+    streamedAssistResponse.value = units.slice(0, cursor).join('');
+    assistStreamEnergy = Math.max(assistStreamEnergy, 0.92);
+    if (cursor >= units.length) {
+      stopAssistStreamTimer();
+      isAssistStreaming.value = false;
+    }
+  }, 36);
+}
+
+function selectAssistLang(code: AssistLangCode): void {
+  triggerAssistQuery(code);
+}
+
+watch(
+  () => props.activeProduct,
+  (next) => {
+    if (next === 'i-assist') {
+      triggerAssistQuery(activeAssistLang.value);
+    } else {
+      stopAssistStreamTimer();
+      isAssistStreaming.value = false;
+    }
+  },
+);
 
 // Live i-Vision inspection counters & active scan-zone status badge
 const visionStats = reactive({
@@ -129,6 +257,8 @@ const webglSupported = ref(true);
 let renderer: THREE.WebGLRenderer | null = null;
 let scene: THREE.Scene | null = null;
 let camera: THREE.PerspectiveCamera | null = null;
+let pmremGenerator: THREE.PMREMGenerator | null = null;
+let envRenderTarget: THREE.WebGLRenderTarget | null = null;
 let resizeObserver: ResizeObserver | null = null;
 let intersectionObserver: IntersectionObserver | null = null;
 let rafId: number | null = null;
@@ -170,42 +300,51 @@ let visionFrustumMat: THREE.MeshBasicMaterial | null = null;
 let nextPartSeq = 1;
 
 // ============================================================================
-// MODEL 03 · i-Assist (Industrial Edge-AI Compute Unit + Illuminated AI Dock + 3D Language Beams)
+// MODEL 03 · i-Assist (Sleek Chamfered AI Appliance + Flush Top Logo + Holographic Halo)
 // ============================================================================
-interface AssistDataBeam {
-  code: AssistLangCode;
-  curve: THREE.CatmullRomCurve3;
-  coreMat: THREE.MeshBasicMaterial;
-  glowMat: THREE.MeshBasicMaterial;
-  pulses: Array<{ sprite: THREE.Sprite; progress: number; speed: number }>;
-  accentHex: number;
-}
-
-interface AssistGpuBar {
-  mesh: THREE.Mesh;
-  mat: THREE.MeshStandardMaterial;
-  baseHeight: number;
+interface AssistWaveRing {
+  line: THREE.LineLoop;
+  positions: Float32Array;
+  mat: THREE.LineBasicMaterial;
+  baseRadius: number;
+  baseY: number;
+  freqA: number;
+  freqB: number;
+  speedA: number;
+  speedB: number;
   phase: number;
-}
-
-interface AssistLanLed {
-  mat: THREE.MeshBasicMaterial;
-  phase: number;
+  baseOpacity: number;
   baseHex: number;
 }
 
+interface AssistDustMeta {
+  angle: number;
+  radius: number;
+  y: number;
+  speedY: number;
+  angularSpeed: number;
+  phase: number;
+}
+
+interface AssistRearLed {
+  mat: THREE.MeshBasicMaterial;
+  phase: number;
+}
+
 let assistChassisGroup: THREE.Group | null = null;
-let assistDockOuterRing: THREE.Mesh | null = null;
-let assistDockInnerRing: THREE.Mesh | null = null;
-let assistDockTickRing: THREE.Group | null = null;
-let assistCoreScreenMat: THREE.MeshStandardMaterial | null = null;
-let assistCoreEmblemMesh: THREE.Mesh | null = null;
-let assistCoreInnerGlow: THREE.Mesh | null = null;
-const assistGpuBars: AssistGpuBar[] = [];
-const assistLanLeds: AssistLanLed[] = [];
-const assistDataBeams: AssistDataBeam[] = [];
-let isDockHovered = false;
-let smoothDockHover = 0;
+let assistFrontLedMat: THREE.MeshStandardMaterial | null = null;
+let assistFrontGlowMat: THREE.MeshBasicMaterial | null = null;
+let assistFrontStatusDotMat: THREE.MeshBasicMaterial | null = null;
+let assistHaloVeilMat: THREE.MeshBasicMaterial | null = null;
+let assistDustPoints: THREE.Points | null = null;
+let assistDustPositions: Float32Array | null = null;
+let assistDustMat: THREE.PointsMaterial | null = null;
+const assistWaveRings: AssistWaveRing[] = [];
+const assistDustMeta: AssistDustMeta[] = [];
+const assistRearLeds: AssistRearLed[] = [];
+const assistColorA = new THREE.Color(0x0d9488);
+const assistColorB = new THREE.Color(0x2678c5);
+const assistColorMix = new THREE.Color();
 
 // Smooth cross-fade morph weights
 const weights = { vision: 0, assist: 0 };
@@ -236,7 +375,6 @@ function onPointerMove(e: PointerEvent): void {
   if (rect.width > 0 && rect.height > 0 && e.pointerType !== 'touch') {
     pointerNx = Math.max(-1, Math.min(1, ((e.clientX - rect.left) / rect.width) * 2 - 1));
     pointerNy = Math.max(-1, Math.min(1, ((e.clientY - rect.top) / rect.height) * 2 - 1));
-    isDockHovered = true;
   }
   if (isDragging) {
     const dx = e.clientX - dragLastX;
@@ -254,7 +392,6 @@ function onPointerUp(): void {
 
 function onPointerLeave(): void {
   isDragging = false;
-  isDockHovered = false;
   pointerNx = 0;
   pointerNy = 0;
 }
@@ -616,11 +753,81 @@ function buildVisionInspectionRig(): THREE.Group {
   return group;
 }
 
+function createRoundedRectShape(width: number, height: number, radius: number): THREE.Shape {
+  const shape = new THREE.Shape();
+  const hw = width / 2;
+  const hh = height / 2;
+  const r = Math.min(radius, hw * 0.45, hh * 0.45);
+  shape.moveTo(-hw + r, -hh);
+  shape.lineTo(hw - r, -hh);
+  shape.quadraticCurveTo(hw, -hh, hw, -hh + r);
+  shape.lineTo(hw, hh - r);
+  shape.quadraticCurveTo(hw, hh, hw - r, hh);
+  shape.lineTo(-hw + r, hh);
+  shape.quadraticCurveTo(-hw, hh, -hw, hh - r);
+  shape.lineTo(-hw, -hh + r);
+  shape.quadraticCurveTo(-hw, -hh, -hw + r, -hh);
+  return shape;
+}
+
+function drawRoundedRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+): void {
+  const cr = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + cr, y);
+  ctx.lineTo(x + w - cr, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + cr);
+  ctx.lineTo(x + w, y + h - cr);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - cr, y + h);
+  ctx.lineTo(x + cr, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - cr);
+  ctx.lineTo(x, y + cr);
+  ctx.quadraticCurveTo(x, y, x + cr, y);
+  ctx.closePath();
+}
+
 /**
- * Create the precision circular telemetry deck texture for the interactive illuminated AI dock.
+ * Subtle brushed-aluminum grain texture for precision machined studio surfaces.
  */
-function createAssistDockDeckTexture(): THREE.CanvasTexture {
-  const size = 1024;
+function createBrushedAluminumTexture(): THREE.CanvasTexture {
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  if (ctx) {
+    ctx.fillStyle = '#D7E0EA';
+    ctx.fillRect(0, 0, size, size);
+
+    for (let y = 0; y < size; y += 1) {
+      const n = Math.sin(y * 1.7) * 0.5 + Math.cos(y * 4.3) * 0.5;
+      const alpha = 0.025 + ((n + 1) * 0.5) * 0.035;
+      ctx.fillStyle = y % 2 === 0 ? `rgba(255,255,255,${alpha})` : `rgba(100,116,139,${alpha})`;
+      ctx.fillRect(0, y, size, 1);
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = getMaxAnisotropy();
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Soft studio ground contact shadow under the sleek AI appliance on #F8FAFC.
+ */
+function createSoftGroundShadowTexture(): THREE.CanvasTexture {
+  const size = 512;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
@@ -631,118 +838,134 @@ function createAssistDockDeckTexture(): THREE.CanvasTexture {
     const cx = size / 2;
     const cy = size / 2;
 
-    const bgGrad = ctx.createRadialGradient(cx, cy, 40, cx, cy, 490);
-    bgGrad.addColorStop(0, '#162A44');
-    bgGrad.addColorStop(0.58, '#0D192B');
-    bgGrad.addColorStop(1, '#070E1A');
+    const outer = ctx.createRadialGradient(cx, cy, 42, cx, cy, 244);
+    outer.addColorStop(0, 'rgba(15, 23, 42, 0.24)');
+    outer.addColorStop(0.42, 'rgba(15, 23, 42, 0.14)');
+    outer.addColorStop(0.72, 'rgba(15, 23, 42, 0.045)');
+    outer.addColorStop(1, 'rgba(15, 23, 42, 0)');
+    ctx.fillStyle = outer;
+    ctx.fillRect(0, 0, size, size);
 
-    ctx.beginPath();
-    ctx.arc(cx, cy, 488, 0, Math.PI * 2);
-    ctx.fillStyle = bgGrad;
+    // Subtle tighter ambient-occlusion footprint right beneath the plinth
+    ctx.save();
+    ctx.filter = 'blur(18px)';
+    drawRoundedRectPath(ctx, 134, 134, 244, 244, 46);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
     ctx.fill();
-
-    // Precision outer & inner status ring grooves
-    ctx.lineWidth = 6;
-    ctx.strokeStyle = 'rgba(13, 148, 136, 0.85)';
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.arc(cx, cy, 442, 0, Math.PI * 2);
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.42)';
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.arc(cx, cy, 344, 0, Math.PI * 2);
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([14, 10]);
-    ctx.strokeStyle = 'rgba(45, 212, 191, 0.35)';
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // 48 precision radial telemetry ticks around the perimeter
-    for (let i = 0; i < 48; i += 1) {
-      const a = (i / 48) * Math.PI * 2;
-      const major = i % 6 === 0;
-      const rInner = major ? 404 : 420;
-      const rOuter = 440;
-      ctx.beginPath();
-      ctx.moveTo(cx + Math.cos(a) * rInner, cy + Math.sin(a) * rInner);
-      ctx.lineTo(cx + Math.cos(a) * rOuter, cy + Math.sin(a) * rOuter);
-      ctx.lineWidth = major ? 4 : 2;
-      ctx.strokeStyle = major ? '#2DD4BF' : 'rgba(148, 163, 184, 0.45)';
-      ctx.stroke();
-    }
-
-    // Subtle orthogonal alignment traces under the compute chassis
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
-    ctx.lineWidth = 2;
-    for (let i = 0; i < 4; i += 1) {
-      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-      ctx.beginPath();
-      ctx.moveTo(cx + Math.cos(a) * 140, cy + Math.sin(a) * 140);
-      ctx.lineTo(cx + Math.cos(a) * 335, cy + Math.sin(a) * 335);
-      ctx.stroke();
-    }
+    ctx.restore();
   }
 
   const tex = new THREE.CanvasTexture(canvas);
-  tex.anisotropy = getMaxAnisotropy();
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.minFilter = THREE.LinearFilter;
-  tex.magFilter = THREE.LinearFilter;
   tex.needsUpdate = true;
   return tex;
 }
 
 /**
- * Create the crisp, uncut, generously padded front illuminated nameplate texture
- * displaying the official `i-Assist` logo + `ON-PREMISE INDUSTRIAL AI`.
+ * Soft horizontal bloom halo for the recessed front breathing LED light strip.
  */
-function createAssistNameplateTexture(): THREE.CanvasTexture {
-  const width = 1280;
-  const height = 360;
+function createFrontSeamGlowTexture(): THREE.CanvasTexture {
+  const w = 256;
+  const h = 64;
   const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  canvas.width = w;
+  canvas.height = h;
   const ctx = canvas.getContext('2d');
 
-  const drawNameplate = (logoImg?: HTMLImageElement) => {
-    if (!ctx) return;
-    ctx.clearRect(0, 0, width, height);
-
-    // Sleek dark obsidian panel background with generous safe margins
-    const grad = ctx.createLinearGradient(0, 0, width, height);
-    grad.addColorStop(0, '#0D1B2E');
-    grad.addColorStop(0.5, '#091322');
-    grad.addColorStop(1, '#0F223A');
-
+  if (ctx) {
+    ctx.clearRect(0, 0, w, h);
+    const grad = ctx.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w * 0.48);
+    grad.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+    grad.addColorStop(0.35, 'rgba(45, 212, 191, 0.55)');
+    grad.addColorStop(0.72, 'rgba(38, 120, 197, 0.14)');
+    grad.addColorStop(1, 'rgba(38, 120, 197, 0)');
+    ctx.save();
+    ctx.scale(1, 0.32);
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, width, height);
+    ctx.fillRect(0, 0, w, h / 0.32);
+    ctx.restore();
+  }
 
-    // Subtle top illumination sheen
-    const sheen = ctx.createLinearGradient(0, 0, 0, 96);
-    sheen.addColorStop(0, 'rgba(45, 212, 191, 0.16)');
-    sheen.addColorStop(1, 'rgba(45, 212, 191, 0)');
-    ctx.fillStyle = sheen;
-    ctx.fillRect(0, 0, width, 96);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.needsUpdate = true;
+  return tex;
+}
 
-    // Precision glowing perimeter bezel with corner accent ticks
-    ctx.lineWidth = 6;
-    const borderGrad = ctx.createLinearGradient(0, 0, width, 0);
-    borderGrad.addColorStop(0, '#0D9488');
-    borderGrad.addColorStop(0.5, '#38BDF8');
-    borderGrad.addColorStop(1, '#2678C5');
-    ctx.strokeStyle = borderGrad;
-    ctx.strokeRect(14, 14, width - 28, height - 28);
+/**
+ * Ultra-subtle vertical alpha gradient for the delicate holographic light veil above the top surface.
+ */
+function createHaloVeilTexture(): THREE.CanvasTexture {
+  const w = 64;
+  const h = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
 
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
-    ctx.strokeRect(26, 26, width - 52, height - 52);
+  if (ctx) {
+    ctx.clearRect(0, 0, w, h);
+    const grad = ctx.createLinearGradient(0, h, 0, 0);
+    grad.addColorStop(0, 'rgba(13, 148, 136, 0.32)');
+    grad.addColorStop(0.45, 'rgba(38, 120, 197, 0.16)');
+    grad.addColorStop(0.82, 'rgba(56, 189, 248, 0.05)');
+    grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+  }
 
-    // Safe inner bounding box guaranteeing generous padding on every side (zero clipping)
-    const safeMaxW = width - 200;
-    const safeMaxH = height - 88;
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Flush centered top-surface i-Assist logo inlay texture (1024x1024, max anisotropy, SRGB).
+ * Generous safe margins ensure zero letters or emblem strokes ever clip.
+ */
+function createAssistTopLogoTexture(): THREE.CanvasTexture {
+  const size = 1024;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  const drawTopPlate = (logoImg?: HTMLImageElement) => {
+    if (!ctx) return;
+    ctx.clearRect(0, 0, size, size);
+
+    const pad = 22;
+    const plateSize = size - pad * 2;
+    const cornerR = 148;
+
+    // Flush matte-graphite anodized inlay surface with soft satin studio radial sheen
+    drawRoundedRectPath(ctx, pad, pad, plateSize, plateSize, cornerR);
+    const bgGrad = ctx.createRadialGradient(size * 0.42, size * 0.36, 40, size / 2, size / 2, 620);
+    bgGrad.addColorStop(0, '#1B273A');
+    bgGrad.addColorStop(0.55, '#111A28');
+    bgGrad.addColorStop(1, '#0B121E');
+    ctx.fillStyle = bgGrad;
+    ctx.fill();
+
+    // Fine CNC-chamfered brushed silver outer rim
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = 'rgba(203, 213, 225, 0.55)';
+    ctx.stroke();
+
+    // Subtle inner precision hairline border
+    drawRoundedRectPath(ctx, pad + 22, pad + 22, plateSize - 44, plateSize - 44, cornerR - 18);
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(45, 212, 191, 0.24)';
+    ctx.stroke();
+
+    // Subtle concentric optical alignment ring behind logo
+    ctx.beginPath();
+    ctx.arc(size / 2, size / 2, 355, 0, Math.PI * 2);
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+    ctx.stroke();
+
+    // Generous safe bounding box (16% horizontal margin on each side -> guaranteed zero clipping)
+    const safeMaxW = size * 0.72;
+    const safeMaxH = size * 0.3;
 
     if (logoImg && logoImg.complete && logoImg.naturalWidth > 0) {
       const aspect = logoImg.naturalWidth / logoImg.naturalHeight;
@@ -752,31 +975,30 @@ function createAssistNameplateTexture(): THREE.CanvasTexture {
         drawH = safeMaxH;
         drawW = drawH * aspect;
       }
-      const drawX = (width - drawW) / 2;
-      const drawY = (height - drawH) / 2;
+      const drawX = (size - drawW) / 2;
+      const drawY = (size - drawH) / 2;
       ctx.drawImage(logoImg, drawX, drawY, drawW, drawH);
     } else {
-      // Pixel-measured fallback before SVG load finishes — guaranteed zero clipping
+      // Crisp pixel-measured fallback before SVG load finishes
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-
-      ctx.font = '700 112px "Space Grotesk", "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.font = '700 132px "Space Grotesk", "Plus Jakarta Sans", system-ui, sans-serif';
       ctx.fillStyle = '#F8FAFC';
-      ctx.fillText('i-Assist', width / 2, height * 0.44);
+      ctx.fillText('i-Assist', size / 2, size * 0.47);
 
       const subtitle = 'ON-PREMISE INDUSTRIAL AI';
-      let fontSize = 32;
+      let fontSize = 30;
       ctx.font = `600 ${fontSize}px "Plus Jakarta Sans", system-ui, sans-serif`;
-      while (ctx.measureText(subtitle).width > safeMaxW * 0.85 && fontSize > 18) {
+      while (ctx.measureText(subtitle).width > safeMaxW * 0.78 && fontSize > 18) {
         fontSize -= 2;
         ctx.font = `600 ${fontSize}px "Plus Jakarta Sans", system-ui, sans-serif`;
       }
-      ctx.fillStyle = '#CBD5E1';
-      ctx.fillText(subtitle, width / 2, height * 0.74);
+      ctx.fillStyle = '#94A3B8';
+      ctx.fillText(subtitle, size / 2, size * 0.59);
     }
   };
 
-  drawNameplate();
+  drawTopPlate();
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.anisotropy = getMaxAnisotropy();
@@ -789,7 +1011,7 @@ function createAssistNameplateTexture(): THREE.CanvasTexture {
   const img = new Image();
   img.crossOrigin = 'anonymous';
   img.onload = () => {
-    drawNameplate(img);
+    drawTopPlate(img);
     tex.needsUpdate = true;
   };
   img.src = logoUrl;
@@ -798,625 +1020,405 @@ function createAssistNameplateTexture(): THREE.CanvasTexture {
 }
 
 /**
- * Create the glowing neural-silicon status emblem inside the front recessed glass window.
- */
-function createAssistCoreEmblemTexture(): THREE.CanvasTexture {
-  const size = 512;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-
-  if (ctx) {
-    ctx.fillStyle = '#06111E';
-    ctx.fillRect(0, 0, size, size);
-
-    const cx = size / 2;
-    const cy = size / 2;
-
-    // Soft radial neural core glow
-    const g = ctx.createRadialGradient(cx, cy, 12, cx, cy, 220);
-    g.addColorStop(0, 'rgba(45, 212, 191, 0.45)');
-    g.addColorStop(0.55, 'rgba(38, 120, 197, 0.22)');
-    g.addColorStop(1, 'rgba(6, 17, 30, 0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, size, size);
-
-    // PCB radial circuit traces radiating from the tensor processor core
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
-    ctx.lineWidth = 4;
-    for (let i = 0; i < 8; i += 1) {
-      const a = (i / 8) * Math.PI * 2;
-      ctx.beginPath();
-      ctx.moveTo(cx + Math.cos(a) * 84, cy + Math.sin(a) * 84);
-      ctx.lineTo(cx + Math.cos(a) * 195, cy + Math.sin(a) * 195);
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.arc(cx + Math.cos(a) * 202, cy + Math.sin(a) * 202, 7, 0, Math.PI * 2);
-      ctx.fillStyle = i % 2 === 0 ? '#2DD4BF' : '#38BDF8';
-      ctx.fill();
-    }
-
-    // Outer hexagonal neural processor die frame
-    ctx.beginPath();
-    for (let i = 0; i < 6; i += 1) {
-      const a = (i / 6) * Math.PI * 2 - Math.PI / 2;
-      const x = cx + Math.cos(a) * 116;
-      const y = cy + Math.sin(a) * 116;
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.closePath();
-    ctx.fillStyle = '#0A1E33';
-    ctx.fill();
-    ctx.lineWidth = 7;
-    ctx.strokeStyle = '#2DD4BF';
-    ctx.stroke();
-
-    // Inner silicon core square + glowing AI matrix dots
-    ctx.strokeStyle = '#38BDF8';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(cx - 52, cy - 52, 104, 104);
-
-    for (let r = -1; r <= 1; r += 1) {
-      for (let c = -1; c <= 1; c += 1) {
-        ctx.beginPath();
-        ctx.arc(cx + c * 28, cy + r * 28, r === 0 && c === 0 ? 11 : 6, 0, Math.PI * 2);
-        ctx.fillStyle = r === 0 && c === 0 ? '#FFFFFF' : '#2DD4BF';
-        ctx.fill();
-      }
-    }
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.anisotropy = getMaxAnisotropy();
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
-}
-
-/**
- * MODEL 03 · i-Assist (Industrial Edge-AI Compute Unit + Illuminated AI Dock + 3D Language Data Beams)
- * Zero floating sphere/bubble rings.
+ * MODEL 03 · i-Assist (Sleek Precision-Chamfered NVIDIA DGX / Mac Studio Industrial AI Appliance)
+ * Flush top i-Assist logo + recessed front breathing LED strip + rear fiber-optic port glow
+ * + refined overhead holographic neural-waveform halo & floating particle dust.
  */
 function buildAssistEdgeComputeUnit(): THREE.Group {
   const group = new THREE.Group();
-  const dockY = -1.04;
 
-  assistGpuBars.length = 0;
-  assistLanLeds.length = 0;
-  assistDataBeams.length = 0;
+  assistWaveRings.length = 0;
+  assistDustMeta.length = 0;
+  assistRearLeds.length = 0;
 
-  // ── 1. Advanced Interactive Illuminated AI Dock / Pedestal ──
-  const dockPedestal = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.78, 1.94, 0.16, 64),
-    registerOpacity(
-      new THREE.MeshStandardMaterial({
-        color: 0x0f172a,
-        metalness: 0.65,
-        roughness: 0.34,
-      }),
-      0.98,
-    ),
-  );
-  dockPedestal.position.y = dockY;
-  group.add(dockPedestal);
-
-  // Machined brushed-aluminum collar flange
-  const dockFlange = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.66, 1.72, 0.055, 64),
-    registerOpacity(
-      new THREE.MeshStandardMaterial({
-        color: 0x94a3b8,
-        metalness: 0.78,
-        roughness: 0.28,
-      }),
-      0.96,
-    ),
-  );
-  dockFlange.position.y = dockY + 0.095;
-  group.add(dockFlange);
-
-  // Precision radial telemetry top deck plate
-  const dockDeck = new THREE.Mesh(
-    new THREE.CircleGeometry(1.63, 64),
-    registerOpacity(
-      new THREE.MeshBasicMaterial({ map: createAssistDockDeckTexture() }),
-      0.99,
-    ),
-  );
-  dockDeck.rotation.x = -Math.PI / 2;
-  dockDeck.position.y = dockY + 0.125;
-  group.add(dockDeck);
-
-  // Glowing outer teal status ring (brightens on hover & language query pulses)
-  assistDockOuterRing = new THREE.Mesh(
-    new THREE.TorusGeometry(1.76, 0.032, 16, 72),
-    registerOpacity(
-      new THREE.MeshStandardMaterial({
-        color: 0x14b8a6,
-        emissive: 0x0d9488,
-        emissiveIntensity: 1.25,
-        roughness: 0.22,
-        metalness: 0.3,
-      }),
-      0.96,
-    ),
-  );
-  assistDockOuterRing.rotation.x = Math.PI / 2;
-  assistDockOuterRing.position.y = dockY + 0.088;
-  group.add(assistDockOuterRing);
-
-  // Glowing inner cyan status ring
-  assistDockInnerRing = new THREE.Mesh(
-    new THREE.TorusGeometry(1.34, 0.018, 12, 64),
-    registerOpacity(
-      new THREE.MeshStandardMaterial({
-        color: 0x38bdf8,
-        emissive: 0x2678c5,
-        emissiveIntensity: 1.05,
-        roughness: 0.25,
-      }),
-      0.92,
-    ),
-  );
-  assistDockInnerRing.rotation.x = Math.PI / 2;
-  assistDockInnerRing.position.y = dockY + 0.132;
-  group.add(assistDockInnerRing);
-
-  // 24 physical 3D precision telemetry tick indicators around the dock collar
-  assistDockTickRing = new THREE.Group();
-  assistDockTickRing.position.y = dockY + 0.132;
-  const tickGeoMajor = new THREE.BoxGeometry(0.032, 0.022, 0.12);
-  const tickGeoMinor = new THREE.BoxGeometry(0.02, 0.016, 0.07);
-  const tickMatMajor = registerOpacity(
-    new THREE.MeshStandardMaterial({
-      color: 0x2dd4bf,
-      emissive: 0x0d9488,
-      emissiveIntensity: 0.9,
-      roughness: 0.25,
-    }),
-    0.92,
-  );
-  const tickMatMinor = registerOpacity(
-    new THREE.MeshStandardMaterial({
-      color: 0x64748b,
-      metalness: 0.7,
-      roughness: 0.3,
-    }),
-    0.85,
-  );
-  for (let i = 0; i < 24; i += 1) {
-    const a = (i / 24) * Math.PI * 2;
-    const isMajor = i % 3 === 0;
-    const tick = new THREE.Mesh(isMajor ? tickGeoMajor : tickGeoMinor, isMajor ? tickMatMajor : tickMatMinor);
-    const r = 1.54;
-    tick.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
-    tick.rotation.y = -a + Math.PI / 2;
-    assistDockTickRing.add(tick);
-  }
-  group.add(assistDockTickRing);
-
-  // Front-Facing Angled Illuminated Brand Plaque (100% centered, unobstructed & uncut i-Assist logo)
-  const plaqueGroup = new THREE.Group();
-  plaqueGroup.position.set(0, dockY + 0.28, 1.46);
-  plaqueGroup.rotation.x = -0.52;
-  group.add(plaqueGroup);
-
-  const plaqueHousing = new THREE.Mesh(
-    new THREE.BoxGeometry(2.44, 0.72, 0.1),
-    registerOpacity(
-      new THREE.MeshStandardMaterial({
-        color: 0x0f172a,
-        metalness: 0.72,
-        roughness: 0.3,
-      }),
-      0.98,
-    ),
-  );
-  plaqueGroup.add(plaqueHousing);
-
-  const plaqueTrim = new THREE.LineSegments(
-    new THREE.EdgesGeometry(new THREE.BoxGeometry(2.46, 0.74, 0.11)),
-    registerOpacity(new THREE.LineBasicMaterial({ color: 0x2dd4bf }), 0.75),
-  );
-  plaqueGroup.add(plaqueTrim);
-
-  const plaqueFace = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.34, 0.66),
-    registerOpacity(
-      new THREE.MeshBasicMaterial({ map: createAssistNameplateTexture() }),
-      0.99,
-    ),
-  );
-  plaqueFace.position.z = 0.054;
-  plaqueGroup.add(plaqueFace);
-
-  // ── 2. Sleek 3D Industrial Edge-AI Compute Unit / Local AI Workstation Chassis ──
-  assistChassisGroup = new THREE.Group();
-  assistChassisGroup.position.set(0, 0.16, -0.14);
-  group.add(assistChassisGroup);
-
-  const chassisAnodizedMat = registerOpacity(
-    new THREE.MeshStandardMaterial({
-      color: 0x162133,
-      metalness: 0.62,
-      roughness: 0.36,
-    }),
-    0.99,
-  );
-  const chassisDarkMat = registerOpacity(
-    new THREE.MeshStandardMaterial({
-      color: 0x0b1220,
-      metalness: 0.55,
-      roughness: 0.44,
-    }),
-    0.99,
-  );
-  const milledAluminumMat = registerOpacity(
-    new THREE.MeshStandardMaterial({
-      color: 0xcbd5e1,
-      metalness: 0.82,
-      roughness: 0.24,
-    }),
-    0.97,
-  );
-  const brushedRailMat = registerOpacity(
-    new THREE.MeshStandardMaterial({
-      color: 0x64748b,
-      metalness: 0.76,
-      roughness: 0.28,
-    }),
-    0.96,
-  );
-
-  // 4 Machined Isolation Risers connecting chassis to illuminated dock
-  const riserGeo = new THREE.CylinderGeometry(0.11, 0.14, 0.48, 20);
-  [
-    [-0.78, -0.84, -0.44],
-    [0.78, -0.84, -0.44],
-    [-0.78, -0.84, 0.44],
-    [0.78, -0.84, 0.44],
-  ].forEach(([rx, ry, rz]) => {
-    const riser = new THREE.Mesh(riserGeo, brushedRailMat);
-    riser.position.set(rx, ry, rz);
-    assistChassisGroup!.add(riser);
-  });
-
-  // Main Matte Dark-Anodized Compute Enclosure
-  const bodyW = 2.08;
-  const bodyH = 1.24;
-  const bodyD = 1.32;
-  const chassisCore = new THREE.Mesh(new THREE.BoxGeometry(bodyW, bodyH, bodyD), chassisAnodizedMat);
-  assistChassisGroup.add(chassisCore);
-
-  // Subtle metallic bevel edge outline
-  const chassisEdges = new THREE.LineSegments(
-    new THREE.EdgesGeometry(new THREE.BoxGeometry(bodyW + 0.012, bodyH + 0.012, bodyD + 0.012)),
-    registerOpacity(new THREE.LineBasicMaterial({ color: 0x475569 }), 0.65),
-  );
-  assistChassisGroup.add(chassisEdges);
-
-  // Heavy-duty vertical brushed-aluminum corner bumpers & hex bolts
-  const cornerGeo = new THREE.BoxGeometry(0.11, bodyH + 0.04, 0.11);
-  const boltGeo = new THREE.CylinderGeometry(0.028, 0.028, 0.03, 6);
-  boltGeo.rotateX(Math.PI / 2);
-  [
-    [-bodyW / 2 + 0.02, -bodyD / 2 + 0.02],
-    [bodyW / 2 - 0.02, -bodyD / 2 + 0.02],
-    [-bodyW / 2 + 0.02, bodyD / 2 - 0.02],
-    [bodyW / 2 - 0.02, bodyD / 2 - 0.02],
-  ].forEach(([cx, cz]) => {
-    const pillar = new THREE.Mesh(cornerGeo, brushedRailMat);
-    pillar.position.set(cx, 0, cz);
-    assistChassisGroup!.add(pillar);
-  });
-
-  [-0.96, 0.96].forEach((bx) => {
-    [-0.54, 0.54].forEach((by) => {
-      const bolt = new THREE.Mesh(boltGeo, milledAluminumMat);
-      bolt.position.set(bx, by, bodyD / 2 + 0.03);
-      assistChassisGroup!.add(bolt);
-    });
-  });
-
-  // Milled Aluminum Top Thermal Cooling Fins (13 precision fins)
-  const topCrownBase = new THREE.Mesh(
-    new THREE.BoxGeometry(bodyW - 0.14, 0.055, bodyD - 0.14),
-    chassisDarkMat,
-  );
-  topCrownBase.position.y = bodyH / 2 + 0.026;
-  assistChassisGroup.add(topCrownBase);
-
-  const topFinGeo = new THREE.BoxGeometry(0.048, 0.15, bodyD - 0.18);
-  const topFinCount = 13;
-  for (let i = 0; i < topFinCount; i += 1) {
-    const x = -0.84 + (i / (topFinCount - 1)) * 1.68;
-    const fin = new THREE.Mesh(topFinGeo, milledAluminumMat);
-    fin.position.set(x, bodyH / 2 + 0.125, 0);
-    assistChassisGroup.add(fin);
-  }
-
-  // Milled Aluminum Side Heatsink Fins (6 horizontal ribs on both left & right flanks)
-  const sideFinGeo = new THREE.BoxGeometry(0.085, 0.048, bodyD - 0.24);
-  for (let i = 0; i < 6; i += 1) {
-    const fy = -0.38 + i * 0.152;
-    const leftFin = new THREE.Mesh(sideFinGeo, milledAluminumMat);
-    leftFin.position.set(-bodyW / 2 - 0.036, fy, 0);
-    assistChassisGroup.add(leftFin);
-
-    const rightFin = new THREE.Mesh(sideFinGeo, milledAluminumMat);
-    rightFin.position.set(bodyW / 2 + 0.036, fy, 0);
-    assistChassisGroup.add(rightFin);
-  }
-
-  // ── 3. Recessed Glowing Front Neural-Core Status Window & Live GPU Compute Bars ──
-  const frontZ = bodyD / 2 + 0.008;
-
-  // Recessed dark bezel surrounding the upper status display
-  const windowBezel = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.72, 0.05), chassisDarkMat);
-  windowBezel.position.set(0, 0.16, frontZ);
-  assistChassisGroup.add(windowBezel);
-
-  // Glowing teal/blue status frame around the neural-core window
-  assistCoreScreenMat = registerOpacity(
-    new THREE.MeshStandardMaterial({
-      color: 0x0d9488,
-      emissive: 0x0d9488,
-      emissiveIntensity: 1.35,
-      roughness: 0.2,
-      metalness: 0.2,
-    }),
-    0.95,
-  );
-  const windowGlowFrame = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.66, 0.025), assistCoreScreenMat);
-  windowGlowFrame.position.set(0, 0.16, frontZ + 0.022);
-  assistChassisGroup.add(windowGlowFrame);
-
-  // Deep smoked-glass recessed screen interior
-  const windowGlassBack = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.63, 0.59),
-    registerOpacity(
-      new THREE.MeshStandardMaterial({
-        color: 0x050d18,
-        emissive: 0x091f36,
-        emissiveIntensity: 0.5,
-        roughness: 0.15,
-        metalness: 0.4,
-      }),
-      0.98,
-    ),
-  );
-  windowGlassBack.position.set(0, 0.16, frontZ + 0.038);
-  assistChassisGroup.add(windowGlassBack);
-
-  // Left Half of Window: Glowing Neural-Core Processor Emblem
-  assistCoreEmblemMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.56, 0.52),
-    registerOpacity(
-      new THREE.MeshBasicMaterial({ map: createAssistCoreEmblemTexture() }),
-      0.98,
-    ),
-  );
-  assistCoreEmblemMesh.position.set(-0.46, 0.16, frontZ + 0.044);
-  assistChassisGroup.add(assistCoreEmblemMesh);
-
-  // Subtle internal glowing neural pulse ring inside the window
-  assistCoreInnerGlow = new THREE.Mesh(
-    new THREE.RingGeometry(0.17, 0.21, 32),
+  // ── 1. Soft Studio Ground Contact Shadow on #F8FAFC ──
+  const shadowPlane = new THREE.Mesh(
+    new THREE.PlaneGeometry(4.5, 4.5),
     registerOpacity(
       new THREE.MeshBasicMaterial({
-        color: 0x2dd4bf,
-        side: THREE.DoubleSide,
+        map: createSoftGroundShadowTexture(),
+        depthWrite: false,
       }),
-      0.75,
+      0.95,
     ),
   );
-  assistCoreInnerGlow.position.set(-0.46, 0.16, frontZ + 0.047);
-  assistChassisGroup.add(assistCoreInnerGlow);
+  shadowPlane.rotation.x = -Math.PI / 2;
+  shadowPlane.position.y = -0.74;
+  group.add(shadowPlane);
 
-  // Vertical divider bar inside the neural-core status window
-  const windowDivider = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.012, 0.5),
-    registerOpacity(new THREE.MeshBasicMaterial({ color: 0x1e3a5f }), 0.9),
+  // ── 2. Sleek Appliance Assembly (Subtle Micro-Float / Studio Presence) ──
+  assistChassisGroup = new THREE.Group();
+  assistChassisGroup.position.set(0, 0, 0);
+  group.add(assistChassisGroup);
+
+  const brushedTex = createBrushedAluminumTexture();
+  const brushedAluminumMat = registerOpacity(
+    new THREE.MeshStandardMaterial({
+      color: 0xdce4ee,
+      map: brushedTex,
+      metalness: 0.84,
+      roughness: 0.24,
+    }),
+    0.99,
   );
-  windowDivider.position.set(-0.1, 0.16, frontZ + 0.044);
-  assistChassisGroup.add(windowDivider);
 
-  // Right Half of Window: 8 Live Pulsing Vertical GPU Compute Bars
-  const barTrackMat = registerOpacity(new THREE.MeshBasicMaterial({ color: 0x0f2239 }), 0.9);
-  const barCount = 8;
-  const barUnitGeo = new THREE.BoxGeometry(0.068, 0.44, 0.022);
-  // Shift geometry pivot to bottom edge so scale.y grows cleanly upward from baseline
-  barUnitGeo.translate(0, 0.22, 0);
+  const matteGraphiteMat = registerOpacity(
+    new THREE.MeshStandardMaterial({
+      color: 0x1e293b,
+      metalness: 0.42,
+      roughness: 0.54,
+    }),
+    0.99,
+  );
 
-  for (let i = 0; i < barCount; i += 1) {
-    const bx = 0.02 + i * 0.104;
-    const baseY = -0.06;
+  const deepAnodizedMat = registerOpacity(
+    new THREE.MeshStandardMaterial({
+      color: 0x0f172a,
+      metalness: 0.52,
+      roughness: 0.46,
+    }),
+    0.99,
+  );
 
-    const track = new THREE.Mesh(new THREE.PlaneGeometry(0.072, 0.46), barTrackMat);
-    track.position.set(bx, 0.16, frontZ + 0.042);
-    assistChassisGroup.add(track);
+  const machinedTrimMat = registerOpacity(
+    new THREE.MeshStandardMaterial({
+      color: 0x94a3b8,
+      metalness: 0.88,
+      roughness: 0.2,
+    }),
+    0.98,
+  );
 
-    const barColor = i % 2 === 0 ? 0x2dd4bf : 0x38bdf8;
-    const barMat = registerOpacity(
-      new THREE.MeshStandardMaterial({
-        color: barColor,
-        emissive: barColor,
-        emissiveIntensity: 1.15,
-        roughness: 0.2,
+  // Recessed Matte-Graphite Intake Plinth (Signature Mac Studio / DGX Floating Reveal Base)
+  const plinthShape = createRoundedRectShape(2.02, 2.02, 0.34);
+  const plinthGeo = new THREE.ExtrudeGeometry(plinthShape, {
+    depth: 0.14,
+    bevelEnabled: true,
+    bevelThickness: 0.025,
+    bevelSize: 0.025,
+    bevelSegments: 5,
+    curveSegments: 24,
+  });
+  plinthGeo.translate(0, 0, -0.07);
+  plinthGeo.rotateX(-Math.PI / 2);
+  const plinthMesh = new THREE.Mesh(plinthGeo, matteGraphiteMat);
+  plinthMesh.position.y = -0.62;
+  assistChassisGroup.add(plinthMesh);
+
+  // Main Precision-Chamfered Brushed-Aluminum Unibody Enclosure
+  const bodyShape = createRoundedRectShape(2.26, 2.26, 0.36);
+  const bodyGeo = new THREE.ExtrudeGeometry(bodyShape, {
+    depth: 0.62,
+    bevelEnabled: true,
+    bevelThickness: 0.085,
+    bevelSize: 0.085,
+    bevelSegments: 10,
+    curveSegments: 28,
+  });
+  bodyGeo.translate(0, 0, -0.31);
+  bodyGeo.rotateX(-Math.PI / 2);
+  const bodyMesh = new THREE.Mesh(bodyGeo, brushedAluminumMat);
+  bodyMesh.position.y = -0.15;
+  assistChassisGroup.add(bodyMesh);
+
+  // Precision Dark Seam Groove Encircling Lower Waist
+  const waistShape = createRoundedRectShape(2.275, 2.275, 0.365);
+  const waistGeo = new THREE.ExtrudeGeometry(waistShape, {
+    depth: 0.022,
+    bevelEnabled: false,
+    curveSegments: 24,
+  });
+  waistGeo.translate(0, 0, -0.011);
+  waistGeo.rotateX(-Math.PI / 2);
+  const waistGroove = new THREE.Mesh(waistGeo, deepAnodizedMat);
+  waistGroove.position.y = -0.44;
+  assistChassisGroup.add(waistGroove);
+
+  // ── 3. Flush Centered Top i-Assist Logo Inlay (1024x1024, Zero Clipping) ──
+  const topLogoPlate = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.04, 2.04),
+    registerOpacity(
+      new THREE.MeshBasicMaterial({
+        map: createAssistTopLogoTexture(),
+        depthWrite: true,
       }),
-      0.96,
-    );
-    const barMesh = new THREE.Mesh(barUnitGeo, barMat);
-    barMesh.position.set(bx, baseY, frontZ + 0.046);
-    const initialH = 0.35 + ((i * 19) % 5) * 0.12;
-    barMesh.scale.y = initialH;
-    assistChassisGroup.add(barMesh);
+      0.99,
+    ),
+  );
+  topLogoPlate.rotation.x = -Math.PI / 2;
+  topLogoPlate.position.y = 0.252;
+  assistChassisGroup.add(topLogoPlate);
 
-    assistGpuBars.push({
-      mesh: barMesh,
-      mat: barMat,
-      baseHeight: initialH,
-      phase: i * 0.68,
-    });
-  }
+  // ── 4. Subtle Recessed Front Breathing LED Light Strip (z = +1.215) ──
+  const frontZ = 1.215;
 
-  // ── 4. Air-Gapped Local LAN Fiber Port Bank (Lower Front Panel) ──
-  const ioPanel = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.24, 0.04), brushedRailMat);
-  ioPanel.position.set(0, -0.39, frontZ);
-  assistChassisGroup.add(ioPanel);
+  const frontChannel = new THREE.Mesh(
+    new THREE.BoxGeometry(1.48, 0.044, 0.024),
+    deepAnodizedMat,
+  );
+  frontChannel.position.set(0, -0.34, frontZ);
+  assistChassisGroup.add(frontChannel);
 
-  const portCageGeo = new THREE.BoxGeometry(0.2, 0.13, 0.05);
-  const portHoleGeo = new THREE.BoxGeometry(0.14, 0.08, 0.055);
-  const ledGeo = new THREE.BoxGeometry(0.032, 0.024, 0.055);
+  assistFrontLedMat = registerOpacity(
+    new THREE.MeshStandardMaterial({
+      color: 0x14b8a6,
+      emissive: 0x0d9488,
+      emissiveIntensity: 1.45,
+      roughness: 0.18,
+      metalness: 0.15,
+    }),
+    0.98,
+  );
+  const frontLedBar = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.017, 0.022), assistFrontLedMat);
+  frontLedBar.position.set(0, -0.34, frontZ + 0.006);
+  assistChassisGroup.add(frontLedBar);
+
+  // Soft additive front LED seam glow
+  assistFrontGlowMat = registerOpacity(
+    new THREE.MeshBasicMaterial({
+      map: createFrontSeamGlowTexture(),
+      color: 0x0d9488,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }),
+    0.58,
+  );
+  assistFrontGlowMat.userData.dynamicOpacity = true;
+  const frontLedGlow = new THREE.Mesh(new THREE.PlaneGeometry(1.78, 0.22), assistFrontGlowMat);
+  frontLedGlow.position.set(0, -0.34, frontZ + 0.02);
+  assistChassisGroup.add(frontLedGlow);
+
+  // Subtle precision pinhole power/link status LED on front-right edge
+  assistFrontStatusDotMat = registerOpacity(
+    new THREE.MeshBasicMaterial({ color: 0x2dd4bf }),
+    0.92,
+  );
+  const frontStatusDot = new THREE.Mesh(
+    new THREE.CircleGeometry(0.015, 16),
+    assistFrontStatusDotMat,
+  );
+  frontStatusDot.position.set(0.84, -0.34, frontZ + 0.008);
+  assistChassisGroup.add(frontStatusDot);
+
+  // ── 5. Subtle Rear Fiber-Optic Port Bay & Link Glow (z = -1.215, Visible on Orbit) ──
+  const rearZ = -1.215;
+
+  const rearBay = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.2, 0.026), deepAnodizedMat);
+  rearBay.position.set(0, -0.24, rearZ);
+  assistChassisGroup.add(rearBay);
+
+  const sfpCageGeo = new THREE.BoxGeometry(0.16, 0.095, 0.022);
+  const sfpPortGeo = new THREE.BoxGeometry(0.11, 0.056, 0.026);
+  const rearLedGeo = new THREE.CircleGeometry(0.014, 12);
 
   for (let i = 0; i < 4; i += 1) {
-    const px = -0.66 + i * 0.26;
-    const cage = new THREE.Mesh(portCageGeo, milledAluminumMat);
-    cage.position.set(px, -0.39, frontZ + 0.015);
+    const px = -0.45 + i * 0.3;
+    const cage = new THREE.Mesh(sfpCageGeo, machinedTrimMat);
+    cage.position.set(px, -0.24, rearZ - 0.008);
     assistChassisGroup.add(cage);
 
-    const hole = new THREE.Mesh(portHoleGeo, chassisDarkMat);
-    hole.position.set(px, -0.395, frontZ + 0.018);
+    const hole = new THREE.Mesh(sfpPortGeo, matteGraphiteMat);
+    hole.position.set(px, -0.244, rearZ - 0.012);
     assistChassisGroup.add(hole);
 
-    // Dual SFP/RJ45 fiber link activity LEDs above each port
-    const ledHex = i < 3 ? 0x10b981 : 0x38bdf8;
-    const ledMat = registerOpacity(new THREE.MeshBasicMaterial({ color: ledHex }), 0.95);
-    const led = new THREE.Mesh(ledGeo, ledMat);
-    led.position.set(px + 0.055, -0.32, frontZ + 0.02);
-    assistChassisGroup.add(led);
-    assistLanLeds.push({ mat: ledMat, phase: i * 1.4, baseHex: ledHex });
+    const ledHex = i % 2 === 0 ? 0x0d9488 : 0x38bdf8;
+    const rearLedMat = registerOpacity(new THREE.MeshBasicMaterial({ color: ledHex }), 0.9);
+    rearLedMat.userData.dynamicOpacity = true;
+    const rearLed = new THREE.Mesh(rearLedGeo, rearLedMat);
+    rearLed.rotation.y = Math.PI;
+    rearLed.position.set(px + 0.048, -0.18, rearZ - 0.022);
+    assistChassisGroup.add(rearLed);
+    assistRearLeds.push({ mat: rearLedMat, phase: i * 1.45 });
   }
 
-  // Air-gap security lock status LED cluster on lower-right fascia
-  const lockHousing = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.045), chassisDarkMat);
-  lockHousing.position.set(0.58, -0.39, frontZ + 0.014);
-  assistChassisGroup.add(lockHousing);
+  // ── 6. Refined Overhead Holographic Neural-Waveform Halo (Fine Rings + Soft Particle Dust) ──
+  const haloGroup = new THREE.Group();
+  assistChassisGroup.add(haloGroup);
 
-  [0x10b981, 0x2dd4bf, 0x38bdf8].forEach((hex, idx) => {
-    const statusMat = registerOpacity(new THREE.MeshBasicMaterial({ color: hex }), 0.95);
-    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.024, 12, 12), statusMat);
-    dot.position.set(0.46 + idx * 0.12, -0.39, frontZ + 0.038);
-    assistChassisGroup!.add(dot);
-    assistLanLeds.push({ mat: statusMat, phase: 4.5 + idx * 1.1, baseHex: hex });
-  });
-
-  // ── 5. Three Animated Luminous 3D Data Beams (English / Hindi / Japanese -> Edge-AI Compute Box) ──
-  const pulseTex = createGlowTexture(
-    'rgba(255,255,255,1)',
-    'rgba(45,212,191,0.92)',
-    'rgba(38,120,197,0.04)',
+  // Delicate ultra-faint conical holographic light veil
+  assistHaloVeilMat = registerOpacity(
+    new THREE.MeshBasicMaterial({
+      map: createHaloVeilTexture(),
+      color: 0x2dd4bf,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+    0.16,
   );
+  assistHaloVeilMat.userData.dynamicOpacity = true;
+  const haloVeil = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.06, 0.68, 0.78, 48, 1, true),
+    assistHaloVeilMat,
+  );
+  haloVeil.position.y = 0.66;
+  haloGroup.add(haloVeil);
 
-  const beamConfigs: Array<{
-    code: AssistLangCode;
-    points: THREE.Vector3[];
-    accentHex: number;
-  }> = [
+  // 4 Fine Concentric Frequency-Modulated Neural Waveform Rings (Zero Clunky Spheres)
+  const ringSpecs = [
     {
-      // Upper-left English card -> Left-front intake of Edge-AI neural window
-      code: 'en',
-      points: [
-        new THREE.Vector3(-2.6, 1.34, 0.35),
-        new THREE.Vector3(-1.55, 1.06, 0.54),
-        new THREE.Vector3(-0.92, 0.42, 0.62),
-      ],
-      accentHex: 0x0d9488,
+      baseRadius: 0.54,
+      baseY: 0.56,
+      freqA: 4,
+      freqB: 7,
+      speedA: 2.1,
+      speedB: -3.2,
+      phase: 0.0,
+      opacity: 0.78,
+      hex: 0x0d9488,
     },
     {
-      // Upper-right Hindi card -> Right-front intake of Edge-AI neural window
-      code: 'hi',
-      points: [
-        new THREE.Vector3(2.6, 1.34, 0.35),
-        new THREE.Vector3(1.55, 1.06, 0.54),
-        new THREE.Vector3(0.92, 0.42, 0.62),
-      ],
-      accentHex: 0x2678c5,
+      baseRadius: 0.74,
+      baseY: 0.74,
+      freqA: 6,
+      freqB: 10,
+      speedA: -2.4,
+      speedB: 3.6,
+      phase: 1.3,
+      opacity: 0.68,
+      hex: 0x2678c5,
     },
     {
-      // Lower-right Japanese card -> Lower-right intake of Edge-AI chassis
-      code: 'ja',
-      points: [
-        new THREE.Vector3(2.55, -0.52, 0.56),
-        new THREE.Vector3(1.56, -0.1, 0.68),
-        new THREE.Vector3(0.92, 0.12, 0.62),
-      ],
-      accentHex: 0x0284c7,
+      baseRadius: 0.94,
+      baseY: 0.92,
+      freqA: 5,
+      freqB: 9,
+      speedA: 1.9,
+      speedB: -2.9,
+      phase: 2.7,
+      opacity: 0.54,
+      hex: 0x0d9488,
+    },
+    {
+      baseRadius: 1.12,
+      baseY: 1.09,
+      freqA: 7,
+      freqB: 12,
+      speedA: -1.6,
+      speedB: 2.5,
+      phase: 4.1,
+      opacity: 0.36,
+      hex: 0x38bdf8,
     },
   ];
 
-  beamConfigs.forEach((cfg) => {
-    const curve = new THREE.CatmullRomCurve3(cfg.points);
-
-    const coreMat = registerOpacity(
-      new THREE.MeshBasicMaterial({ color: cfg.accentHex }),
-      0.85,
-    );
-    const coreTube = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.017, 8, false), coreMat);
-    group.add(coreTube);
-
-    const glowMat = registerOpacity(
-      new THREE.MeshBasicMaterial({
-        color: cfg.accentHex,
-        blending: THREE.AdditiveBlending,
+  const ringSegments = 128;
+  ringSpecs.forEach((spec) => {
+    const positions = new Float32Array(ringSegments * 3);
+    for (let i = 0; i < ringSegments; i += 1) {
+      const theta = (i / ringSegments) * Math.PI * 2;
+      positions[i * 3] = Math.cos(theta) * spec.baseRadius;
+      positions[i * 3 + 1] = spec.baseY;
+      positions[i * 3 + 2] = Math.sin(theta) * spec.baseRadius;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const mat = registerOpacity(
+      new THREE.LineBasicMaterial({
+        color: spec.hex,
         depthWrite: false,
       }),
-      0.32,
+      spec.opacity,
     );
-    const glowTube = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.048, 8, false), glowMat);
-    group.add(glowTube);
+    mat.userData.dynamicOpacity = true;
+    const line = new THREE.LineLoop(geo, mat);
+    haloGroup.add(line);
 
-    const pulses: Array<{ sprite: THREE.Sprite; progress: number; speed: number }> = [];
-    for (let i = 0; i < 4; i += 1) {
-      const sprite = new THREE.Sprite(
-        registerOpacity(
-          new THREE.SpriteMaterial({
-            map: pulseTex,
-            color: cfg.accentHex,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false,
-          }),
-          0.95,
-        ),
-      );
-      sprite.scale.set(0.28, 0.28, 1);
-      group.add(sprite);
-      pulses.push({
-        sprite,
-        progress: i / 4,
-        speed: 0.55 + i * 0.06,
-      });
-    }
-
-    assistDataBeams.push({
-      code: cfg.code,
-      curve,
-      coreMat,
-      glowMat,
-      pulses,
-      accentHex: cfg.accentHex,
+    assistWaveRings.push({
+      line,
+      positions,
+      mat,
+      baseRadius: spec.baseRadius,
+      baseY: spec.baseY,
+      freqA: spec.freqA,
+      freqB: spec.freqB,
+      speedA: spec.speedA,
+      speedB: spec.speedB,
+      phase: spec.phase,
+      baseOpacity: spec.opacity,
+      baseHex: spec.hex,
     });
   });
+
+  // Soft Floating Holographic Particle Dust (72 Fine Glowing Motes)
+  const dustCount = 72;
+  assistDustPositions = new Float32Array(dustCount * 3);
+  const dustColors = new Float32Array(dustCount * 3);
+  const palette = [new THREE.Color(0x0d9488), new THREE.Color(0x2678c5), new THREE.Color(0x38bdf8)];
+
+  for (let i = 0; i < dustCount; i += 1) {
+    const angle = (i / dustCount) * Math.PI * 2 + (i % 7) * 0.43;
+    const radius = 0.34 + ((i * 37) % 100) / 100 * 0.88;
+    const y = 0.34 + ((i * 53) % 100) / 100 * 0.98;
+    assistDustPositions[i * 3] = Math.cos(angle) * radius;
+    assistDustPositions[i * 3 + 1] = y;
+    assistDustPositions[i * 3 + 2] = Math.sin(angle) * radius;
+
+    const c = palette[i % palette.length];
+    dustColors[i * 3] = c.r;
+    dustColors[i * 3 + 1] = c.g;
+    dustColors[i * 3 + 2] = c.b;
+
+    assistDustMeta.push({
+      angle,
+      radius,
+      y,
+      speedY: 0.14 + ((i * 19) % 10) * 0.022,
+      angularSpeed: (i % 2 === 0 ? 1 : -1) * (0.22 + ((i * 13) % 10) * 0.03),
+      phase: i * 0.51,
+    });
+  }
+
+  const dustGeo = new THREE.BufferGeometry();
+  dustGeo.setAttribute('position', new THREE.BufferAttribute(assistDustPositions, 3));
+  dustGeo.setAttribute('color', new THREE.BufferAttribute(dustColors, 3));
+
+  const dustTex = createGlowTexture(
+    'rgba(255,255,255,0.95)',
+    'rgba(45,212,191,0.55)',
+    'rgba(38,120,197,0.02)',
+  );
+  assistDustMat = registerOpacity(
+    new THREE.PointsMaterial({
+      size: 0.072,
+      map: dustTex,
+      vertexColors: true,
+      transparent: true,
+      depthWrite: false,
+      sizeAttenuation: true,
+    }),
+    0.72,
+  );
+  assistDustMat.userData.dynamicOpacity = true;
+  assistDustPoints = new THREE.Points(dustGeo, assistDustMat);
+  haloGroup.add(assistDustPoints);
 
   return group;
 }
 
 function disposeScene(root: THREE.Object3D): void {
   root.traverse((obj) => {
-    const anyObj = obj as THREE.Mesh | THREE.Line | THREE.LineSegments | THREE.LineLoop | THREE.Sprite;
+    const anyObj = obj as
+      | THREE.Mesh
+      | THREE.Points
+      | THREE.Line
+      | THREE.LineSegments
+      | THREE.LineLoop
+      | THREE.Sprite;
     anyObj.geometry?.dispose();
     const mat = anyObj.material;
+    const disposeSingleMat = (m: THREE.Material) => {
+      const std = m as THREE.MeshStandardMaterial;
+      std.map?.dispose();
+      std.roughnessMap?.dispose();
+      std.bumpMap?.dispose();
+      m.dispose();
+    };
     if (Array.isArray(mat)) {
-      mat.forEach((m) => {
-        (m as THREE.MeshBasicMaterial).map?.dispose();
-        m.dispose();
-      });
+      mat.forEach(disposeSingleMat);
     } else if (mat) {
-      (mat as THREE.MeshBasicMaterial).map?.dispose();
-      mat.dispose();
+      disposeSingleMat(mat);
     }
   });
 }
@@ -1437,7 +1439,7 @@ function initThree(): void {
     scene = new THREE.Scene();
     scene.background = null;
 
-    camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 80);
+    camera = new THREE.PerspectiveCamera(35, width / height, 0.1, 80);
     camera.position.set(0, 1.38, 6.2);
     camera.lookAt(0, 0.02, 0);
 
@@ -1448,6 +1450,9 @@ function initThree(): void {
     });
     renderer.setPixelRatio(getRecommendedPixelRatio());
     renderer.setSize(width, height, false);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.04;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
@@ -1455,15 +1460,25 @@ function initThree(): void {
     mount.innerHTML = '';
     mount.appendChild(renderer.domElement);
 
-    // Balanced studio lighting for clean light industrial background
-    scene.add(new THREE.AmbientLight(0xffffff, 1.15));
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.3);
-    keyLight.position.set(5, 8, 6);
+    // Soft studio HDR reflections for realistic brushed aluminum & matte graphite
+    pmremGenerator = new THREE.PMREMGenerator(renderer);
+    envRenderTarget = pmremGenerator.fromScene(new RoomEnvironment(), 0.04);
+    scene.environment = envRenderTarget.texture;
+    scene.environmentIntensity = 0.56;
+
+    // Balanced studio lighting for clean light industrial backdrop (#F8FAFC)
+    scene.add(new THREE.AmbientLight(0xffffff, 0.92));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
+    keyLight.position.set(4.5, 8.5, 5.5);
     scene.add(keyLight);
 
-    const fillLight = new THREE.DirectionalLight(0xbae6fd, 0.7);
-    fillLight.position.set(-6, 4, -4);
+    const fillLight = new THREE.DirectionalLight(0xdbeafe, 0.65);
+    fillLight.position.set(-5.5, 4.5, -3.5);
     scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight(0xccfbf1, 0.42);
+    rimLight.position.set(0, 3.2, -6.5);
+    scene.add(rimLight);
 
     morphRoot = new THREE.Group();
     scene.add(morphRoot);
@@ -1505,7 +1520,6 @@ function initThree(): void {
     const clock = new THREE.Clock();
     const reduced = prefersReducedMotionNow();
     let prevElapsed = 0;
-    const tmpA = new THREE.Vector3();
 
     const animate = () => {
       if (disposed) return;
@@ -1633,106 +1647,117 @@ function initThree(): void {
           visionFrustumMat?.color.setHex(activeColor);
         }
 
-        // ─── Smooth Camera Framing (Compact Mobile Viewport & Crisp i-Assist Edge-AI Dock) ───
+        // ─── Smooth Camera Framing (Elevated Studio 3/4 View for Sleek i-Assist Top Logo & Halo) ───
         const hostW = hostRef.value?.clientWidth ?? 1200;
         const isNarrow = camera.aspect < 1.18;
-        const narrowZBoost = isNarrow ? 1.55 : hostW < 768 ? 1.05 : 0;
-        const targetCamY = 1.32 + weights.assist * 0.26;
-        const targetCamZ = 6.2 + narrowZBoost + weights.assist * 0.32;
-        const targetLookY = 0.02 - weights.assist * 0.08;
+        const narrowZBoost = isNarrow ? 1.45 : hostW < 768 ? 0.95 : 0;
+        const targetCamY = 1.32 + weights.assist * 0.94;
+        const targetCamZ = 6.2 + narrowZBoost - weights.assist * 0.72;
+        const targetLookY = 0.02 + weights.assist * 0.2;
         camera.position.y += (targetCamY - camera.position.y) * Math.min(1, dt * 6);
         camera.position.z += (targetCamZ - camera.position.z) * Math.min(1, dt * 6);
         camera.lookAt(0, targetLookY, 0);
 
-        // ─── Animate Model 03: Industrial Edge-AI Compute Box + Illuminated Dock + 3D Language Beams ───
+        // ─── Animate Model 03: Sleek i-Assist Appliance + Synchronized Holographic Waveform Halo ───
         if (weights.assist > 0.02) {
-          // Gentle auto-cycle across English / Hindi / Japanese until user clicks a language card
-          if (!assistLangPinned.value && props.activeProduct === 'i-assist') {
-            assistLangAutoAccum += dt;
-            if (assistLangAutoAccum >= 4.5) {
-              assistLangAutoAccum = 0;
-              const curIdx = ASSIST_LANG_DEMOS.findIndex((d) => d.code === activeAssistLang.value);
-              const nextDemo = ASSIST_LANG_DEMOS[(curIdx + 1) % ASSIST_LANG_DEMOS.length];
-              selectAssistLang(nextDemo.code, false);
+          // Auto-cycle across English / Hindi / Japanese every 4.5s with randomized non-repeating queries
+          if (props.activeProduct === 'i-assist') {
+            assistAutoCycleAccum += dt;
+            if (assistAutoCycleAccum >= 4.5) {
+              assistAutoCycleAccum = 0;
+              const curIdx = ASSIST_LANG_TABS.findIndex((t) => t.code === activeAssistLang.value);
+              const nextTab = ASSIST_LANG_TABS[(curIdx + 1) % ASSIST_LANG_TABS.length];
+              triggerAssistQuery(nextTab.code);
             }
           }
 
-          assistLangPulse = Math.max(0, assistLangPulse - dt * 1.05);
-          const pulseBoost = assistLangPulse * assistLangPulse;
-          const hoverTarget = isDockHovered ? 1 : 0;
-          smoothDockHover += (hoverTarget - smoothDockHover) * Math.min(1, dt * 6.5);
+          // Smooth stream energy decay (pulses high while tokens stream, glides to calm breathing idle)
+          const energyFloor = isAssistStreaming.value ? 0.88 : 0.14;
+          const decayRate = isAssistStreaming.value ? 2.5 : 1.85;
+          assistStreamEnergy += (energyFloor - assistStreamEnergy) * Math.min(1, dt * decayRate);
+          const streamBoost = Math.max(0, assistStreamEnergy - 0.14);
 
-          const activeColorHex = currentAssistDemo.value.accentHex;
-
-          // Subtle micro-breathing float on the Edge-AI workstation chassis
+          // Gentle studio levitation micro-breathing
           if (assistChassisGroup) {
-            assistChassisGroup.position.y = 0.16 + Math.sin(elapsed * 1.45) * 0.028;
+            assistChassisGroup.position.y = Math.sin(elapsed * 1.3) * 0.022;
           }
 
-          // Interactive Illuminated Dock status rings + rotating precision telemetry tick ring
-          if (assistDockOuterRing) {
-            const mat = assistDockOuterRing.material as THREE.MeshStandardMaterial;
-            mat.emissive.setHex(activeColorHex);
-            mat.emissiveIntensity = 1.15 + smoothDockHover * 0.75 + pulseBoost * 1.45 + Math.sin(elapsed * 2.4) * 0.18;
+          // Front recessed breathing LED light strip smoothly shifting #0D9488 <-> #2678C5
+          const breathSpeed = 1.7 + streamBoost * 4.2;
+          const colorBlend = 0.5 + 0.5 * Math.sin(elapsed * breathSpeed);
+          assistColorMix.copy(assistColorA).lerp(assistColorB, colorBlend);
+
+          if (assistFrontLedMat) {
+            assistFrontLedMat.color.copy(assistColorMix);
+            assistFrontLedMat.emissive.copy(assistColorMix);
+            assistFrontLedMat.emissiveIntensity =
+              1.15 + Math.sin(elapsed * breathSpeed * 1.4) * 0.28 + streamBoost * 1.65;
           }
-          if (assistDockInnerRing) {
-            const mat = assistDockInnerRing.material as THREE.MeshStandardMaterial;
-            mat.emissiveIntensity = 0.95 + smoothDockHover * 0.6 + pulseBoost * 1.1 + Math.cos(elapsed * 2.8) * 0.18;
+          if (assistFrontGlowMat) {
+            assistFrontGlowMat.color.copy(assistColorMix);
+            const glowOp = 0.34 + Math.sin(elapsed * breathSpeed * 1.4) * 0.12 + streamBoost * 0.44;
+            assistFrontGlowMat.opacity = Math.min(0.95, glowOp) * weights.assist;
           }
-          if (assistDockTickRing) {
-            assistDockTickRing.rotation.y += dt * (0.14 + smoothDockHover * 0.25 + pulseBoost * 0.8);
+          if (assistFrontStatusDotMat) {
+            assistFrontStatusDotMat.color.copy(assistColorMix);
           }
 
-          // Front recessed neural-core window & pulsing emblem glow
-          if (assistCoreScreenMat) {
-            assistCoreScreenMat.emissive.setHex(activeColorHex);
-            assistCoreScreenMat.emissiveIntensity = 1.2 + smoothDockHover * 0.4 + pulseBoost * 1.5;
-          }
-          if (assistCoreInnerGlow) {
-            const s = 0.92 + Math.sin(elapsed * 3.1) * 0.12 + pulseBoost * 0.22;
-            assistCoreInnerGlow.scale.setScalar(s);
-            (assistCoreInnerGlow.material as THREE.MeshBasicMaterial).color.setHex(activeColorHex);
+          // Subtle rear fiber-optic port link activity LEDs
+          for (let i = 0; i < assistRearLeds.length; i += 1) {
+            const led = assistRearLeds[i];
+            const freq = 3.2 + (i % 3) * 1.3 + streamBoost * 4.5;
+            const on = Math.sin(elapsed * freq + led.phase) > -0.25 ? 0.92 : 0.25;
+            led.mat.opacity = on * weights.assist;
           }
 
-          // 8 Live Pulsing Vertical GPU Compute Bars
-          for (let i = 0; i < assistGpuBars.length; i += 1) {
-            const bar = assistGpuBars[i];
-            const wave =
-              0.5 +
-              0.32 * Math.sin(elapsed * 3.4 + bar.phase) +
-              0.18 * Math.cos(elapsed * 5.6 + bar.phase * 1.3);
-            const h = Math.max(0.16, Math.min(1.0, bar.baseHeight * 0.45 + wave * 0.55 + pulseBoost * 0.42));
-            bar.mesh.scale.y = h;
-            bar.mat.emissiveIntensity = 0.85 + h * 0.75 + pulseBoost * 1.1;
+          // Delicate conical holographic veil breathing softly with query pulses
+          if (assistHaloVeilMat) {
+            assistHaloVeilMat.color.copy(assistColorMix);
+            assistHaloVeilMat.opacity = (0.1 + streamBoost * 0.16) * weights.assist;
           }
 
-          // Blinking Air-Gapped Local LAN Fiber Port LEDs
-          for (let i = 0; i < assistLanLeds.length; i += 1) {
-            const led = assistLanLeds[i];
-            const blink = Math.sin(elapsed * (4.2 + (i % 3) * 1.7) + led.phase) > -0.25 ? 1 : 0.28;
-            led.mat.opacity = blink * weights.assist;
-          }
+          // 4 Refined Concentric Frequency-Modulated Neural Waveform Rings
+          const waveSpeedMult = 1.0 + streamBoost * 2.15;
+          const ampScale = 1.0 + streamBoost * 2.2;
+          for (let rIdx = 0; rIdx < assistWaveRings.length; rIdx += 1) {
+            const ring = assistWaveRings[rIdx];
+            const posAttr = ring.line.geometry.getAttribute('position') as THREE.BufferAttribute;
+            const arr = ring.positions;
+            const segCount = arr.length / 3;
 
-          // 3 Animated Luminous 3D Data Beams (active card fires bright beam + rapid pulses into Edge-AI box)
-          for (const beam of assistDataBeams) {
-            const isSelected = beam.code === activeAssistLang.value;
-            const targetCoreOp = isSelected ? 0.92 : 0.16;
-            const targetGlowOp = isSelected ? 0.36 + pulseBoost * 0.28 : 0.04;
-            beam.coreMat.opacity += (targetCoreOp * weights.assist - beam.coreMat.opacity) * Math.min(1, dt * 9);
-            beam.glowMat.opacity += (targetGlowOp * weights.assist - beam.glowMat.opacity) * Math.min(1, dt * 9);
-
-            for (const p of beam.pulses) {
-              const speedMult = isSelected ? 1.55 + pulseBoost * 2.1 : 0.38;
-              p.progress = (p.progress + dt * p.speed * speedMult) % 1;
-              beam.curve.getPointAt(p.progress, tmpA);
-              p.sprite.position.copy(tmpA);
-              const sizeScale = isSelected
-                ? (0.28 + Math.sin(p.progress * Math.PI) * 0.18) * (1 + pulseBoost * 0.45)
-                : 0.11;
-              p.sprite.scale.set(sizeScale, sizeScale, 1);
-              (p.sprite.material as THREE.SpriteMaterial).opacity =
-                (isSelected ? 0.96 : 0.22) * weights.assist;
+            for (let i = 0; i < segCount; i += 1) {
+              const theta = (i / segCount) * Math.PI * 2;
+              const h1 = Math.sin(theta * ring.freqA + elapsed * ring.speedA * waveSpeedMult + ring.phase);
+              const h2 = Math.cos(theta * ring.freqB + elapsed * ring.speedB * waveSpeedMult + ring.phase * 1.4);
+              const radialRipple = (h1 * 0.014 + h2 * 0.008) * ampScale;
+              const verticalWave = (h1 * 0.022 + h2 * 0.014) * ampScale;
+              const rad = ring.baseRadius + radialRipple;
+              arr[i * 3] = Math.cos(theta) * rad;
+              arr[i * 3 + 1] = ring.baseY + verticalWave;
+              arr[i * 3 + 2] = Math.sin(theta) * rad;
             }
+            posAttr.needsUpdate = true;
+            ring.mat.opacity =
+              Math.min(0.95, ring.baseOpacity + streamBoost * 0.28) * weights.assist;
+          }
+
+          // Soft Floating Particle Dust drifting smoothly upward & orbiting faster during streaming
+          if (assistDustPoints && assistDustPositions && assistDustMat) {
+            const dustSpeedMult = 1.0 + streamBoost * 1.9;
+            for (let i = 0; i < assistDustMeta.length; i += 1) {
+              const meta = assistDustMeta[i];
+              meta.angle += dt * meta.angularSpeed * dustSpeedMult;
+              meta.y += dt * meta.speedY * dustSpeedMult;
+              if (meta.y > 1.36) {
+                meta.y = 0.34;
+              }
+              const rDrift = meta.radius + Math.sin(elapsed * 1.8 + meta.phase) * 0.04;
+              assistDustPositions[i * 3] = Math.cos(meta.angle) * rDrift;
+              assistDustPositions[i * 3 + 1] = meta.y;
+              assistDustPositions[i * 3 + 2] = Math.sin(meta.angle) * rDrift;
+            }
+            (assistDustPoints.geometry.getAttribute('position') as THREE.BufferAttribute).needsUpdate = true;
+            assistDustMat.opacity = Math.min(0.95, 0.56 + streamBoost * 0.34) * weights.assist;
           }
         }
       }
@@ -1748,11 +1773,15 @@ function initThree(): void {
 
 onMounted(() => {
   initThree();
+  if (props.activeProduct === 'i-assist') {
+    triggerAssistQuery('en');
+  }
   window.addEventListener('pointerup', onPointerUp, { passive: true });
 });
 
 onUnmounted(() => {
   disposed = true;
+  stopAssistStreamTimer();
   window.removeEventListener('pointerup', onPointerUp);
   if (rafId !== null) {
     window.cancelAnimationFrame(rafId);
@@ -1761,6 +1790,10 @@ onUnmounted(() => {
   resizeObserver?.disconnect();
   intersectionObserver?.disconnect();
   if (scene) disposeScene(scene);
+  envRenderTarget?.dispose();
+  envRenderTarget = null;
+  pmremGenerator?.dispose();
+  pmremGenerator = null;
   renderer?.dispose();
   if (renderer?.domElement?.parentNode) {
     renderer.domElement.parentNode.removeChild(renderer.domElement);
@@ -1768,9 +1801,9 @@ onUnmounted(() => {
   visionEndRollers.length = 0;
   visionBeltSlats.length = 0;
   visionParts.length = 0;
-  assistGpuBars.length = 0;
-  assistLanLeds.length = 0;
-  assistDataBeams.length = 0;
+  assistWaveRings.length = 0;
+  assistDustMeta.length = 0;
+  assistRearLeds.length = 0;
 });
 </script>
 
@@ -1779,189 +1812,221 @@ onUnmounted(() => {
     <!-- 3D Interactive Stage Container -->
     <div
       ref="hostRef"
-      class="relative w-full bg-white border border-[#E2E8F0] shadow-[0_24px_58px_-28px_rgba(15,23,42,0.16)] overflow-hidden select-none cursor-grab active:cursor-grabbing touch-pan-y lg:touch-none"
-      :class="
+      class="relative w-full flex flex-col border border-[#E2E8F0] shadow-[0_24px_58px_-28px_rgba(15,23,42,0.16)] overflow-hidden select-none"
+      :class="[
+        activeProduct === 'i-assist' ? 'bg-[#F8FAFC]' : 'bg-white',
         mobileStandalone
-          ? 'aspect-[16/10] h-[205px] sm:h-[248px] rounded-2xl'
-          : 'h-[205px] sm:h-[248px] lg:h-[520px] xl:h-[580px] 2xl:h-[620px] rounded-2xl lg:rounded-[24px]'
-      "
-      @pointerdown="onPointerDown"
-      @pointermove="onPointerMove"
-      @pointerleave="onPointerLeave"
+          ? 'aspect-[16/10] h-[220px] sm:h-[260px] rounded-2xl'
+          : 'h-[220px] sm:h-[260px] lg:h-[520px] xl:h-[580px] 2xl:h-[620px] rounded-2xl lg:rounded-[24px]',
+      ]"
     >
-      <!-- Crisp Architectural Coordinate Grid Backdrop -->
+      <!-- Interactive 3D Viewport Area (Dedicated flex-1 Canvas — Zero Overlap with Docked Inference Bar) -->
       <div
-        class="pointer-events-none absolute inset-0 opacity-65"
-        style="
-          background-image:
-            linear-gradient(to right, rgba(226, 232, 240, 0.78) 1px, transparent 1px),
-            linear-gradient(to bottom, rgba(226, 232, 240, 0.78) 1px, transparent 1px);
-          background-size: 40px 40px;
-        "
-        aria-hidden="true"
-      />
-
-      <!-- Desktop-Only Top HUD Bar (Never overlaid on < 1024px) -->
-      <div
-        v-if="!mobileStandalone"
-        class="hidden lg:flex absolute top-3.5 inset-x-5 z-10 flex-wrap items-center justify-between gap-2 pointer-events-none"
+        class="relative flex-1 min-h-0 w-full cursor-grab active:cursor-grabbing touch-pan-y lg:touch-none"
+        @pointerdown="onPointerDown"
+        @pointermove="onPointerMove"
+        @pointerleave="onPointerLeave"
       >
-        <div class="inline-flex items-center gap-2 rounded-full bg-white/95 border border-slate-200 px-3.5 py-1.5 font-sans text-xs font-semibold uppercase tracking-[0.07em] text-[#0F172A] shadow-xs">
-          <span
-            class="w-2 h-2 rounded-full transition-colors duration-300"
-            :style="{ backgroundColor: activeHud.accentHex }"
-            aria-hidden="true"
-          />
-          <span>{{ activeHud.hudTitle }}</span>
-        </div>
-
-        <!-- i-Vision Live OK / Defect Detection Overlay Pill -->
+        <!-- Crisp Architectural Coordinate Grid for i-Vision; Soft Clean Studio Glow for i-Assist -->
         <div
-          v-if="activeProduct === 'i-vision'"
-          class="inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 font-sans text-xs font-bold uppercase tracking-[0.06em] border shadow-xs transition-colors duration-200"
-          :class="
-            visionStats.zoneStatus === 'defect'
-              ? 'bg-red-50 border-red-300 text-red-700'
-              : visionStats.zoneStatus === 'ok'
-                ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
-                : 'bg-indigo-50 border-indigo-200 text-indigo-700'
+          v-if="activeProduct !== 'i-assist'"
+          class="pointer-events-none absolute inset-0 opacity-65"
+          style="
+            background-image:
+              linear-gradient(to right, rgba(226, 232, 240, 0.78) 1px, transparent 1px),
+              linear-gradient(to bottom, rgba(226, 232, 240, 0.78) 1px, transparent 1px);
+            background-size: 40px 40px;
           "
+          aria-hidden="true"
+        />
+        <div
+          v-else
+          class="pointer-events-none absolute inset-0"
+          style="
+            background: radial-gradient(
+              ellipse 72% 62% at 50% 42%,
+              rgba(255, 255, 255, 0.96) 0%,
+              rgba(248, 250, 252, 0.92) 58%,
+              rgba(241, 245, 249, 0.85) 100%
+            );
+          "
+          aria-hidden="true"
+        />
+
+        <!-- Desktop-Only Minimal Top HUD Bar (Never overlaid on < 1024px) -->
+        <div
+          v-if="!mobileStandalone"
+          class="hidden lg:flex absolute top-3.5 inset-x-5 z-10 flex-wrap items-center justify-between gap-2 pointer-events-none"
         >
-          <span
-            class="w-2 h-2 rounded-full"
+          <div class="inline-flex items-center gap-2 rounded-full bg-white/95 border border-slate-200 px-3.5 py-1.5 font-sans text-xs font-semibold uppercase tracking-[0.07em] text-[#0F172A] shadow-xs">
+            <span
+              class="w-2 h-2 rounded-full transition-colors duration-300"
+              :style="{ backgroundColor: activeHud.accentHex }"
+              aria-hidden="true"
+            />
+            <span>{{ activeHud.hudTitle }}</span>
+          </div>
+
+          <!-- i-Vision Live OK / Defect Detection Overlay Pill -->
+          <div
+            v-if="activeProduct === 'i-vision'"
+            class="inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 font-sans text-xs font-bold uppercase tracking-[0.06em] border shadow-xs transition-colors duration-200"
             :class="
               visionStats.zoneStatus === 'defect'
-                ? 'bg-red-500 animate-ping'
+                ? 'bg-red-50 border-red-300 text-red-700'
                 : visionStats.zoneStatus === 'ok'
-                  ? 'bg-emerald-500'
-                  : 'bg-indigo-500 animate-pulse'
-            "
-          />
-          <span v-if="visionStats.zoneStatus === 'defect'">DEFECT DETECTED · NG ALERT</span>
-          <span v-else-if="visionStats.zoneStatus === 'ok'">{{ visionStats.confidence }} OK · PASS</span>
-          <span v-else>SCANNING CONVEYOR ZONE</span>
-        </div>
-
-        <!-- i-Assist Air-Gapped Status Pill -->
-        <div
-          v-else-if="activeProduct === 'i-assist'"
-          class="inline-flex items-center gap-2 rounded-full bg-white/95 border border-teal-200 px-3.5 py-1.5 font-sans text-[11px] font-bold uppercase tracking-[0.07em] text-[#0F766E] shadow-xs"
-        >
-          <span class="w-2 h-2 rounded-full bg-[#0D9488] animate-pulse" aria-hidden="true" />
-          <span>{{ currentAssistDemo.badge }}</span>
-        </div>
-      </div>
-
-      <!-- Live WebGL Interactive Product-Specific 3D Canvas -->
-      <div
-        v-if="webglSupported"
-        ref="canvasMountRef"
-        class="relative z-[2] w-full h-full"
-      />
-
-      <!-- Crisp SVG Fallback When WebGL Unavailable -->
-      <div
-        v-else
-        class="relative z-[2] w-full h-full flex items-center justify-center p-12"
-      >
-        <svg viewBox="0 0 260 260" class="w-56 h-56" fill="none" aria-hidden="true">
-          <rect x="44" y="64" width="172" height="132" rx="14" :stroke="activeHud.accentHex" stroke-width="1.6" />
-          <circle cx="130" cy="130" r="46" :stroke="activeHud.accentHex" stroke-width="4" stroke-dasharray="220 60" />
-        </svg>
-      </div>
-
-      <!-- Desktop-Only i-Assist: 3 Interactive Floating Multilingual Cards Firing 3D Luminous Data Beams -->
-      <template v-if="!mobileStandalone && activeProduct === 'i-assist'">
-        <button
-          v-for="lang in ASSIST_LANG_DEMOS"
-          :key="lang.code"
-          type="button"
-          class="hidden lg:flex flex-col text-left absolute z-10 w-[198px] xl:w-[218px] rounded-2xl border p-3 transition-all duration-300 cursor-pointer pointer-events-auto"
-          :class="[
-            lang.code === 'en'
-              ? 'top-[60px] left-4'
-              : lang.code === 'hi'
-                ? 'top-[60px] right-4'
-                : 'bottom-4 right-4',
-            activeAssistLang === lang.code
-              ? 'bg-white/98 border-[#0D9488] shadow-[0_14px_34px_-14px_rgba(13,148,136,0.48)] ring-2 ring-[#0D9488]/20 scale-[1.02]'
-              : 'bg-white/90 border-slate-200/95 shadow-sm hover:border-[#2678C5]/60 hover:bg-white',
-          ]"
-          :aria-pressed="activeAssistLang === lang.code"
-          @pointerdown.stop
-          @mouseenter="selectAssistLang(lang.code, false)"
-          @click.stop="selectAssistLang(lang.code, true)"
-        >
-          <div class="flex items-center justify-between gap-2 w-full">
-            <span class="inline-flex items-center gap-1.5 font-sans text-xs font-bold text-[#0F172A]">
-              <span
-                class="w-2 h-2 rounded-full transition-colors"
-                :class="activeAssistLang === lang.code ? 'bg-[#0D9488] animate-pulse' : 'bg-slate-300'"
-                aria-hidden="true"
-              />
-              <span>{{ lang.label }}</span>
-            </span>
-            <span
-              class="font-sans text-[10px] font-bold uppercase tracking-[0.08em] px-1.5 py-0.5 rounded-md transition-colors"
-              :class="
-                activeAssistLang === lang.code
-                  ? 'bg-[#F0FDFA] text-[#0F766E] border border-teal-200'
-                  : 'bg-slate-100 text-slate-500'
-              "
-            >
-              {{ activeAssistLang === lang.code ? 'ACTIVE' : 'CLICK' }}
-            </span>
-          </div>
-
-          <p class="mt-2 font-sans text-[11px] text-[#475569] leading-snug">
-            <span class="font-semibold text-[#64748B]">{{ lang.queryLabel }}:</span>
-            <span class="font-semibold text-[#0F172A]"> “{{ lang.query }}”</span>
-          </p>
-
-          <div
-            class="mt-1.5 inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors w-full"
-            :class="
-              activeAssistLang === lang.code
-                ? 'bg-[#F0FDFA] border border-teal-200 text-[#0F766E]'
-                : 'bg-slate-50 border border-slate-200/80 text-[#334155]'
+                  ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
+                  : 'bg-indigo-50 border-indigo-200 text-indigo-700'
             "
           >
-            <span class="font-bold text-[#0D9488]" aria-hidden="true">→</span>
-            <span class="truncate">{{ lang.response }}</span>
+            <span
+              class="w-2 h-2 rounded-full"
+              :class="
+                visionStats.zoneStatus === 'defect'
+                  ? 'bg-red-500 animate-ping'
+                  : visionStats.zoneStatus === 'ok'
+                    ? 'bg-emerald-500'
+                    : 'bg-indigo-500 animate-pulse'
+              "
+            />
+            <span v-if="visionStats.zoneStatus === 'defect'">DEFECT DETECTED · NG ALERT</span>
+            <span v-else-if="visionStats.zoneStatus === 'ok'">{{ visionStats.confidence }} OK · PASS</span>
+            <span v-else>SCANNING CONVEYOR ZONE</span>
           </div>
-        </button>
 
-        <!-- Compact Lower-Left Air-Gap Indicator Pill (Keeps Center Dock Nameplate 100% Unobstructed) -->
-        <div class="hidden lg:inline-flex absolute bottom-4 left-4 z-10 items-center gap-2 rounded-xl bg-white/92 border border-slate-200 px-3 py-2 shadow-xs pointer-events-none">
-          <span class="w-2 h-2 rounded-full bg-emerald-500" aria-hidden="true" />
-          <span class="font-sans text-[11px] font-semibold text-[#334155]">
-            Hover or click a language to beam live local inference
+          <!-- i-Assist Air-Gapped Status Pill -->
+          <div
+            v-else-if="activeProduct === 'i-assist'"
+            class="inline-flex items-center gap-2 rounded-full bg-white/95 border border-teal-200 px-3.5 py-1.5 font-sans text-[11px] font-bold uppercase tracking-[0.07em] text-[#0F766E] shadow-xs"
+          >
+            <span
+              class="w-2 h-2 rounded-full bg-[#0D9488]"
+              :class="isAssistStreaming ? 'animate-ping' : 'animate-pulse'"
+              aria-hidden="true"
+            />
+            <span>{{ currentAssistTab.badge }}</span>
+          </div>
+        </div>
+
+        <!-- Live WebGL Interactive Product-Specific 3D Canvas -->
+        <div
+          v-if="webglSupported"
+          ref="canvasMountRef"
+          class="relative z-[2] w-full h-full"
+        />
+
+        <!-- Crisp SVG Fallback When WebGL Unavailable -->
+        <div
+          v-else
+          class="relative z-[2] w-full h-full flex items-center justify-center p-12"
+        >
+          <svg viewBox="0 0 260 260" class="w-56 h-56" fill="none" aria-hidden="true">
+            <rect x="44" y="64" width="172" height="132" rx="14" :stroke="activeHud.accentHex" stroke-width="1.6" />
+            <circle cx="130" cy="130" r="46" :stroke="activeHud.accentHex" stroke-width="4" stroke-dasharray="220 60" />
+          </svg>
+        </div>
+
+        <!-- Desktop-Only Bottom HUD for i-Vision -->
+        <div
+          v-if="!mobileStandalone && activeProduct === 'i-vision'"
+          class="hidden lg:flex absolute bottom-3.5 inset-x-5 z-10 flex-wrap items-center justify-between gap-2 pointer-events-none"
+        >
+          <div class="inline-flex flex-wrap items-center gap-3.5 rounded-xl bg-white/95 border border-slate-200 px-3.5 py-2 shadow-sm text-xs font-semibold tabular-nums">
+            <span class="text-[#334155]">
+              Inspected: <strong class="text-[#0F172A]">{{ visionStats.inspected }}</strong>
+            </span>
+            <span class="text-slate-300">|</span>
+            <span class="text-emerald-700">
+              Pass: <strong>{{ visionStats.pass }}</strong>
+            </span>
+            <span class="text-slate-300">|</span>
+            <span class="text-red-600">
+              Alerts: <strong>{{ visionStats.alerts }}</strong>
+            </span>
+          </div>
+
+          <span class="shrink-0 font-sans text-xs tabular-nums font-semibold text-[#0F172A] rounded-lg bg-white/90 border border-slate-200 px-2.5 py-1">
+            {{ activeHud.index }} / 03
           </span>
         </div>
-      </template>
+      </div>
 
-      <!-- Desktop-Only Bottom HUD for i-Vision -->
+      <!-- Desktop-Only Docked Bottom Multilingual Live Inference Bar (Clean Separate Flex Footer — Zero Overlap) -->
       <div
-        v-if="!mobileStandalone && activeProduct === 'i-vision'"
-        class="hidden lg:flex absolute bottom-3.5 inset-x-5 z-10 flex-wrap items-center justify-between gap-2 pointer-events-none"
+        v-if="!mobileStandalone && activeProduct === 'i-assist'"
+        class="hidden lg:flex shrink-0 flex-col gap-2.5 bg-white border-t border-slate-200/90 px-5 py-3.5 z-20"
+        role="region"
+        aria-label="i-Assist live multilingual on-premise inference"
+        @pointerdown.stop
       >
-        <div class="inline-flex flex-wrap items-center gap-3.5 rounded-xl bg-white/95 border border-slate-200 px-3.5 py-2 shadow-sm text-xs font-semibold tabular-nums">
-          <span class="text-[#334155]">
-            Inspected: <strong class="text-[#0F172A]">{{ visionStats.inspected }}</strong>
-          </span>
-          <span class="text-slate-300">|</span>
-          <span class="text-emerald-700">
-            Pass: <strong>{{ visionStats.pass }}</strong>
-          </span>
-          <span class="text-slate-300">|</span>
-          <span class="text-red-600">
-            Alerts: <strong>{{ visionStats.alerts }}</strong>
+        <div class="flex items-center justify-between gap-3">
+          <!-- Segmented Language Tabs: English | हिन्दी | 日本語 -->
+          <div
+            class="inline-flex items-center gap-1 rounded-xl bg-slate-100/90 border border-slate-200/80 p-1"
+            role="tablist"
+            aria-label="Select inference language"
+          >
+            <button
+              v-for="tab in ASSIST_LANG_TABS"
+              :key="tab.code"
+              type="button"
+              role="tab"
+              :aria-selected="activeAssistLang === tab.code"
+              class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1 font-sans text-xs font-bold transition-all duration-200 cursor-pointer"
+              :class="
+                activeAssistLang === tab.code
+                  ? 'bg-white text-[#0F766E] shadow-2xs ring-1 ring-teal-200/90'
+                  : 'text-[#475569] hover:text-[#0F172A]'
+              "
+              @click.stop="selectAssistLang(tab.code)"
+            >
+              <span
+                class="w-1.5 h-1.5 rounded-full transition-colors"
+                :class="
+                  activeAssistLang === tab.code
+                    ? isAssistStreaming
+                      ? 'bg-[#0D9488] animate-ping'
+                      : 'bg-[#0D9488]'
+                    : 'bg-slate-300'
+                "
+                aria-hidden="true"
+              />
+              <span>{{ tab.label }}</span>
+            </button>
+          </div>
+
+          <span class="inline-flex items-center gap-1.5 font-sans text-[11px] font-semibold text-[#64748B] tabular-nums">
+            <span
+              class="w-1.5 h-1.5 rounded-full"
+              :class="isAssistStreaming ? 'bg-[#0D9488] animate-pulse' : 'bg-emerald-500'"
+              aria-hidden="true"
+            />
+            <span>{{ isAssistStreaming ? 'Streaming local inference…' : 'Local Edge GPU · Ready' }}</span>
           </span>
         </div>
 
-        <span class="shrink-0 font-sans text-xs tabular-nums font-semibold text-[#0F172A] rounded-lg bg-white/90 border border-slate-200 px-2.5 py-1">
-          {{ activeHud.index }} / 03
-        </span>
+        <!-- Crisp Horizontally Aligned Prompt -> Token-by-Token Streaming Local Response -->
+        <div class="flex items-center gap-3 rounded-xl bg-[#F8FAFC] border border-slate-200/90 px-3.5 py-2.5 min-h-[44px]">
+          <div class="flex items-center gap-2 min-w-0 shrink max-w-[44%]">
+            <span class="shrink-0 rounded-md bg-slate-200/80 px-1.5 py-0.5 font-sans text-[10px] font-bold uppercase tracking-[0.06em] text-[#475569]">
+              Prompt
+            </span>
+            <span class="font-sans text-[13px] font-semibold text-[#0F172A] truncate">
+              “{{ activeAssistPrompt }}”
+            </span>
+          </div>
+
+          <span class="shrink-0 font-sans text-sm font-bold text-[#0D9488]" aria-hidden="true">→</span>
+
+          <div class="flex-1 min-w-0 flex items-center font-sans text-[13px] font-semibold text-[#0F766E] tabular-nums">
+            <span class="truncate">{{ streamedAssistResponse }}</span>
+            <span
+              v-if="isAssistStreaming"
+              class="ml-0.5 inline-block w-[2px] h-3.5 bg-[#0D9488] animate-pulse shrink-0"
+              aria-hidden="true"
+            />
+          </div>
+        </div>
       </div>
     </div>
 
@@ -2006,39 +2071,53 @@ onUnmounted(() => {
 
     <div
       v-else-if="activeProduct === 'i-assist'"
-      class="lg:hidden space-y-1.5"
-      role="group"
+      class="lg:hidden rounded-xl bg-white border border-slate-200 p-2.5 shadow-2xs space-y-2"
+      role="region"
       aria-label="i-Assist multilingual on-premise queries"
     >
-      <div class="grid grid-cols-3 gap-1.5">
+      <div class="grid grid-cols-3 gap-1.5" role="tablist" aria-label="Select inference language">
         <button
-          v-for="lang in ASSIST_LANG_DEMOS"
-          :key="lang.code"
+          v-for="tab in ASSIST_LANG_TABS"
+          :key="tab.code"
           type="button"
+          role="tab"
+          :aria-selected="activeAssistLang === tab.code"
           class="flex items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 font-sans text-xs font-bold transition-all duration-200 cursor-pointer"
           :class="
-            activeAssistLang === lang.code
-              ? 'bg-white border-[#0D9488] text-[#0F766E] shadow-2xs ring-1 ring-[#0D9488]/20'
-              : 'bg-white/90 border-slate-200 text-[#475569] hover:border-[#2678C5]/50'
+            activeAssistLang === tab.code
+              ? 'bg-[#F0FDFA] border-[#0D9488] text-[#0F766E] shadow-2xs'
+              : 'bg-slate-50 border-slate-200 text-[#475569] hover:border-[#2678C5]/50'
           "
-          :aria-pressed="activeAssistLang === lang.code"
-          @click="selectAssistLang(lang.code, true)"
+          @click="selectAssistLang(tab.code)"
         >
           <span
             class="w-1.5 h-1.5 rounded-full shrink-0"
-            :class="activeAssistLang === lang.code ? 'bg-[#0D9488] animate-pulse' : 'bg-slate-300'"
+            :class="
+              activeAssistLang === tab.code
+                ? isAssistStreaming
+                  ? 'bg-[#0D9488] animate-ping'
+                  : 'bg-[#0D9488]'
+                : 'bg-slate-300'
+            "
             aria-hidden="true"
           />
-          <span class="truncate">{{ lang.label }}</span>
+          <span class="truncate">{{ tab.label }}</span>
         </button>
       </div>
-      <div class="flex items-center justify-between gap-2 rounded-lg bg-white border border-teal-200/90 px-2.5 py-1.5 font-sans text-[11px] shadow-2xs">
-        <span class="text-[#475569] truncate">
-          “<strong class="text-[#0F172A]">{{ currentAssistDemo.query }}</strong>”
-        </span>
-        <span class="shrink-0 font-semibold text-[#0F766E]">
-          → {{ currentAssistDemo.response }}
-        </span>
+
+      <div class="rounded-lg bg-[#F8FAFC] border border-slate-200/90 px-2.5 py-2 space-y-1 font-sans text-xs">
+        <p class="font-semibold text-[#0F172A] leading-snug">
+          “{{ activeAssistPrompt }}”
+        </p>
+        <p class="font-semibold text-[#0F766E] leading-snug tabular-nums flex items-center gap-1">
+          <span class="font-bold text-[#0D9488]" aria-hidden="true">→</span>
+          <span>{{ streamedAssistResponse }}</span>
+          <span
+            v-if="isAssistStreaming"
+            class="inline-block w-[2px] h-3.5 bg-[#0D9488] animate-pulse shrink-0"
+            aria-hidden="true"
+          />
+        </p>
       </div>
     </div>
   </div>
