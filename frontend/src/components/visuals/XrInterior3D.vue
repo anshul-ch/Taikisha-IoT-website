@@ -36,6 +36,10 @@ const props = withDefaults(defineProps<Props>(), {
   portraitMode: false,
 });
 
+const emit = defineEmits<{
+  (e: 'exit-xr'): void;
+}>();
+
 const isFullscreen = ref(false);
 
 const effectiveExpansion = computed<number>(() =>
@@ -50,15 +54,15 @@ const resolvedHudOpacity = computed<number>(() => {
   return Math.max(0, Math.min(1, (effectiveExpansion.value - 0.56) / 0.28));
 });
 
-// Fade Horizon OS spatial HUD cleanly in on entry and out FIRST during the slow 30% XR exit
+// Fade Horizon OS spatial HUD cleanly in on entry and out FIRST during the slow XR exit
 const clipTopBarStyle = computed<CSSProperties>(() => {
   const op = resolvedHudOpacity.value;
   return {
-    top: 'calc(18px + env(safe-area-inset-top, 0px))',
-    left: '16px',
-    right: '16px',
+    top: 'calc(16px + env(safe-area-inset-top, 0px))',
+    left: 'max(14px, env(safe-area-inset-left, 0px))',
+    right: 'max(14px, env(safe-area-inset-right, 0px))',
     opacity: op.toFixed(3),
-    pointerEvents: op > 0.35 ? 'auto' : 'none',
+    pointerEvents: op > 0.2 ? 'auto' : 'none',
   };
 });
 
@@ -285,8 +289,13 @@ function setFullscreenState(next: boolean): void {
   }
 
   if (controls) {
+    const allowOrbit = next || (!props.portraitMode && !isPrimaryTouchDeviceNow());
+    controls.enabled = allowOrbit;
     controls.enableZoom = next;
-    controls.enableRotate = next || (!props.portraitMode && !isPrimaryTouchDeviceNow());
+    controls.enableRotate = allowOrbit;
+  }
+  if (renderer?.domElement) {
+    renderer.domElement.style.touchAction = next ? 'none' : 'pan-y';
   }
 
   if (typeof document !== 'undefined') {
@@ -731,7 +740,12 @@ watch(
     updateScrollCameraPose(val);
     applyProjectionOffset();
     if (controls) {
-      controls.enableRotate = !portrait || isFullscreen.value;
+      const allowOrbit = isFullscreen.value || (!portrait && !isPrimaryTouchDeviceNow());
+      controls.enabled = allowOrbit;
+      controls.enableRotate = allowOrbit;
+    }
+    if (renderer?.domElement) {
+      renderer.domElement.style.touchAction = isFullscreen.value ? 'none' : 'pan-y';
     }
     if (camera) {
       camera.updateProjectionMatrix();
@@ -858,8 +872,12 @@ function initXrScene(): void {
     controls.dampingFactor = 0.065;
     controls.enableZoom = isFullscreen.value;
     controls.enablePan = false;
-    // Keep OrbitControls desktop-pointer-only in clipMode so touch scroll stays 100% native & unobstructed
-    controls.enableRotate = isFullscreen.value || (!props.portraitMode && !isPrimaryTouchDeviceNow());
+    // Keep OrbitControls desktop-pointer-only in clipMode AND explicitly restore touch-action: pan-y
+    // because OrbitControls sets touch-action: none in its constructor (which traps mobile vertical scroll)
+    const allowOrbit = isFullscreen.value || (!props.portraitMode && !isPrimaryTouchDeviceNow());
+    controls.enabled = allowOrbit;
+    controls.enableRotate = allowOrbit;
+    renderer.domElement.style.touchAction = isFullscreen.value ? 'none' : 'pan-y';
     controls.maxPolarAngle = Math.PI * 0.58;
     controls.minPolarAngle = Math.PI * 0.22;
     controls.target.copy(desiredTarget);
@@ -1082,30 +1100,39 @@ onUnmounted(() => {
             <rect width="800" height="500" fill="url(#xr-coord-grid)" />
           </svg>
 
-          <!-- Floating Meta Quest Horizon OS Spatial Top Pill -->
+          <!-- Floating Meta Quest Horizon OS Spatial Top Pill + High-Contrast Exit XR Button -->
           <div
             v-if="clipMode && !isFullscreen"
-            class="absolute z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none"
+            class="absolute z-30 flex items-center justify-between gap-2 pointer-events-none"
             :style="clipTopBarStyle"
           >
-            <div class="inline-flex items-center gap-2 rounded-full bg-[#0B111E]/90 backdrop-blur-md border border-white/20 shadow-2xl px-3.5 py-1.5 text-white pointer-events-auto">
-              <span class="w-2 h-2 rounded-full bg-[#38BDF8]" aria-hidden="true" />
-              <span class="font-sans text-[11px] sm:text-xs font-semibold uppercase tracking-[0.1em]">
+            <div class="inline-flex items-center gap-2 rounded-full bg-[#0B111E]/90 backdrop-blur-md border border-white/20 shadow-2xl px-3 sm:px-3.5 py-2 text-white pointer-events-auto min-w-0">
+              <span class="w-2 h-2 rounded-full bg-[#38BDF8] shrink-0" aria-hidden="true" />
+              <span class="font-sans text-[10.5px] sm:text-xs font-semibold uppercase tracking-[0.09em] truncate">
                 XR · Spatial Plant Twin
               </span>
             </div>
 
-            <div class="flex items-center gap-2 pointer-events-auto">
-              <span class="hidden sm:inline-flex items-center rounded-full bg-[#0B111E]/85 backdrop-blur-md border border-white/20 shadow-xl px-3 py-1 text-[11px] font-medium text-white">
+            <div class="flex items-center gap-2 pointer-events-auto shrink-0">
+              <span class="hidden lg:inline-flex items-center rounded-full bg-[#0B111E]/85 backdrop-blur-md border border-white/20 shadow-xl px-3 py-1.5 text-[11px] font-medium text-white">
                 Move cursor or drag to look around
               </span>
               <button
                 v-if="activeHotspot"
                 type="button"
-                class="min-h-[34px] px-3.5 rounded-full bg-[#0B111E]/90 backdrop-blur-md border border-white/20 font-sans text-xs font-semibold text-white hover:border-[#38BDF8] hover:bg-[#132038] shadow-2xl transition-colors"
+                class="min-h-[40px] px-3 sm:px-3.5 rounded-full bg-[#0B111E]/90 backdrop-blur-md border border-white/25 font-sans text-xs font-semibold text-white hover:border-[#38BDF8] hover:bg-[#132038] shadow-2xl transition-colors cursor-pointer"
                 @click="resetWalkthrough"
               >
-                Reset View
+                Reset
+              </button>
+              <button
+                type="button"
+                class="min-h-[44px] px-3.5 sm:px-4 rounded-full bg-[#0B111E]/95 backdrop-blur-md border border-white/40 hover:border-[#38BDF8] hover:bg-[#2678C5] text-white font-sans text-xs sm:text-[13px] font-semibold inline-flex items-center gap-1.5 shadow-[0_12px_28px_-8px_rgba(2,6,23,0.85)] transition-colors cursor-pointer"
+                aria-label="Exit XR Spatial Walkthrough"
+                @click="emit('exit-xr')"
+              >
+                <span>Exit XR</span>
+                <span aria-hidden="true" class="text-sm leading-none">✕</span>
               </button>
             </div>
           </div>

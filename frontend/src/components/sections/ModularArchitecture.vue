@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, type CSSProperties } from 'vue';
+import ModularBlueprintDiagram from '@/components/sections/ModularBlueprintDiagram.vue';
+import { pauseLenisScroll, resumeLenisScroll } from '@/composables/useLenisScroll';
 
 type ArchitectureMode = 'integrated' | 'standalone';
 type PillarKey = 'i-tips' | 'i-vision' | 'i-assist' | 'physical-ai' | 'xr';
@@ -164,32 +166,170 @@ const SHOP_HARDWARE: ShopHardwareSpec[] = [
   },
 ];
 
-const mode = ref<ArchitectureMode>('integrated');
+const viewportW = ref<number>(typeof window !== 'undefined' ? window.innerWidth : 1440);
+const viewportH = ref<number>(typeof window !== 'undefined' ? window.innerHeight : 900);
+const isMobileViewport = computed<boolean>(() => viewportW.value < 768);
+const isMobilePortrait = computed<boolean>(() => viewportH.value > viewportW.value);
+
+// Device-aware default: Mobile (< 768px) -> Standalone Mode; Tablet/Desktop/4K (>= 768px) -> MCP Host Mode
+const mode = ref<ArchitectureMode>(
+  typeof window !== 'undefined' && window.innerWidth < 768 ? 'standalone' : 'integrated',
+);
+const mobileBlueprintOpen = ref<boolean>(false);
 const selectedTarget = ref<SelectedTarget>('all');
 const selectedStandalone = ref<PillarKey>('i-tips');
+const activeCarouselIndex = ref<number>(0);
+const standaloneCarouselRef = ref<HTMLElement | null>(null);
 const reducedMotion = ref(false);
+
+const SHOP_SOURCES_MAP: Record<PillarKey, ShopKey[]> = {
+  'i-tips': PILLAR_SPECS['i-tips'].shopSources,
+  'i-vision': PILLAR_SPECS['i-vision'].shopSources,
+  'i-assist': PILLAR_SPECS['i-assist'].shopSources,
+  'physical-ai': PILLAR_SPECS['physical-ai'].shopSources,
+  xr: PILLAR_SPECS.xr.shopSources,
+};
 
 let reducedMotionMql: MediaQueryList | null = null;
 const syncReducedMotion = () => {
   reducedMotion.value = Boolean(reducedMotionMql?.matches);
 };
 
+function syncViewportSize(): void {
+  if (typeof window === 'undefined') return;
+  viewportW.value = window.innerWidth;
+  viewportH.value = window.innerHeight;
+  if (viewportW.value >= 768 && mobileBlueprintOpen.value) {
+    closeMobileBlueprint();
+    mode.value = 'integrated';
+  }
+}
+
+function handleEscapeKey(e: KeyboardEvent): void {
+  if (e.key === 'Escape' && mobileBlueprintOpen.value) {
+    closeMobileBlueprint();
+  }
+}
+
 onMounted(() => {
-  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-    reducedMotionMql = window.matchMedia('(prefers-reduced-motion: reduce)');
-    syncReducedMotion();
-    reducedMotionMql.addEventListener?.('change', syncReducedMotion);
+  syncViewportSize();
+  if (typeof window !== 'undefined') {
+    window.addEventListener('resize', syncViewportSize, { passive: true });
+    window.addEventListener('orientationchange', syncViewportSize, { passive: true });
+    window.addEventListener('keydown', handleEscapeKey);
+    if (typeof window.matchMedia === 'function') {
+      reducedMotionMql = window.matchMedia('(prefers-reduced-motion: reduce)');
+      syncReducedMotion();
+      reducedMotionMql.addEventListener?.('change', syncReducedMotion);
+    }
   }
 });
 
 onUnmounted(() => {
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('resize', syncViewportSize);
+    window.removeEventListener('orientationchange', syncViewportSize);
+    window.removeEventListener('keydown', handleEscapeKey);
+  }
+  if (mobileBlueprintOpen.value) {
+    if (typeof document !== 'undefined') {
+      document.body.style.overflow = '';
+    }
+    resumeLenisScroll();
+  }
   reducedMotionMql?.removeEventListener?.('change', syncReducedMotion);
   reducedMotionMql = null;
 });
 
+function openMobileBlueprint(): void {
+  mobileBlueprintOpen.value = true;
+  if (typeof document !== 'undefined') {
+    document.body.style.overflow = 'hidden';
+  }
+  pauseLenisScroll();
+}
+
+function closeMobileBlueprint(): void {
+  mobileBlueprintOpen.value = false;
+  if (typeof document !== 'undefined') {
+    document.body.style.overflow = '';
+  }
+  resumeLenisScroll();
+  if (isMobileViewport.value) {
+    mode.value = 'standalone';
+  }
+}
+
 function setMode(next: ArchitectureMode) {
+  if (next === 'integrated' && isMobileViewport.value) {
+    openMobileBlueprint();
+    return;
+  }
   mode.value = next;
 }
+
+function goToCarouselSlide(index: number): void {
+  const clamped = Math.max(0, Math.min(STANDALONE_ORDER.length - 1, index));
+  activeCarouselIndex.value = clamped;
+  selectedStandalone.value = STANDALONE_ORDER[clamped];
+  const track = standaloneCarouselRef.value;
+  if (!track) return;
+  const slideEl = track.children[clamped] as HTMLElement | undefined;
+  if (slideEl) {
+    const targetLeft = slideEl.offsetLeft - (track.clientWidth - slideEl.clientWidth) / 2;
+    track.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
+  }
+}
+
+function stepCarousel(delta: number): void {
+  const nextIdx = (activeCarouselIndex.value + delta + STANDALONE_ORDER.length) % STANDALONE_ORDER.length;
+  goToCarouselSlide(nextIdx);
+}
+
+function handleCarouselScroll(): void {
+  const track = standaloneCarouselRef.value;
+  if (!track || track.children.length === 0) return;
+  const center = track.scrollLeft + track.clientWidth / 2;
+  let closestIdx = 0;
+  let closestDist = Infinity;
+  for (let i = 0; i < track.children.length; i += 1) {
+    const child = track.children[i] as HTMLElement;
+    const childCenter = child.offsetLeft + child.clientWidth / 2;
+    const d = Math.abs(childCenter - center);
+    if (d < closestDist) {
+      closestDist = d;
+      closestIdx = i;
+    }
+  }
+  if (activeCarouselIndex.value !== closestIdx) {
+    activeCarouselIndex.value = closestIdx;
+    selectedStandalone.value = STANDALONE_ORDER[closestIdx];
+  }
+}
+
+// Auto-landscape dimensions & precision fit scale for Mobile Full-Screen MCP Blueprint Modal
+const landscapeModalStyle = computed<CSSProperties>(() => {
+  if (isMobilePortrait.value) {
+    return {
+      width: `${viewportH.value}px`,
+      height: `${viewportW.value}px`,
+      transform: 'translate(-50%, -50%) rotate(90deg)',
+    };
+  }
+  return {
+    width: `${viewportW.value}px`,
+    height: `${viewportH.value}px`,
+    transform: 'translate(-50%, -50%)',
+  };
+});
+
+const landscapeBlueprintScale = computed<number>(() => {
+  const landW = Math.max(320, isMobilePortrait.value ? viewportH.value : viewportW.value);
+  const landH = Math.max(260, isMobilePortrait.value ? viewportW.value : viewportH.value);
+  const availW = Math.max(280, landW - 36);
+  const availH = Math.max(160, landH - 118);
+  return Math.min(1, availW / 1200, availH / 580);
+});
 
 function toggleInspectNode(node: PillarKey) {
   selectedTarget.value = selectedTarget.value === node ? 'all' : node;
@@ -210,19 +350,9 @@ function isPillarFocused(id: PillarKey): boolean {
   return selectedTarget.value === id;
 }
 
-function isConduitActive(sat: SatelliteKey): boolean {
-  if (selectedTarget.value === 'all' || selectedTarget.value === 'i-assist') return true;
-  return selectedTarget.value === sat;
-}
-
 function isShopActive(shop: ShopKey): boolean {
   if (selectedTarget.value === 'all' || selectedTarget.value === 'i-assist') return true;
   return PILLAR_SPECS[selectedTarget.value].shopSources.includes(shop);
-}
-
-function isRiserActive(pillar: PillarKey): boolean {
-  if (selectedTarget.value === 'all' || selectedTarget.value === 'i-assist') return true;
-  return selectedTarget.value === pillar;
 }
 
 const activeInspectionSpec = computed<PillarSpec>(() => {
@@ -238,10 +368,6 @@ const activeShopLabels = computed<string[]>(() => {
 });
 
 const activeStandaloneSpec = computed<PillarSpec>(() => PILLAR_SPECS[selectedStandalone.value]);
-
-const packetDur = (sat: SatelliteKey): string => {
-  return selectedTarget.value === sat ? '1.65s' : '2.7s';
-};
 </script>
 
 <template>
@@ -332,22 +458,22 @@ const packetDur = (sat: SatelliteKey): string => {
           aria-hidden="true"
         />
 
-        <!-- Top Blueprint Telemetry Chrome Bar -->
+        <!-- Top Blueprint Telemetry Chrome Bar (Compact on Mobile — Zero Blank Void) -->
         <div
-          class="relative z-10 flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3 border-b border-white/[0.08] bg-[#0F172A]/75 backdrop-blur-md"
+          class="relative z-10 flex flex-wrap items-center justify-between gap-2 px-3.5 sm:px-6 py-2.5 sm:py-3 border-b border-white/[0.08] bg-[#0F172A]/75 backdrop-blur-md"
         >
-          <div class="flex items-center gap-2.5">
+          <div class="flex items-center gap-2">
             <span
-              class="w-2 h-2 rounded-full"
+              class="w-2 h-2 rounded-full shrink-0"
               :class="mode === 'integrated' ? 'bg-[#2DD4BF] shadow-[0_0_10px_#2DD4BF]' : 'bg-[#38BDF8] shadow-[0_0_10px_#38BDF8]'"
               aria-hidden="true"
             />
-            <span class="font-mono text-[11px] sm:text-xs font-semibold uppercase tracking-[0.12em] text-slate-200">
+            <span class="font-mono text-[10.5px] sm:text-xs font-semibold uppercase tracking-[0.11em] text-slate-200">
               {{ mode === 'integrated' ? 'MCP Host Topology · Hub-and-Spoke Plant Bus' : 'Standalone Topology · 5 Independent Edge Islands' }}
             </span>
           </div>
 
-          <div class="flex items-center gap-2 text-[11px] font-mono text-slate-300">
+          <div class="flex items-center gap-2 text-[10.5px] sm:text-[11px] font-mono text-slate-300">
             <span class="rounded-full bg-white/[0.06] border border-white/10 px-2.5 py-0.5 text-emerald-300 font-semibold">
               100% On-Premise
             </span>
@@ -358,688 +484,21 @@ const packetDur = (sat: SatelliteKey): string => {
         </div>
 
         <!-- MAIN STAGE VIEWPORT (Smooth Transition Between MCP Host Mode & Standalone Mode) -->
-        <div class="relative z-10 p-4 sm:p-6 lg:p-7">
+        <div class="relative z-10 p-3 sm:p-6 lg:p-7">
           <Transition name="arch-mode-fade" mode="out-in">
             <!-- ============================================================ -->
             <!-- MODE 1: MCP HOST MODE (Hub-and-Spoke + Shop-Floor Infra Bus) -->
             <!-- ============================================================ -->
             <div v-if="mode === 'integrated'" key="integrated" class="space-y-4">
               <!-- DESKTOP & TABLET LANDSCAPE (lg+): Precision 1200x580 Coordinate-Locked 2.5D Blueprint -->
-              <div class="hidden lg:block relative w-full max-w-[1440px] mx-auto aspect-[1200/580] select-none">
-                <!-- Precision SVG Schematic Routing Layer (Zero Line Crossings!) -->
-                <svg
-                  class="absolute inset-0 w-full h-full pointer-events-none"
-                  viewBox="0 0 1200 580"
-                  fill="none"
-                  aria-hidden="true"
-                >
-                  <defs>
-                    <filter id="arch-glow-soft" x="-25%" y="-25%" width="150%" height="150%">
-                      <feGaussianBlur stdDeviation="2.6" result="blur" />
-                      <feMerge>
-                        <feMergeNode in="blur" />
-                        <feMergeNode in="SourceGraphic" />
-                      </feMerge>
-                    </filter>
-                    <linearGradient id="grad-tips" x1="342" y1="124" x2="466" y2="124" gradientUnits="userSpaceOnUse">
-                      <stop offset="0%" stop-color="#2678C5" />
-                      <stop offset="100%" stop-color="#0D9488" />
-                    </linearGradient>
-                    <linearGradient id="grad-vision" x1="734" y1="124" x2="858" y2="124" gradientUnits="userSpaceOnUse">
-                      <stop offset="0%" stop-color="#0D9488" />
-                      <stop offset="100%" stop-color="#7C3AED" />
-                    </linearGradient>
-                    <linearGradient id="grad-phys" x1="342" y1="272" x2="466" y2="272" gradientUnits="userSpaceOnUse">
-                      <stop offset="0%" stop-color="#F59E0B" />
-                      <stop offset="100%" stop-color="#0D9488" />
-                    </linearGradient>
-                    <linearGradient id="grad-xr" x1="734" y1="272" x2="858" y2="272" gradientUnits="userSpaceOnUse">
-                      <stop offset="0%" stop-color="#0D9488" />
-                      <stop offset="100%" stop-color="#06B6D4" />
-                    </linearGradient>
-                  </defs>
-
-                  <!-- ==================== 1. SHOP-FLOOR INFRASTRUCTURE BUS ==================== -->
-                  <!-- Horizontal OT Shop-Floor Backplane Rail -->
-                  <line
-                    x1="204"
-                    y1="424"
-                    x2="996"
-                    y2="424"
-                    stroke="#334155"
-                    stroke-width="2"
-                    stroke-dasharray="5 5"
-                  />
-
-                  <!-- Riser 1: PLCs (204,462) -> Outer Left Spine (20,424 -> 20,92) -> i-TIPS Left Port (58,92) -->
-                  <g
-                    class="transition-opacity duration-300"
-                    :style="{ opacity: isRiserActive('i-tips') ? 1 : 0.16 }"
-                  >
-                    <path
-                      id="ot-path-tips"
-                      d="M 204 462 L 204 424 L 28 424 Q 20 424 20 416 L 20 100 Q 20 92 28 92 L 58 92"
-                      stroke="#2678C5"
-                      :stroke-width="isPillarFocused('i-tips') ? 2.8 : 1.9"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    />
-                    <circle v-if="!reducedMotion" r="3.4" fill="#60A5FA" filter="url(#arch-glow-soft)">
-                      <animateMotion dur="3.1s" repeatCount="indefinite">
-                        <mpath href="#ot-path-tips" />
-                      </animateMotion>
-                    </circle>
-                    <circle cx="58" cy="92" r="4.2" fill="#0B1220" stroke="#60A5FA" stroke-width="2" />
-                  </g>
-
-                  <!-- Riser 2: PLCs (204,462) -> Physical AI Bottom Port (204,372) -->
-                  <g
-                    class="transition-opacity duration-300"
-                    :style="{ opacity: isRiserActive('physical-ai') ? 1 : 0.16 }"
-                  >
-                    <path
-                      id="ot-path-phys"
-                      d="M 204 462 L 204 372"
-                      stroke="#F59E0B"
-                      :stroke-width="isPillarFocused('physical-ai') ? 2.8 : 1.9"
-                      stroke-linecap="round"
-                    />
-                    <circle v-if="!reducedMotion" r="3.4" fill="#FBBF24" filter="url(#arch-glow-soft)">
-                      <animateMotion dur="1.9s" repeatCount="indefinite">
-                        <mpath href="#ot-path-phys" />
-                      </animateMotion>
-                    </circle>
-                    <circle cx="204" cy="372" r="4.2" fill="#0B1220" stroke="#FBBF24" stroke-width="2" />
-                  </g>
-
-                  <!-- Riser 3: On-Prem Edge GPUs (600,462) -> i-Assist MCP Host Bottom Port (600,320) -->
-                  <g
-                    class="transition-opacity duration-300"
-                    :style="{ opacity: isShopActive('shop-gpu') ? 1 : 0.2 }"
-                  >
-                    <path
-                      id="ot-path-gpu"
-                      d="M 600 462 L 600 320"
-                      stroke="#0D9488"
-                      :stroke-width="selectedTarget === 'i-assist' || selectedTarget === 'all' ? 2.8 : 2.1"
-                      stroke-linecap="round"
-                    />
-                    <circle v-if="!reducedMotion" r="3.8" fill="#2DD4BF" filter="url(#arch-glow-soft)">
-                      <animateMotion dur="2.0s" repeatCount="indefinite">
-                        <mpath href="#ot-path-gpu" />
-                      </animateMotion>
-                    </circle>
-                    <circle cx="600" cy="320" r="4.5" fill="#0B1220" stroke="#2DD4BF" stroke-width="2.2" />
-                  </g>
-
-                  <!-- Riser 4: Conveyors & Sensors (996,462) -> XR Bottom Port (996,372) -->
-                  <g
-                    class="transition-opacity duration-300"
-                    :style="{ opacity: isRiserActive('xr') ? 1 : 0.16 }"
-                  >
-                    <path
-                      id="ot-path-xr"
-                      d="M 996 462 L 996 372"
-                      stroke="#06B6D4"
-                      :stroke-width="isPillarFocused('xr') ? 2.8 : 1.9"
-                      stroke-linecap="round"
-                    />
-                    <circle v-if="!reducedMotion" r="3.4" fill="#22D3EE" filter="url(#arch-glow-soft)">
-                      <animateMotion dur="2.1s" repeatCount="indefinite">
-                        <mpath href="#ot-path-xr" />
-                      </animateMotion>
-                    </circle>
-                    <circle cx="996" cy="372" r="4.2" fill="#0B1220" stroke="#22D3EE" stroke-width="2" />
-                  </g>
-
-                  <!-- Riser 5: Conveyors & Sensors (996,462) -> Outer Right Spine (1180,424 -> 1180,92) -> i-Vision Right Port (1142,92) -->
-                  <g
-                    class="transition-opacity duration-300"
-                    :style="{ opacity: isRiserActive('i-vision') ? 1 : 0.16 }"
-                  >
-                    <path
-                      id="ot-path-vision"
-                      d="M 996 462 L 996 424 L 1172 424 Q 1180 424 1180 416 L 1180 100 Q 1180 92 1172 92 L 1142 92"
-                      stroke="#7C3AED"
-                      :stroke-width="isPillarFocused('i-vision') ? 2.8 : 1.9"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    />
-                    <circle v-if="!reducedMotion" r="3.4" fill="#A78BFA" filter="url(#arch-glow-soft)">
-                      <animateMotion dur="3.0s" repeatCount="indefinite">
-                        <mpath href="#ot-path-vision" />
-                      </animateMotion>
-                    </circle>
-                    <circle cx="1142" cy="92" r="4.2" fill="#0B1220" stroke="#A78BFA" stroke-width="2" />
-                  </g>
-
-                  <!-- Clean OT Bus Junction Nodes & Source Port Pins -->
-                  <circle cx="204" cy="424" r="4.2" fill="#0F172A" stroke="#60A5FA" stroke-width="2" />
-                  <circle cx="600" cy="424" r="4.5" fill="#0F172A" stroke="#2DD4BF" stroke-width="2" />
-                  <circle cx="996" cy="424" r="4.2" fill="#0F172A" stroke="#FBBF24" stroke-width="2" />
-                  <circle cx="204" cy="462" r="4" fill="#0B1220" stroke="#60A5FA" stroke-width="2" />
-                  <circle cx="600" cy="462" r="4" fill="#0B1220" stroke="#2DD4BF" stroke-width="2" />
-                  <circle cx="996" cy="462" r="4" fill="#0B1220" stroke="#FBBF24" stroke-width="2" />
-
-                  <!-- ==================== 2. MCP HUB-AND-SPOKE CONDUITS ==================== -->
-                  <!-- Conduit A: i-TIPS (342,124) <-> i-Assist (466,124) -->
-                  <g
-                    class="transition-opacity duration-300"
-                    :style="{ opacity: isConduitActive('i-tips') ? 1 : 0.14 }"
-                  >
-                    <path
-                      id="mcp-path-tips-in"
-                      d="M 342 121 L 466 121"
-                      stroke="url(#grad-tips)"
-                      :stroke-width="isPillarFocused('i-tips') ? 3.2 : 2.2"
-                      stroke-linecap="round"
-                    />
-                    <path
-                      id="mcp-path-tips-out"
-                      d="M 466 129 L 342 129"
-                      stroke="#2DD4BF"
-                      stroke-opacity="0.55"
-                      stroke-width="1.4"
-                      stroke-dasharray="4 4"
-                      stroke-linecap="round"
-                    />
-                    <circle v-if="!reducedMotion" r="4" fill="#60A5FA" filter="url(#arch-glow-soft)">
-                      <animateMotion :dur="packetDur('i-tips')" repeatCount="indefinite">
-                        <mpath href="#mcp-path-tips-in" />
-                      </animateMotion>
-                    </circle>
-                    <circle v-if="!reducedMotion" r="3" fill="#2DD4BF" filter="url(#arch-glow-soft)">
-                      <animateMotion :dur="packetDur('i-tips')" begin="0.8s" repeatCount="indefinite">
-                        <mpath href="#mcp-path-tips-out" />
-                      </animateMotion>
-                    </circle>
-                    <circle cx="342" cy="124" r="4.8" fill="#0B1220" stroke="#38BDF8" stroke-width="2.2" />
-                    <circle cx="466" cy="124" r="4.8" fill="#0B1220" stroke="#2DD4BF" stroke-width="2.2" />
-                  </g>
-
-                  <!-- Conduit B: i-Vision (858,124) <-> i-Assist (734,124) -->
-                  <g
-                    class="transition-opacity duration-300"
-                    :style="{ opacity: isConduitActive('i-vision') ? 1 : 0.14 }"
-                  >
-                    <path
-                      id="mcp-path-vision-in"
-                      d="M 858 121 L 734 121"
-                      stroke="url(#grad-vision)"
-                      :stroke-width="isPillarFocused('i-vision') ? 3.2 : 2.2"
-                      stroke-linecap="round"
-                    />
-                    <path
-                      id="mcp-path-vision-out"
-                      d="M 734 129 L 858 129"
-                      stroke="#2DD4BF"
-                      stroke-opacity="0.55"
-                      stroke-width="1.4"
-                      stroke-dasharray="4 4"
-                      stroke-linecap="round"
-                    />
-                    <circle v-if="!reducedMotion" r="4" fill="#A78BFA" filter="url(#arch-glow-soft)">
-                      <animateMotion :dur="packetDur('i-vision')" repeatCount="indefinite">
-                        <mpath href="#mcp-path-vision-in" />
-                      </animateMotion>
-                    </circle>
-                    <circle v-if="!reducedMotion" r="3" fill="#2DD4BF" filter="url(#arch-glow-soft)">
-                      <animateMotion :dur="packetDur('i-vision')" begin="0.9s" repeatCount="indefinite">
-                        <mpath href="#mcp-path-vision-out" />
-                      </animateMotion>
-                    </circle>
-                    <circle cx="858" cy="124" r="4.8" fill="#0B1220" stroke="#A78BFA" stroke-width="2.2" />
-                    <circle cx="734" cy="124" r="4.8" fill="#0B1220" stroke="#2DD4BF" stroke-width="2.2" />
-                  </g>
-
-                  <!-- Conduit C: Physical AI (342,272) <-> i-Assist (466,272) -->
-                  <g
-                    class="transition-opacity duration-300"
-                    :style="{ opacity: isConduitActive('physical-ai') ? 1 : 0.14 }"
-                  >
-                    <path
-                      id="mcp-path-phys-out"
-                      d="M 466 269 L 342 269"
-                      stroke="url(#grad-phys)"
-                      :stroke-width="isPillarFocused('physical-ai') ? 3.2 : 2.2"
-                      stroke-linecap="round"
-                    />
-                    <path
-                      id="mcp-path-phys-in"
-                      d="M 342 277 L 466 277"
-                      stroke="#FBBF24"
-                      stroke-opacity="0.55"
-                      stroke-width="1.4"
-                      stroke-dasharray="4 4"
-                      stroke-linecap="round"
-                    />
-                    <circle v-if="!reducedMotion" r="4" fill="#FBBF24" filter="url(#arch-glow-soft)">
-                      <animateMotion :dur="packetDur('physical-ai')" repeatCount="indefinite">
-                        <mpath href="#mcp-path-phys-out" />
-                      </animateMotion>
-                    </circle>
-                    <circle v-if="!reducedMotion" r="3" fill="#2DD4BF" filter="url(#arch-glow-soft)">
-                      <animateMotion :dur="packetDur('physical-ai')" begin="0.7s" repeatCount="indefinite">
-                        <mpath href="#mcp-path-phys-in" />
-                      </animateMotion>
-                    </circle>
-                    <circle cx="342" cy="272" r="4.8" fill="#0B1220" stroke="#FBBF24" stroke-width="2.2" />
-                    <circle cx="466" cy="272" r="4.8" fill="#0B1220" stroke="#2DD4BF" stroke-width="2.2" />
-                  </g>
-
-                  <!-- Conduit D: XR (858,272) <-> i-Assist (734,272) -->
-                  <g
-                    class="transition-opacity duration-300"
-                    :style="{ opacity: isConduitActive('xr') ? 1 : 0.14 }"
-                  >
-                    <path
-                      id="mcp-path-xr-out"
-                      d="M 734 269 L 858 269"
-                      stroke="url(#grad-xr)"
-                      :stroke-width="isPillarFocused('xr') ? 3.2 : 2.2"
-                      stroke-linecap="round"
-                    />
-                    <path
-                      id="mcp-path-xr-in"
-                      d="M 858 277 L 734 277"
-                      stroke="#22D3EE"
-                      stroke-opacity="0.55"
-                      stroke-width="1.4"
-                      stroke-dasharray="4 4"
-                      stroke-linecap="round"
-                    />
-                    <circle v-if="!reducedMotion" r="4" fill="#22D3EE" filter="url(#arch-glow-soft)">
-                      <animateMotion :dur="packetDur('xr')" repeatCount="indefinite">
-                        <mpath href="#mcp-path-xr-out" />
-                      </animateMotion>
-                    </circle>
-                    <circle v-if="!reducedMotion" r="3" fill="#2DD4BF" filter="url(#arch-glow-soft)">
-                      <animateMotion :dur="packetDur('xr')" begin="0.85s" repeatCount="indefinite">
-                        <mpath href="#mcp-path-xr-in" />
-                      </animateMotion>
-                    </circle>
-                    <circle cx="858" cy="272" r="4.8" fill="#0B1220" stroke="#22D3EE" stroke-width="2.2" />
-                    <circle cx="734" cy="272" r="4.8" fill="#0B1220" stroke="#2DD4BF" stroke-width="2.2" />
-                  </g>
-                </svg>
-
-                <!-- NON-OVERLAPPING PROTOCOL BADGES (Anchored Cleanly Above Each Horizontal Bus) -->
-                <div
-                  class="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 transition-opacity duration-300"
-                  style="left: 33.66%; top: 17.2%;"
-                  :style="{ opacity: isConduitActive('i-tips') ? 1 : 0.2 }"
-                >
-                  <span class="inline-flex items-center gap-1 rounded-full bg-[#0F1B30]/95 border border-[#2678C5]/50 px-2.5 py-0.5 text-[10px] font-mono font-semibold text-sky-200 shadow-md whitespace-nowrap">
-                    <span class="w-1.5 h-1.5 rounded-full bg-[#38BDF8]" />
-                    SCADA Telemetry
-                  </span>
-                </div>
-
-                <div
-                  class="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 transition-opacity duration-300"
-                  style="left: 66.33%; top: 17.2%;"
-                  :style="{ opacity: isConduitActive('i-vision') ? 1 : 0.2 }"
-                >
-                  <span class="inline-flex items-center gap-1 rounded-full bg-[#191332]/95 border border-[#7C3AED]/50 px-2.5 py-0.5 text-[10px] font-mono font-semibold text-violet-200 shadow-md whitespace-nowrap">
-                    <span class="w-1.5 h-1.5 rounded-full bg-[#A78BFA]" />
-                    Defect Alerts
-                  </span>
-                </div>
-
-                <div
-                  class="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 transition-opacity duration-300"
-                  style="left: 33.66%; top: 42.7%;"
-                  :style="{ opacity: isConduitActive('physical-ai') ? 1 : 0.2 }"
-                >
-                  <span class="inline-flex items-center gap-1 rounded-full bg-[#241A0B]/95 border border-[#F59E0B]/50 px-2.5 py-0.5 text-[10px] font-mono font-semibold text-amber-200 shadow-md whitespace-nowrap">
-                    <span class="w-1.5 h-1.5 rounded-full bg-[#FBBF24]" />
-                    Pose Commands
-                  </span>
-                </div>
-
-                <div
-                  class="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 transition-opacity duration-300"
-                  style="left: 66.33%; top: 42.7%;"
-                  :style="{ opacity: isConduitActive('xr') ? 1 : 0.2 }"
-                >
-                  <span class="inline-flex items-center gap-1 rounded-full bg-[#09212C]/95 border border-[#06B6D4]/50 px-2.5 py-0.5 text-[10px] font-mono font-semibold text-cyan-200 shadow-md whitespace-nowrap">
-                    <span class="w-1.5 h-1.5 rounded-full bg-[#22D3EE]" />
-                    Spatial Sync
-                  </span>
-                </div>
-
-                <!-- SHOP-FLOOR BUS LABEL CHIPS (In Clear Open Channel Gaps Between Vertical Risers) -->
-                <div
-                  class="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
-                  style="left: 33.5%; top: 73.1%;"
-                >
-                  <span class="rounded-md bg-[#0B1220] border border-slate-700/80 px-2 py-0.5 text-[9.5px] font-mono uppercase tracking-[0.1em] text-slate-400 whitespace-nowrap">
-                    OT Shop-Floor Bus
-                  </span>
-                </div>
-                <div
-                  class="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
-                  style="left: 66.5%; top: 73.1%;"
-                >
-                  <span class="rounded-md bg-[#0B1220] border border-slate-700/80 px-2 py-0.5 text-[9.5px] font-mono uppercase tracking-[0.1em] text-slate-400 whitespace-nowrap">
-                    Air-Gapped Plant LAN
-                  </span>
-                </div>
-
-                <!-- ==================== CENTER CORE: i-Assist · MCP Host ==================== -->
-                <button
-                  type="button"
-                  class="arch-card arch-core-card absolute text-left rounded-2xl p-4 flex flex-col justify-between transition-all duration-300 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#2DD4BF]"
-                  style="left: 38.83%; top: 12.76%; width: 22.33%; height: 42.41%;"
-                  :aria-pressed="isPillarFocused('i-assist')"
-                  :class="
-                    isPillarFocused('i-assist')
-                      ? 'ring-2 ring-[#2DD4BF] shadow-[0_0_40px_-8px_rgba(13,148,136,0.65)]'
-                      : 'hover:border-[#2DD4BF]/60'
-                  "
-                  @click="toggleInspectNode('i-assist')"
-                >
-                  <!-- Subtle Concentric Pulse Rings Behind Core Emblem -->
-                  <div class="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl" aria-hidden="true">
-                    <div
-                      class="arch-pulse-ring absolute left-1/2 top-[38%] -translate-x-1/2 -translate-y-1/2 w-28 h-28 rounded-full border border-[#2DD4BF]/30"
-                      :class="{ 'arch-pulse-paused': reducedMotion }"
-                    />
-                    <div
-                      class="arch-pulse-ring arch-pulse-ring-delayed absolute left-1/2 top-[38%] -translate-x-1/2 -translate-y-1/2 w-40 h-40 rounded-full border border-[#38BDF8]/20"
-                      :class="{ 'arch-pulse-paused': reducedMotion }"
-                    />
-                  </div>
-
-                  <div class="relative z-10 flex items-center justify-between gap-2">
-                    <span class="inline-flex items-center gap-1.5 rounded-full bg-[#0D9488]/20 border border-[#2DD4BF]/40 px-2 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider text-[#5EEAD4]">
-                      <span class="w-1.5 h-1.5 rounded-full bg-[#2DD4BF]" />
-                      MCP Host
-                    </span>
-                    <span class="font-mono text-[10px] text-slate-400">CORE HUB</span>
-                  </div>
-
-                  <!-- Luminous Core Emblem & Title -->
-                  <div class="relative z-10 flex flex-col items-center text-center my-auto py-1">
-                    <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#0D9488]/30 via-[#0B1220] to-[#2678C5]/30 border border-[#2DD4BF]/45 shadow-[0_0_24px_-4px_rgba(45,212,191,0.45)] flex items-center justify-center mb-2">
-                      <svg class="w-7 h-7" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-                        <polygon points="24,4 42,14 42,34 24,44 6,34 6,14" fill="#0B1220" stroke="#2DD4BF" stroke-width="2.4" />
-                        <circle cx="24" cy="24" r="10" stroke="#38BDF8" stroke-opacity="0.45" stroke-width="1.5" stroke-dasharray="3 3" />
-                        <line x1="15" y1="19" x2="24" y2="24" stroke="#5EEAD4" stroke-width="1.8" />
-                        <line x1="33" y1="19" x2="24" y2="24" stroke="#5EEAD4" stroke-width="1.8" />
-                        <line x1="15" y1="29" x2="24" y2="24" stroke="#38BDF8" stroke-width="1.8" />
-                        <line x1="33" y1="29" x2="24" y2="24" stroke="#38BDF8" stroke-width="1.8" />
-                        <circle cx="24" cy="24" r="4.5" fill="#2DD4BF" stroke="#FFFFFF" stroke-width="1.5" />
-                      </svg>
-                    </div>
-                    <h3 class="font-display text-base xl:text-lg font-bold tracking-tight text-white leading-tight">
-                      i-Assist · MCP Host
-                    </h3>
-                    <p class="mt-0.5 text-[11px] text-slate-300 leading-snug">
-                      Unified Local AI Orchestrator
-                    </p>
-                  </div>
-
-                  <!-- Crisp Protocol Badge -->
-                  <div class="relative z-10 rounded-xl bg-[#0B1220]/90 border border-[#2DD4BF]/30 px-2.5 py-1.5 text-center">
-                    <span class="block font-mono text-[10px] xl:text-[10.5px] font-semibold text-[#5EEAD4] tracking-tight">
-                      Local LLM · MCP Protocol · 0 Cloud
-                    </span>
-                  </div>
-                </button>
-
-                <!-- ==================== TOP-LEFT: i-TIPS ==================== -->
-                <button
-                  type="button"
-                  class="arch-card absolute text-left rounded-2xl p-2.5 xl:p-4 flex flex-col justify-between transition-all duration-300 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38BDF8]"
-                  style="left: 4.83%; top: 3.45%; width: 23.67%; height: 24.83%;"
-                  :aria-pressed="isPillarFocused('i-tips')"
-                  :style="{
-                    opacity: isPillarActive('i-tips') ? 1 : 0.35,
-                    borderColor: isPillarFocused('i-tips') ? '#38BDF8' : 'rgba(38,120,197,0.35)',
-                    boxShadow: isPillarFocused('i-tips') ? '0 0 32px -8px rgba(38,120,197,0.65)' : undefined,
-                  }"
-                  @click="toggleInspectNode('i-tips')"
-                >
-                  <div class="flex items-start justify-between gap-2">
-                    <div class="flex items-center gap-2.5">
-                      <div class="w-9 h-9 rounded-xl bg-[#2678C5]/20 border border-[#2678C5]/45 flex items-center justify-center shrink-0">
-                        <svg class="w-5 h-5 text-[#60A5FA]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                          <rect x="2.5" y="3.5" width="19" height="13" rx="2" />
-                          <path d="M6 12.5l3-3 2.5 2 4.5-4.5 2 2" stroke-linecap="round" stroke-linejoin="round" />
-                          <path d="M8 20.5h8M12 16.5v4" stroke-linecap="round" />
-                        </svg>
-                      </div>
-                      <div>
-                        <h3 class="font-display text-sm xl:text-base font-bold text-white leading-tight">i-TIPS</h3>
-                        <p class="font-mono text-[10px] text-sky-300 font-semibold">Industrial IoT &amp; SCADA</p>
-                      </div>
-                    </div>
-                    <span class="font-mono text-[9.5px] uppercase tracking-wider rounded-md bg-[#2678C5]/15 border border-[#2678C5]/35 px-1.5 py-0.5 text-sky-200">
-                      MCP
-                    </span>
-                  </div>
-                  <p class="text-[11px] xl:text-xs text-slate-300 leading-snug">
-                    Multi-PLC SCADA HMI, EMS &amp; PMS production telemetry.
-                  </p>
-                  <div class="flex items-center justify-between text-[10px] font-mono text-slate-400 pt-1 border-t border-white/[0.06]">
-                    <span>OPC-UA · EMS · PMS</span>
-                    <span class="text-sky-300 font-semibold">15 ms scan</span>
-                  </div>
-                </button>
-
-                <!-- ==================== TOP-RIGHT: i-Vision ==================== -->
-                <button
-                  type="button"
-                  class="arch-card absolute text-left rounded-2xl p-2.5 xl:p-4 flex flex-col justify-between transition-all duration-300 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#A78BFA]"
-                  style="left: 71.5%; top: 3.45%; width: 23.67%; height: 24.83%;"
-                  :aria-pressed="isPillarFocused('i-vision')"
-                  :style="{
-                    opacity: isPillarActive('i-vision') ? 1 : 0.35,
-                    borderColor: isPillarFocused('i-vision') ? '#A78BFA' : 'rgba(124,58,237,0.35)',
-                    boxShadow: isPillarFocused('i-vision') ? '0 0 32px -8px rgba(124,58,237,0.65)' : undefined,
-                  }"
-                  @click="toggleInspectNode('i-vision')"
-                >
-                  <div class="flex items-start justify-between gap-2">
-                    <div class="flex items-center gap-2.5">
-                      <div class="w-9 h-9 rounded-xl bg-[#7C3AED]/20 border border-[#7C3AED]/45 flex items-center justify-center shrink-0">
-                        <svg class="w-5 h-5 text-[#A78BFA]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                          <path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z" />
-                          <circle cx="12" cy="12" r="3" />
-                          <path d="M4 5V3h2M20 5V3h-2M4 19v2h2M20 19v2h-2" stroke-linecap="round" />
-                        </svg>
-                      </div>
-                      <div>
-                        <h3 class="font-display text-sm xl:text-base font-bold text-white leading-tight">i-Vision</h3>
-                        <p class="font-mono text-[10px] text-violet-300 font-semibold">No-Code Visual AI</p>
-                      </div>
-                    </div>
-                    <span class="font-mono text-[9.5px] uppercase tracking-wider rounded-md bg-[#7C3AED]/15 border border-[#7C3AED]/35 px-1.5 py-0.5 text-violet-200">
-                      MCP
-                    </span>
-                  </div>
-                  <p class="text-[11px] xl:text-xs text-slate-300 leading-snug">
-                    Multi-camera surface defect inspection &amp; real-time reject IO.
-                  </p>
-                  <div class="flex items-center justify-between text-[10px] font-mono text-slate-400 pt-1 border-t border-white/[0.06]">
-                    <span>GigE Vision · TensorRT</span>
-                    <span class="text-violet-300 font-semibold">120 FPS</span>
-                  </div>
-                </button>
-
-                <!-- ==================== MID-LOWER LEFT: Physical AI ==================== -->
-                <button
-                  type="button"
-                  class="arch-card absolute text-left rounded-2xl p-2.5 xl:p-4 flex flex-col justify-between transition-all duration-300 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FBBF24]"
-                  style="left: 4.83%; top: 39.31%; width: 23.67%; height: 24.83%;"
-                  :aria-pressed="isPillarFocused('physical-ai')"
-                  :style="{
-                    opacity: isPillarActive('physical-ai') ? 1 : 0.35,
-                    borderColor: isPillarFocused('physical-ai') ? '#FBBF24' : 'rgba(245,158,11,0.35)',
-                    boxShadow: isPillarFocused('physical-ai') ? '0 0 32px -8px rgba(245,158,11,0.6)' : undefined,
-                  }"
-                  @click="toggleInspectNode('physical-ai')"
-                >
-                  <div class="flex items-start justify-between gap-2">
-                    <div class="flex items-center gap-2.5">
-                      <div class="w-9 h-9 rounded-xl bg-[#F59E0B]/20 border border-[#F59E0B]/45 flex items-center justify-center shrink-0">
-                        <svg class="w-5 h-5 text-[#FBBF24]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                          <path d="M4 20h10M7 20v-4l4.5-6.5L17 11l2.5-3.5" stroke-linecap="round" stroke-linejoin="round" />
-                          <circle cx="11.5" cy="9.5" r="1.75" />
-                          <circle cx="17" cy="11" r="1.5" />
-                          <path d="M18.5 5.5l2.5 2M21 5l-1.5 3.5" stroke-linecap="round" />
-                        </svg>
-                      </div>
-                      <div>
-                        <h3 class="font-display text-sm xl:text-base font-bold text-white leading-tight">Physical AI</h3>
-                        <p class="font-mono text-[10px] text-amber-300 font-semibold">6-Axis Robotic Control</p>
-                      </div>
-                    </div>
-                    <span class="font-mono text-[9.5px] uppercase tracking-wider rounded-md bg-[#F59E0B]/15 border border-[#F59E0B]/35 px-1.5 py-0.5 text-amber-200">
-                      MCP
-                    </span>
-                  </div>
-                  <p class="text-[11px] xl:text-xs text-slate-300 leading-snug">
-                    Closed-loop conveyor tracking &amp; sub-millimeter edge kinematics.
-                  </p>
-                  <div class="flex items-center justify-between text-[10px] font-mono text-slate-400 pt-1 border-t border-white/[0.06]">
-                    <span>6-Axis Servo Sync</span>
-                    <span class="text-amber-300 font-semibold">±0.3 mm · 1 kHz</span>
-                  </div>
-                </button>
-
-                <!-- ==================== MID-LOWER RIGHT: XR ==================== -->
-                <button
-                  type="button"
-                  class="arch-card absolute text-left rounded-2xl p-2.5 xl:p-4 flex flex-col justify-between transition-all duration-300 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#22D3EE]"
-                  style="left: 71.5%; top: 39.31%; width: 23.67%; height: 24.83%;"
-                  :aria-pressed="isPillarFocused('xr')"
-                  :style="{
-                    opacity: isPillarActive('xr') ? 1 : 0.35,
-                    borderColor: isPillarFocused('xr') ? '#22D3EE' : 'rgba(6,182,212,0.35)',
-                    boxShadow: isPillarFocused('xr') ? '0 0 32px -8px rgba(6,182,212,0.6)' : undefined,
-                  }"
-                  @click="toggleInspectNode('xr')"
-                >
-                  <div class="flex items-start justify-between gap-2">
-                    <div class="flex items-center gap-2.5">
-                      <div class="w-9 h-9 rounded-xl bg-[#06B6D4]/20 border border-[#06B6D4]/45 flex items-center justify-center shrink-0">
-                        <svg class="w-5 h-5 text-[#22D3EE]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                          <rect x="2.5" y="7" width="19" height="10" rx="3.5" />
-                          <path d="M9.5 17l2.5-3 2.5 3" stroke-linecap="round" stroke-linejoin="round" />
-                          <circle cx="8" cy="11.5" r="1.5" />
-                          <circle cx="16" cy="11.5" r="1.5" />
-                        </svg>
-                      </div>
-                      <div>
-                        <h3 class="font-display text-sm xl:text-base font-bold text-white leading-tight">XR</h3>
-                        <p class="font-mono text-[10px] text-cyan-300 font-semibold">Spatial Plant Twin</p>
-                      </div>
-                    </div>
-                    <span class="font-mono text-[9.5px] uppercase tracking-wider rounded-md bg-[#06B6D4]/15 border border-[#06B6D4]/35 px-1.5 py-0.5 text-cyan-200">
-                      MCP
-                    </span>
-                  </div>
-                  <p class="text-[11px] xl:text-xs text-slate-300 leading-snug">
-                    1:1 CAD booth walkthroughs, guided maintenance &amp; LOTO training.
-                  </p>
-                  <div class="flex items-center justify-between text-[10px] font-mono text-slate-400 pt-1 border-t border-white/[0.06]">
-                    <span>Quest Twin · LOTO</span>
-                    <span class="text-cyan-300 font-semibold">90 FPS LAN</span>
-                  </div>
-                </button>
-
-                <!-- ==================== BOTTOM SHOP-FLOOR INFRASTRUCTURE BUS (3 Hardware Modules) ==================== -->
-                <!-- Shop 1: PLCs -->
-                <div
-                  class="arch-hw-card absolute rounded-2xl px-4 py-3 flex items-center gap-3.5 transition-all duration-300"
-                  style="left: 1.67%; top: 79.65%; width: 30.67%; height: 17.24%;"
-                  :style="{
-                    opacity: isShopActive('shop-plc') ? 1 : 0.3,
-                    borderColor: isShopActive('shop-plc') ? 'rgba(38,120,197,0.5)' : 'rgba(255,255,255,0.08)',
-                  }"
-                >
-                  <div class="w-11 h-11 rounded-xl bg-[#2678C5]/15 border border-[#2678C5]/35 flex items-center justify-center shrink-0">
-                    <!-- Clean Industrial PLC Rack Schematic Illustration -->
-                    <svg class="w-6 h-6 text-[#60A5FA]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-                      <rect x="3" y="4" width="18" height="16" rx="2" />
-                      <line x1="8" y1="4" x2="8" y2="20" />
-                      <line x1="13" y1="4" x2="13" y2="20" />
-                      <circle cx="5.5" cy="8" r="0.9" fill="currentColor" />
-                      <circle cx="10.5" cy="8" r="0.9" fill="currentColor" />
-                      <circle cx="16.5" cy="8" r="0.9" fill="currentColor" />
-                      <path d="M15.5 13h3M15.5 16h3" stroke-linecap="round" />
-                    </svg>
-                  </div>
-                  <div class="min-w-0">
-                    <p class="font-display text-xs xl:text-[13px] font-bold text-white leading-tight truncate">
-                      PLCs · Siemens / Mitsubishi / Allen-Bradley
-                    </p>
-                    <p class="mt-0.5 font-mono text-[10px] text-sky-300/90 truncate">
-                      OPC-UA · MC-TCP · EtherNet/IP
-                    </p>
-                  </div>
-                </div>
-
-                <!-- Shop 2: On-Prem Edge GPUs -->
-                <div
-                  class="arch-hw-card absolute rounded-2xl px-4 py-3 flex items-center gap-3.5 transition-all duration-300"
-                  style="left: 34.67%; top: 79.65%; width: 30.67%; height: 17.24%;"
-                  :style="{
-                    opacity: isShopActive('shop-gpu') ? 1 : 0.3,
-                    borderColor: isShopActive('shop-gpu') ? 'rgba(13,148,136,0.55)' : 'rgba(255,255,255,0.08)',
-                  }"
-                >
-                  <div class="w-11 h-11 rounded-xl bg-[#0D9488]/15 border border-[#0D9488]/35 flex items-center justify-center shrink-0">
-                    <!-- Clean Edge GPU Server Blade Schematic Illustration -->
-                    <svg class="w-6 h-6 text-[#2DD4BF]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-                      <rect x="3" y="4" width="18" height="6.5" rx="1.5" />
-                      <rect x="3" y="13.5" width="18" height="6.5" rx="1.5" />
-                      <circle cx="7" cy="7.25" r="1" fill="currentColor" />
-                      <circle cx="7" cy="16.75" r="1" fill="currentColor" />
-                      <path d="M11 7.25h6M11 16.75h6" stroke-linecap="round" />
-                    </svg>
-                  </div>
-                  <div class="min-w-0">
-                    <p class="font-display text-xs xl:text-[13px] font-bold text-white leading-tight truncate">
-                      On-Prem Edge GPUs
-                    </p>
-                    <p class="mt-0.5 font-mono text-[10px] text-teal-300/90 truncate">
-                      Local LLM · TensorRT · Air-Gapped Rack
-                    </p>
-                  </div>
-                </div>
-
-                <!-- Shop 3: Conveyors & Sensors -->
-                <div
-                  class="arch-hw-card absolute rounded-2xl px-4 py-3 flex items-center gap-3.5 transition-all duration-300"
-                  style="left: 67.67%; top: 79.65%; width: 30.67%; height: 17.24%;"
-                  :style="{
-                    opacity: isShopActive('shop-conv') ? 1 : 0.3,
-                    borderColor: isShopActive('shop-conv') ? 'rgba(245,158,11,0.5)' : 'rgba(255,255,255,0.08)',
-                  }"
-                >
-                  <div class="w-11 h-11 rounded-xl bg-[#F59E0B]/15 border border-[#F59E0B]/35 flex items-center justify-center shrink-0">
-                    <!-- Clean Conveyor & Optical Sensor Schematic Illustration -->
-                    <svg class="w-6 h-6 text-[#FBBF24]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-                      <rect x="3" y="13" width="18" height="6" rx="3" />
-                      <circle cx="7" cy="16" r="1.2" fill="currentColor" />
-                      <circle cx="12" cy="16" r="1.2" fill="currentColor" />
-                      <circle cx="17" cy="16" r="1.2" fill="currentColor" />
-                      <rect x="8.5" y="5" width="7" height="5" rx="1" />
-                      <path d="M12 10v3" stroke-linecap="round" />
-                    </svg>
-                  </div>
-                  <div class="min-w-0">
-                    <p class="font-display text-xs xl:text-[13px] font-bold text-white leading-tight truncate">
-                      Conveyors &amp; Sensors
-                    </p>
-                    <p class="mt-0.5 font-mono text-[10px] text-amber-300/90 truncate">
-                      1 kHz Encoders · GigE Triggers · Pass/Fail IO
-                    </p>
-                  </div>
-                </div>
+              <div class="hidden lg:block w-full max-w-[1440px] mx-auto">
+                <ModularBlueprintDiagram
+                  id-prefix="desk"
+                  :selected-target="selectedTarget"
+                  :reduced-motion="reducedMotion"
+                  :shop-sources-map="SHOP_SOURCES_MAP"
+                  @toggle-node="toggleInspectNode"
+                />
               </div>
 
               <!-- MOBILE & PORTRAIT TABLET (< lg): Crisp Stacked Hub-and-Spoke Architecture -->
@@ -1213,11 +672,195 @@ const packetDur = (sat: SatelliteKey): string => {
             </div>
 
             <!-- ========================================================================= -->
-            <!-- MODE 2: STANDALONE MODE (5 Wide Full-Width Independent Vertical Columns) -->
-            <!-- ZERO Connecting Buses Between Columns!                                   -->
+            <!-- MODE 2: STANDALONE MODE                                                   -->
+            <!-- Mobile (< 768px): Compact Swipeable Snap Carousel + Dots & Prev/Next      -->
+            <!-- Tablet / Desktop (md+): Full 5-Column Independent Showcase                -->
             <!-- ========================================================================= -->
-            <div v-else key="standalone" class="space-y-4">
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 xl:gap-4">
+            <div v-else key="standalone" class="space-y-3 sm:space-y-4">
+              <!-- MOBILE (< 768px ONLY): Horizontal Swipeable Snap Carousel (Zero Top Void) -->
+              <div class="md:hidden space-y-3">
+                <div
+                  ref="standaloneCarouselRef"
+                  class="flex overflow-x-auto snap-x snap-mandatory scroll-smooth gap-3 pb-1 -mx-1 px-1 no-scrollbar touch-pan-x"
+                  style="-webkit-overflow-scrolling: touch;"
+                  @scroll.passive="handleCarouselScroll"
+                >
+                  <button
+                    v-for="(modKey, slideIdx) in STANDALONE_ORDER"
+                    :key="`standalone-mob-${modKey}`"
+                    type="button"
+                    class="arch-standalone-col group relative w-[88%] shrink-0 snap-center text-left rounded-2xl p-4 flex flex-col justify-between gap-3.5 transition-all duration-300 cursor-pointer overflow-hidden"
+                    :style="{
+                      borderColor:
+                        selectedStandalone === modKey
+                          ? PILLAR_SPECS[modKey].accent
+                          : 'rgba(255,255,255,0.12)',
+                      boxShadow:
+                        selectedStandalone === modKey
+                          ? `0 16px 34px -18px ${PILLAR_SPECS[modKey].accent}66`
+                          : undefined,
+                    }"
+                    @click="goToCarouselSlide(slideIdx)"
+                  >
+                    <div
+                      class="pointer-events-none absolute top-0 inset-x-0 h-[3px]"
+                      :style="{ backgroundColor: PILLAR_SPECS[modKey].accent }"
+                      aria-hidden="true"
+                    />
+
+                    <div class="space-y-2.5">
+                      <div class="flex items-center justify-between gap-2">
+                        <div
+                          class="w-9 h-9 rounded-xl flex items-center justify-center border shrink-0"
+                          :style="{
+                            backgroundColor: PILLAR_SPECS[modKey].accentSoft,
+                            borderColor: `${PILLAR_SPECS[modKey].accent}66`,
+                            color: PILLAR_SPECS[modKey].accent,
+                          }"
+                        >
+                          <svg v-if="modKey === 'i-tips'" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <rect x="2.5" y="3.5" width="19" height="13" rx="2" />
+                            <path d="M6 12.5l3-3 2.5 2 4.5-4.5 2 2" stroke-linecap="round" stroke-linejoin="round" />
+                            <path d="M8 20.5h8M12 16.5v4" stroke-linecap="round" />
+                          </svg>
+                          <svg v-else-if="modKey === 'i-vision'" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z" />
+                            <circle cx="12" cy="12" r="3" />
+                          </svg>
+                          <svg v-else-if="modKey === 'i-assist'" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <polygon points="12,2.5 20.5,7.25 20.5,16.75 12,21.5 3.5,16.75 3.5,7.25" />
+                            <circle cx="12" cy="12" r="3" />
+                          </svg>
+                          <svg v-else-if="modKey === 'xr'" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <rect x="2.5" y="7" width="19" height="10" rx="3.5" />
+                            <path d="M9.5 17l2.5-3 2.5 3" stroke-linecap="round" stroke-linejoin="round" />
+                          </svg>
+                          <svg v-else class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <path d="M4 20h10M7 20v-4l4.5-6.5L17 11l2.5-3.5" stroke-linecap="round" stroke-linejoin="round" />
+                            <circle cx="11.5" cy="9.5" r="1.75" />
+                          </svg>
+                        </div>
+                        <span class="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                          {{ slideIdx + 1 }} / 5 · Isolated
+                        </span>
+                      </div>
+
+                      <div>
+                        <h3 class="font-display text-base font-bold text-white leading-tight">
+                          {{ PILLAR_SPECS[modKey].name }}
+                        </h3>
+                        <p
+                          class="mt-0.5 font-mono text-[10.5px] font-semibold"
+                          :style="{ color: PILLAR_SPECS[modKey].accent }"
+                        >
+                          {{ PILLAR_SPECS[modKey].role }}
+                        </p>
+                        <p class="mt-1.5 text-xs text-slate-300 leading-relaxed">
+                          {{ PILLAR_SPECS[modKey].standaloneScope }}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div class="rounded-xl bg-[#090F1C] border border-white/[0.08] p-2.5 space-y-2">
+                      <div class="flex items-center justify-between text-[10px] font-mono text-slate-400">
+                        <span>LOCAL LOOP</span>
+                        <span class="text-slate-200 font-semibold">{{ PILLAR_SPECS[modKey].standaloneMetric }}</span>
+                      </div>
+                      <div class="rounded-lg bg-white/[0.04] border border-white/[0.08] px-2.5 py-1.5 text-center font-mono text-[10.5px] font-semibold text-white">
+                        {{ PILLAR_SPECS[modKey].standaloneLoopTop }}
+                      </div>
+                      <div class="flex justify-center">
+                        <svg class="w-20 h-9" viewBox="0 0 96 44" fill="none" aria-hidden="true">
+                          <path
+                            :id="`loop-mob-down-${modKey}`"
+                            d="M 34 2 L 34 42"
+                            :stroke="PILLAR_SPECS[modKey].accent"
+                            stroke-opacity="0.55"
+                            stroke-width="1.8"
+                            stroke-dasharray="3 3"
+                          />
+                          <path
+                            :id="`loop-mob-up-${modKey}`"
+                            d="M 62 42 L 62 2"
+                            :stroke="PILLAR_SPECS[modKey].accent"
+                            stroke-opacity="0.85"
+                            stroke-width="1.8"
+                          />
+                          <circle v-if="!reducedMotion" r="3" :fill="PILLAR_SPECS[modKey].accent">
+                            <animateMotion dur="1.7s" repeatCount="indefinite">
+                              <mpath :href="`#loop-mob-down-${modKey}`" />
+                            </animateMotion>
+                          </circle>
+                          <circle v-if="!reducedMotion" r="3" fill="#FFFFFF">
+                            <animateMotion dur="1.7s" begin="0.85s" repeatCount="indefinite">
+                              <mpath :href="`#loop-mob-up-${modKey}`" />
+                            </animateMotion>
+                          </circle>
+                        </svg>
+                      </div>
+                      <div class="rounded-lg bg-white/[0.03] border border-white/[0.07] px-2.5 py-1.5 text-center font-mono text-[10px] text-slate-300">
+                        {{ PILLAR_SPECS[modKey].standaloneLoopBottom }}
+                      </div>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-2">
+                      <span
+                        class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-mono font-semibold border"
+                        :style="{
+                          backgroundColor: PILLAR_SPECS[modKey].accentSoft,
+                          borderColor: `${PILLAR_SPECS[modKey].accent}55`,
+                          color: '#F8FAFC',
+                        }"
+                      >
+                        <span class="w-1.5 h-1.5 rounded-full" :style="{ backgroundColor: PILLAR_SPECS[modKey].accent }" />
+                        Deploy Independently
+                      </span>
+                    </div>
+                  </button>
+                </div>
+
+                <!-- Carousel Prev / Pagination Dots / Next Controls -->
+                <div class="flex items-center justify-between gap-2 px-1">
+                  <button
+                    type="button"
+                    class="min-h-[44px] min-w-[44px] rounded-xl bg-white/[0.07] hover:bg-white/[0.14] border border-white/15 text-white flex items-center justify-center transition-colors cursor-pointer"
+                    aria-label="Previous standalone system"
+                    @click="stepCarousel(-1)"
+                  >
+                    <span aria-hidden="true" class="text-base leading-none">←</span>
+                  </button>
+
+                  <div class="flex items-center gap-2" role="tablist" aria-label="Standalone modules">
+                    <button
+                      v-for="(modKey, idx) in STANDALONE_ORDER"
+                      :key="`dot-${modKey}`"
+                      type="button"
+                      role="tab"
+                      :aria-selected="activeCarouselIndex === idx"
+                      :aria-label="`Show ${PILLAR_SPECS[modKey].name}`"
+                      class="h-2.5 rounded-full transition-all duration-200 cursor-pointer"
+                      :style="{
+                        width: activeCarouselIndex === idx ? '24px' : '10px',
+                        backgroundColor:
+                          activeCarouselIndex === idx ? PILLAR_SPECS[modKey].accent : 'rgba(148,163,184,0.38)',
+                      }"
+                      @click="goToCarouselSlide(idx)"
+                    />
+                  </div>
+
+                  <button
+                    type="button"
+                    class="min-h-[44px] min-w-[44px] rounded-xl bg-white/[0.07] hover:bg-white/[0.14] border border-white/15 text-white flex items-center justify-center transition-colors cursor-pointer"
+                    aria-label="Next standalone system"
+                    @click="stepCarousel(1)"
+                  >
+                    <span aria-hidden="true" class="text-base leading-none">→</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- DESKTOP & TABLET (md+): Full 5-Column Independent Showcase -->
+              <div class="hidden md:grid md:grid-cols-2 lg:grid-cols-5 gap-3.5 xl:gap-4">
                 <button
                   v-for="modKey in STANDALONE_ORDER"
                   :key="`standalone-${modKey}`"
@@ -1385,10 +1028,10 @@ const packetDur = (sat: SatelliteKey): string => {
 
                 <button
                   type="button"
-                  class="self-start sm:self-center shrink-0 min-h-[40px] px-4 py-2 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white font-sans text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                  class="self-start sm:self-center shrink-0 min-h-[44px] px-4 py-2 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white font-sans text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
                   @click="setMode('integrated')"
                 >
-                  Switch to MCP Host Mode →
+                  {{ isMobileViewport ? 'Open Full-Screen MCP Blueprint →' : 'Switch to MCP Host Mode →' }}
                 </button>
               </div>
             </div>
@@ -1396,6 +1039,129 @@ const packetDur = (sat: SatelliteKey): string => {
         </div>
       </div>
     </div>
+
+    <!-- ============================================================================== -->
+    <!-- MOBILE (< 768px) FULL-SCREEN LANDSCAPE-ORIENTED MCP HOST BLUEPRINT MODAL       -->
+    <!-- ============================================================================== -->
+    <Teleport to="body">
+      <Transition name="arch-mode-fade">
+        <div
+          v-if="mobileBlueprintOpen"
+          class="fixed inset-0 z-[120] bg-[#0B1220] text-white overflow-hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Full-Screen Landscape MCP Host Architecture Blueprint"
+        >
+          <!-- Auto-Rotated Landscape Surface (90deg on Portrait Phones, Native on Landscape) -->
+          <div
+            class="fixed left-1/2 top-1/2 flex flex-col justify-between bg-[#0B1220] overflow-hidden"
+            :style="landscapeModalStyle"
+          >
+            <!-- Subtle Precision Gridlines -->
+            <div class="arch-grid-bg pointer-events-none absolute inset-0" aria-hidden="true" />
+
+            <!-- Compact Landscape Top Header + High-Contrast Safe-Area Exit Button -->
+            <div
+              class="relative z-20 shrink-0 flex items-center justify-between gap-2 px-4 py-2 bg-[#0F172A]/90 border-b border-white/10 backdrop-blur-md"
+              style="padding-left: max(1rem, env(safe-area-inset-top, 0px)); padding-right: max(1rem, env(safe-area-inset-bottom, 0px));"
+            >
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2 h-2 rounded-full bg-[#2DD4BF] shadow-[0_0_8px_#2DD4BF] shrink-0" aria-hidden="true" />
+                <span class="font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-white truncate">
+                  MCP Host Mode · Full Plant Blueprint
+                </span>
+                <span class="hidden sm:inline-block rounded-full bg-white/10 border border-white/15 px-2 py-0.5 text-[10px] font-mono text-emerald-300 shrink-0">
+                  100% On-Premise
+                </span>
+              </div>
+
+              <button
+                type="button"
+                class="min-h-[40px] px-3.5 rounded-full bg-[#0B1220]/95 hover:bg-[#2678C5] border border-white/40 hover:border-[#38BDF8] text-white font-sans text-xs font-semibold inline-flex items-center gap-1.5 shadow-lg transition-colors cursor-pointer shrink-0"
+                aria-label="Exit Full-Screen MCP Blueprint"
+                @click="closeMobileBlueprint"
+              >
+                <span>Exit</span>
+                <span aria-hidden="true" class="text-sm leading-none">✕</span>
+              </button>
+            </div>
+
+            <!-- Centered Pixel-Scaled Complete 1200x580 Hub-and-Spoke Diagram -->
+            <div class="relative z-10 flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden px-3 py-1">
+              <div
+                class="relative shrink-0"
+                :style="{
+                  width: `${Math.round(1200 * landscapeBlueprintScale)}px`,
+                  height: `${Math.round(580 * landscapeBlueprintScale)}px`,
+                }"
+              >
+                <div
+                  class="origin-top-left"
+                  :style="{
+                    width: '1200px',
+                    height: '580px',
+                    transform: `scale(${landscapeBlueprintScale.toFixed(4)})`,
+                  }"
+                >
+                  <ModularBlueprintDiagram
+                    id-prefix="mob-fs"
+                    :selected-target="selectedTarget"
+                    :reduced-motion="reducedMotion"
+                    :shop-sources-map="SHOP_SOURCES_MAP"
+                    @toggle-node="toggleInspectNode"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <!-- Compact Landscape Footer Readout & Quick Pillar Isolator -->
+            <div
+              class="relative z-20 shrink-0 flex items-center justify-between gap-2 px-4 py-1.5 bg-[#0F172A]/95 border-t border-white/10"
+              style="padding-left: max(1rem, env(safe-area-inset-top, 0px)); padding-right: max(1rem, env(safe-area-inset-bottom, 0px));"
+            >
+              <p class="font-mono text-[10.5px] text-slate-200 truncate min-w-0">
+                <span class="text-[#2DD4BF] font-bold mr-1">&gt;</span>
+                {{ activeInspectionSpec.mcpResponse }}
+              </p>
+
+              <div class="flex items-center gap-1 shrink-0" role="group" aria-label="Filter blueprint pathways">
+                <button
+                  type="button"
+                  class="min-h-[30px] px-2 rounded-md text-[10px] font-mono font-semibold border cursor-pointer"
+                  :class="
+                    selectedTarget === 'all'
+                      ? 'bg-white text-[#0B1220] border-white'
+                      : 'bg-white/[0.06] text-slate-300 border-white/15'
+                  "
+                  @click="selectTarget('all')"
+                >
+                  All
+                </button>
+                <button
+                  v-for="key in STANDALONE_ORDER"
+                  :key="`fs-filter-${key}`"
+                  type="button"
+                  class="min-h-[30px] px-2 rounded-md text-[10px] font-mono font-semibold border cursor-pointer"
+                  :style="
+                    selectedTarget === key
+                      ? {
+                          backgroundColor: PILLAR_SPECS[key].accent,
+                          borderColor: PILLAR_SPECS[key].accent,
+                          color: '#FFFFFF',
+                        }
+                      : undefined
+                  "
+                  :class="selectedTarget === key ? '' : 'bg-white/[0.06] text-slate-300 border-white/15'"
+                  @click="toggleInspectNode(key)"
+                >
+                  {{ PILLAR_SPECS[key].name }}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
   </section>
 </template>
 

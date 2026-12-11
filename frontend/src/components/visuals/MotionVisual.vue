@@ -1793,18 +1793,18 @@ defineExpose({ setTab });
     </div>
 
     <div v-else class="p-3.5 sm:p-5 bg-white space-y-3">
-      <!-- Compact Mobile / Tablet (< 1024px) Single-Row Subsystem Callouts -->
-      <div class="flex lg:hidden items-center gap-1.5 overflow-x-auto no-scrollbar">
-        <span class="shrink-0 inline-flex items-center gap-1 rounded-md border border-[#BAE6FD] bg-[#F0F9FF] px-2 py-0.5 text-[10px] font-semibold text-[#0369A1] whitespace-nowrap">
-          <span class="w-1.5 h-1.5 rounded-full bg-[#0EA5E9]" />
+      <!-- Mobile / Tablet (< 1024px) Wrapped Subsystem Callouts (Zero Right-Edge Clipping) -->
+      <div class="flex lg:hidden flex-wrap items-center gap-1.5">
+        <span class="inline-flex items-center gap-1 rounded-md border border-[#BAE6FD] bg-[#F0F9FF] px-2 py-0.5 text-[10px] font-semibold text-[#0369A1]">
+          <span class="w-1.5 h-1.5 rounded-full bg-[#0EA5E9] shrink-0" />
           i-Vision 6D Pose
         </span>
-        <span class="shrink-0 inline-flex items-center gap-1 rounded-md border border-teal-200 bg-teal-50 px-2 py-0.5 text-[10px] font-semibold text-[#0F766E] whitespace-nowrap">
-          <span class="w-1.5 h-1.5 rounded-full bg-[#10B981]" />
+        <span class="inline-flex items-center gap-1 rounded-md border border-teal-200 bg-teal-50 px-2 py-0.5 text-[10px] font-semibold text-[#0F766E]">
+          <span class="w-1.5 h-1.5 rounded-full bg-[#10B981] shrink-0" />
           1 kHz Edge Control
         </span>
-        <span class="shrink-0 inline-flex items-center gap-1 rounded-md border border-[#BFDBFE] bg-[#EFF6FF] px-2 py-0.5 text-[10px] font-semibold text-[#1D4ED8] whitespace-nowrap">
-          <span class="w-1.5 h-1.5 rounded-full bg-[#2678C5]" />
+        <span class="inline-flex items-center gap-1 rounded-md border border-[#BFDBFE] bg-[#EFF6FF] px-2 py-0.5 text-[10px] font-semibold text-[#1D4ED8]">
+          <span class="w-1.5 h-1.5 rounded-full bg-[#2678C5] shrink-0" />
           6-Axis Pick &amp; Place
         </span>
       </div>
@@ -1835,10 +1835,11 @@ defineExpose({ setTab });
         </div>
       </div>
 
-      <div class="grid grid-cols-3 gap-2.5 sm:gap-3 font-sans">
-        <div class="rounded-xl border border-[#E2E8F0] bg-[#F4F7FB] px-3 py-2">
+      <!-- Mobile: Active Stage Full-Width Top Row Above 2-Column Tracking Sync & Palletized -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3 font-sans">
+        <div class="col-span-2 sm:col-span-1 rounded-xl border border-[#E2E8F0] bg-[#F4F7FB] px-3 py-2">
           <p class="text-[11px] sm:text-xs uppercase text-[#475569]">Active Stage</p>
-          <p class="mt-0.5 text-xs sm:text-sm font-bold text-[#0284C7] truncate">{{ activePhaseLabel }}</p>
+          <p class="mt-0.5 text-xs sm:text-sm font-bold text-[#0284C7] leading-snug">{{ activePhaseLabel }}</p>
         </div>
         <div class="rounded-xl border border-[#E2E8F0] bg-[#F4F7FB] px-3 py-2">
           <p class="text-[11px] sm:text-xs uppercase text-[#475569]">Tracking Sync</p>

@@ -25,15 +25,6 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
   { id: 'plc-configs', label: 'PLC Configs' },
 ];
 
-const AUTO_CYCLE_PANELS: PanelId[] = [
-  'dashboards',
-  'scada-screens',
-  'ems',
-  'pms',
-  'alerting',
-  'plc-configs',
-];
-
 const PANEL_TITLES: Record<PanelId, string> = {
   dashboards: 'Live Telemetry & Condition Dashboards',
   'scada-screens': 'Live Plant-Floor SCADA Schematic',
@@ -100,20 +91,17 @@ const alarms = ref<AlarmItem[]>([
 const unackedAlarmCount = computed(() => alarms.value.filter((a) => !a.acked).length);
 
 function toggleAlarmAck(id: string): void {
-  userPinned.value = true;
   const target = alarms.value.find((a) => a.id === id);
   if (target) target.acked = !target.acked;
 }
 
 function resetAlarms(): void {
-  userPinned.value = true;
   alarms.value.forEach((a) => {
     a.acked = false;
   });
 }
 
 function addDemoPlc(): void {
-  userPinned.value = true;
   if (extraPlcCursor < extraPlcTemplates.length) {
     plcNodes.value.push({ ...extraPlcTemplates[extraPlcCursor] });
     extraPlcCursor += 1;
@@ -138,22 +126,18 @@ const exhaustDamperAuto = ref(true);
 const activeDutyPump = ref<'P-01' | 'P-02'>('P-01');
 
 function selectHmiScreen(id: HmiSubScreenId): void {
-  userPinned.value = true;
   activeHmiScreen.value = id;
 }
 
 function toggleSupplyValve(): void {
-  userPinned.value = true;
   supplyValveOpen.value = !supplyValveOpen.value;
 }
 
 function toggleExhaustDamper(): void {
-  userPinned.value = true;
   exhaustDamperAuto.value = !exhaustDamperAuto.value;
 }
 
 function swapDutyPump(): void {
-  userPinned.value = true;
   activeDutyPump.value = activeDutyPump.value === 'P-01' ? 'P-02' : 'P-01';
 }
 
@@ -185,7 +169,6 @@ let dragOffsetPctY = 0;
 function startWidgetDrag(widgetId: string, e: PointerEvent): void {
   if (e.pointerType !== 'touch' && e.button !== 0) return;
   e.stopPropagation();
-  userPinned.value = true;
   draggingWidgetId.value = widgetId;
   activeDragPointerId = e.pointerId;
   dragCaptureEl = e.currentTarget as HTMLElement | null;
@@ -236,7 +219,6 @@ function endWidgetDrag(e?: PointerEvent): void {
 }
 
 function resetDesignerLayout(): void {
-  userPinned.value = true;
   const defaults = [
     { x: 18, y: 28 },
     { x: 64, y: 26 },
@@ -252,8 +234,6 @@ function resetDesignerLayout(): void {
 // ─── Console State & Interactive 3D Perspective ──────────────────────────────
 const stageRef = ref<HTMLElement | null>(null);
 const activePanel = ref<PanelId>('dashboards');
-const isHoverPaused = ref(false);
-const userPinned = ref(false);
 const elapsed = ref(0);
 const clockText = ref('10:42:18 IST');
 
@@ -264,8 +244,6 @@ const currentRotY = ref(-3.5);
 
 let rafId: number | null = null;
 let startTs = 0;
-let autoCycleAccum = 0;
-let lastFrameTs = 0;
 let clockInterval: number | null = null;
 
 function formatIstClock(): string {
@@ -284,15 +262,8 @@ function formatIstClock(): string {
   }
 }
 
-function selectPanel(id: PanelId, pin = true): void {
+function selectPanel(id: PanelId): void {
   activePanel.value = id;
-  autoCycleAccum = 0;
-  if (pin) userPinned.value = true;
-}
-
-function resumeAutoCycle(): void {
-  userPinned.value = false;
-  autoCycleAccum = 0;
 }
 
 // ─── Live Waveforms & Computed Metrics ───────────────────────────────────────
@@ -482,12 +453,7 @@ function handlePointerMove(e: PointerEvent): void {
   targetRotX.value = Math.max(-3.5, Math.min(4.5, 1.6 - ny * 2.8));
 }
 
-function handlePointerEnter(): void {
-  isHoverPaused.value = true;
-}
-
 function handlePointerLeave(): void {
-  isHoverPaused.value = false;
   targetRotX.value = 2.2;
   targetRotY.value = -3.5;
 }
@@ -512,26 +478,13 @@ onMounted(() => {
   const tick = (ts: number) => {
     if (!startTs) {
       startTs = ts;
-      lastFrameTs = ts;
     }
-    const dt = Math.min(0.05, (ts - lastFrameTs) / 1000);
-    lastFrameTs = ts;
     elapsed.value = (ts - startTs) / 1000;
 
     currentRotX.value += (targetRotX.value - currentRotX.value) * 0.08;
     currentRotY.value += (targetRotY.value - currentRotY.value) * 0.08;
 
-    // Gentle auto-cycle only when user is not hovering or pinned to a manually clicked tab
-    if (!isHoverPaused.value && !userPinned.value) {
-      autoCycleAccum += dt;
-      if (autoCycleAccum >= 7.5) {
-        autoCycleAccum = 0;
-        const idx = AUTO_CYCLE_PANELS.indexOf(activePanel.value);
-        const nextId = AUTO_CYCLE_PANELS[(idx + 1) % AUTO_CYCLE_PANELS.length];
-        activePanel.value = nextId;
-      }
-    }
-
+    // Internal i-TIPS tabs are strictly click/tap-only (never auto-advanced)
     rafId = window.requestAnimationFrame(tick);
   };
   rafId = window.requestAnimationFrame(tick);
@@ -546,8 +499,7 @@ onUnmounted(() => {
 <template>
   <div
     ref="stageRef"
-    class="relative w-full h-[clamp(250px,42svh,420px)] lg:h-auto lg:min-h-[430px] lg:max-h-[68svh] rounded-[20px] lg:rounded-[24px] bg-[#E8EFF8] border border-slate-200 shadow-[0_24px_58px_-28px_rgba(15,23,42,0.16)] overflow-hidden flex flex-col items-center justify-center p-1.5 sm:p-2.5 lg:p-5 select-none"
-    @pointerenter="handlePointerEnter"
+    class="relative w-full h-[clamp(280px,44svh,420px)] lg:h-auto lg:min-h-[430px] lg:max-h-[68svh] rounded-[20px] lg:rounded-[24px] bg-[#E8EFF8] border border-slate-200 shadow-[0_24px_58px_-28px_rgba(15,23,42,0.16)] overflow-hidden flex flex-col items-center justify-center p-1.5 sm:p-2.5 lg:p-5 select-none"
     @pointermove="handlePointerMove"
     @pointerleave="handlePointerLeave"
   >
@@ -636,13 +588,16 @@ onUnmounted(() => {
 
       <!-- Main Body: Left Sidebar + Right Active Module Canvas -->
       <div class="flex flex-col lg:grid lg:grid-cols-[136px_1fr] flex-1 min-h-0 lg:min-h-[360px]">
-        <!-- Left Industrial Sidebar (Compact Horizontal Scrollable Tabs on Mobile) -->
-        <aside class="shrink-0 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 px-1.5 py-1 lg:p-2 flex lg:flex-col gap-1 overflow-x-auto no-scrollbar">
+        <!-- Left Industrial Sidebar (Smoothly Horizontally Scrollable Click/Tap Tabs on Mobile) -->
+        <aside
+          class="shrink-0 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 px-2.5 pr-6 py-1.5 lg:p-2 flex lg:flex-col gap-1.5 lg:gap-1 overflow-x-auto no-scrollbar touch-pan-x"
+          style="-webkit-overflow-scrolling: touch; scroll-padding-inline: 12px;"
+        >
           <button
             v-for="item in SIDEBAR_ITEMS"
             :key="item.id"
             type="button"
-            class="shrink-0 lg:w-full px-2 lg:px-2.5 py-1 lg:py-2 rounded-md lg:rounded-lg text-left text-[10px] lg:text-xs font-semibold flex items-center justify-between gap-1.5 lg:gap-2 transition-colors"
+            class="shrink-0 lg:w-full px-2.5 py-1.5 lg:py-2 rounded-md lg:rounded-lg text-left text-[11px] lg:text-xs font-semibold flex items-center justify-between gap-1.5 lg:gap-2 transition-colors whitespace-nowrap cursor-pointer"
             :class="
               activePanel === item.id || (item.id === 'scada-screens' && activePanel === 'designer')
                 ? 'bg-[#EBF4FC] text-[#1D5FA0] border border-[#BFDBFE]'
@@ -650,7 +605,7 @@ onUnmounted(() => {
             "
             @click="selectPanel(item.id)"
           >
-            <span class="truncate">{{ item.label }}</span>
+            <span class="whitespace-nowrap lg:truncate">{{ item.label }}</span>
             <span
               v-if="item.id === 'alerting'"
               class="px-1 lg:px-1.5 py-0.2 lg:py-0.5 rounded-full text-[9px] lg:text-[10px] font-bold tabular-nums"
@@ -687,20 +642,12 @@ onUnmounted(() => {
           <!-- Sub-header Strip (Hidden in HMI Run/Edit Mode for Clutter-Free Enlarged Plant Canvas) -->
           <div
             v-if="activePanel !== 'scada-screens' && activePanel !== 'designer'"
-            class="flex items-center justify-between gap-2"
+            class="shrink-0 flex items-center justify-between gap-2 pt-0.5"
           >
             <p class="text-[10px] lg:text-[11px] font-semibold uppercase tracking-[0.07em] text-[#2678C5] truncate">
               {{ PANEL_TITLES[activePanel] }}
             </p>
             <div class="flex items-center gap-1.5 shrink-0">
-              <button
-                v-if="userPinned"
-                type="button"
-                class="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[9px] lg:text-[10px] font-semibold text-[#475569] hover:border-[#2678C5] hover:text-[#2678C5] transition-colors"
-                @click="resumeAutoCycle"
-              >
-                Auto ↻
-              </button>
               <span class="inline-flex items-center gap-1 rounded-full bg-white border border-slate-200 px-2 py-0.5 text-[9px] lg:text-[11px] font-medium text-[#334155]">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                 <span>Live</span>
@@ -1268,33 +1215,33 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <!-- 3. EMS: Energy Management Dashboard (Full-Height Balanced Executive View) -->
-          <div v-else-if="activePanel === 'ems'" class="flex-1 min-h-0 flex flex-col justify-between gap-2.5">
-            <div class="grid grid-cols-3 gap-2.5">
-              <div class="rounded-xl bg-white border border-slate-200 p-2.5 shadow-2xs">
-                <p class="text-[10px] font-semibold uppercase text-[#64748B]">Live Plant Load</p>
-                <p class="mt-1 font-display text-lg sm:text-xl font-bold text-[#2678C5] tabular-nums">
-                  {{ emsPowerKw }} <span class="text-xs font-medium text-[#64748B]">kW</span>
+          <!-- 3. EMS: Energy Management Dashboard (Zero Top Clipping on Mobile & Desktop) -->
+          <div v-else-if="activePanel === 'ems'" class="shrink-0 lg:flex-1 lg:min-h-0 flex flex-col gap-2.5 lg:justify-between pb-1">
+            <div class="shrink-0 grid grid-cols-3 gap-1.5 sm:gap-2.5">
+              <div class="rounded-xl bg-white border border-slate-200 p-2 sm:p-2.5 shadow-2xs">
+                <p class="text-[9.5px] sm:text-[10px] font-semibold uppercase leading-tight text-[#64748B]">Live Plant Load</p>
+                <p class="mt-1 font-display text-base sm:text-xl font-bold text-[#2678C5] tabular-nums leading-none">
+                  {{ emsPowerKw }} <span class="text-[10px] sm:text-xs font-medium text-[#64748B]">kW</span>
                 </p>
               </div>
-              <div class="rounded-xl bg-white border border-slate-200 p-2.5 shadow-2xs">
-                <p class="text-[10px] font-semibold uppercase text-[#64748B]">Power Factor</p>
-                <p class="mt-1 font-display text-lg sm:text-xl font-bold text-emerald-600 tabular-nums">
-                  0.98 <span class="text-[10px] font-semibold uppercase text-emerald-700">PF</span>
+              <div class="rounded-xl bg-white border border-slate-200 p-2 sm:p-2.5 shadow-2xs">
+                <p class="text-[9.5px] sm:text-[10px] font-semibold uppercase leading-tight text-[#64748B]">Power Factor</p>
+                <p class="mt-1 font-display text-base sm:text-xl font-bold text-emerald-600 tabular-nums leading-none">
+                  0.98 <span class="text-[9.5px] sm:text-[10px] font-semibold uppercase text-emerald-700">PF</span>
                 </p>
               </div>
-              <div class="rounded-xl bg-white border border-slate-200 p-2.5 shadow-2xs">
-                <p class="text-[10px] font-semibold uppercase text-[#64748B]">Shift Energy</p>
-                <p class="mt-1 font-display text-lg sm:text-xl font-bold text-[#0F172A] tabular-nums">
-                  {{ emsShiftKwh }} <span class="text-xs font-medium text-[#64748B]">kWh</span>
+              <div class="rounded-xl bg-white border border-slate-200 p-2 sm:p-2.5 shadow-2xs">
+                <p class="text-[9.5px] sm:text-[10px] font-semibold uppercase leading-tight text-[#64748B]">Shift Energy</p>
+                <p class="mt-1 font-display text-base sm:text-xl font-bold text-[#0F172A] tabular-nums leading-none">
+                  {{ emsShiftKwh }} <span class="text-[10px] sm:text-xs font-medium text-[#64748B]">kWh</span>
                 </p>
               </div>
             </div>
 
-            <div class="flex-1 min-h-0 rounded-xl bg-white border border-slate-200 p-3 shadow-2xs flex flex-col justify-between">
-              <div class="flex items-center justify-between text-[11px] font-semibold text-[#0F172A] mb-1">
-                <span>Real-Time kW Load Curve (15-Min Demand Window)</span>
-                <span class="text-emerald-700">Peak Limit: 180 kW</span>
+            <div class="shrink-0 lg:flex-1 lg:min-h-0 rounded-xl bg-white border border-slate-200 p-2.5 sm:p-3 shadow-2xs flex flex-col justify-between gap-1.5">
+              <div class="shrink-0 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[10.5px] sm:text-[11px] font-semibold leading-snug text-[#0F172A]">
+                <span>Real-Time kW Load Curve (15-Min Demand)</span>
+                <span class="text-emerald-700 shrink-0">Peak Limit: 180 kW</span>
               </div>
               <svg viewBox="0 0 440 88" class="w-full flex-1 min-h-[76px] max-h-[120px] block">
                 <defs>

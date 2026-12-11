@@ -146,6 +146,7 @@ let isVisible = true;
 let sceneDisposed = true;
 let componentUnmounted = false;
 let isCompactViewport = false;
+let isMobilePhone = false;
 
 let fieldGroup: THREE.Group | null = null;
 let waveGroup: THREE.Group | null = null;
@@ -648,11 +649,16 @@ function disposeScene(targetScene: THREE.Scene): void {
 
 function applyResponsiveNetworkLayout(width: number): void {
   isCompactViewport = width < 1024;
+  isMobilePhone = width < 768;
   if (!networkGroup || !waveGroup) return;
 
-  if (isCompactViewport) {
-    // Expansive full-bleed background distribution on mobile/tablet
-    networkGroup.position.set(0.15, 0.45, -1.6);
+  if (isMobilePhone) {
+    // Reposition 3D pillar badges cleanly into upper-right peripheral arc & deeper Z so text stays unobstructed on phones
+    networkGroup.position.set(1.25, 2.55, -3.4);
+    waveGroup.position.set(0.0, -3.15, -2.0);
+  } else if (isCompactViewport) {
+    // Balanced tablet background distribution
+    networkGroup.position.set(1.35, 1.05, -2.1);
     waveGroup.position.set(0.0, -2.55, -1.4);
   } else {
     // Wide 3D spatial depth across the right-center Hero expanse (clear of headline)
@@ -1172,11 +1178,11 @@ function updateScene(t: number, dt: number): void {
 
   // 5. Wide 3D-Depth Floating Drift + Soft Repulsion + Magnetic Nearest-Icon Illumination
   const activeHover = hoveredPillarIdx.value;
-  const boundX = isCompactViewport ? 3.8 : 5.2;
-  const boundY = isCompactViewport ? 2.75 : 2.95;
-  const boundZ = isCompactViewport ? 2.6 : 3.2;
-  const minSeparation = isCompactViewport ? 2.65 : 3.35;
-  const baseIconSize = isCompactViewport ? 1.28 : 1.38;
+  const boundX = isMobilePhone ? 3.2 : isCompactViewport ? 3.8 : 5.2;
+  const boundY = isMobilePhone ? 1.45 : isCompactViewport ? 2.75 : 2.95;
+  const boundZ = isMobilePhone ? 2.0 : isCompactViewport ? 2.6 : 3.2;
+  const minSeparation = isMobilePhone ? 2.25 : isCompactViewport ? 2.65 : 3.35;
+  const baseIconSize = isMobilePhone ? 0.94 : isCompactViewport ? 1.24 : 1.38;
 
   // Identify magnetically nearest pillar to pointer
   magneticPillarIdx = -1;
@@ -1272,18 +1278,19 @@ function updateScene(t: number, dt: number): void {
     const depthOrder = Math.round(depthNorm * 14);
     node.iconSprite.renderOrder = 20 + depthOrder;
     node.haloSprite.renderOrder = 10 + depthOrder;
-    (node.iconSprite.material as THREE.SpriteMaterial).opacity = isFocused
+    const mobileDimFactor = isMobilePhone ? 0.34 : 1.0;
+    const baseNodeOpacity = isFocused
       ? 1.0
       : Math.min(1, 0.62 + depthNorm * 0.36 + node.proximityBoost * 0.18);
+    (node.iconSprite.material as THREE.SpriteMaterial).opacity = baseNodeOpacity * mobileDimFactor;
 
     const targetHalo =
       (isFocused ? 2.75 : 1.85 + node.proximityBoost * 0.6 + node.clickWave * 1.1) * depthScale;
     node.haloScale += (targetHalo - node.haloScale) * (1 - Math.exp(-dt * 8));
     node.haloSprite.scale.set(node.haloScale, node.haloScale, 1);
-    (node.haloSprite.material as THREE.SpriteMaterial).opacity = Math.min(
-      0.95,
-      (isFocused ? 0.82 : 0.46) + node.clickWave * 0.35,
-    );
+    (node.haloSprite.material as THREE.SpriteMaterial).opacity =
+      Math.min(0.95, (isFocused ? 0.82 : 0.46) + node.clickWave * 0.35) *
+      (isMobilePhone ? 0.28 : 1.0);
 
     // Expanding luminous pulse wave ring on click/tap
     if (camera) {
@@ -1373,7 +1380,7 @@ function updateScene(t: number, dt: number): void {
       }
       posAttr.needsUpdate = true;
       colAttr.needsUpdate = true;
-      arc.mat.opacity = Math.min(0.9, arc.strength * 0.82);
+      arc.mat.opacity = Math.min(0.9, arc.strength * 0.82) * (isMobilePhone ? 0.32 : 1.0);
 
       // Traveling luminous energy packet along the curved arc
       const uPulse = (t * (0.34 + (k % 3) * 0.08) + k * 0.19) % 1;
@@ -1381,7 +1388,8 @@ function updateScene(t: number, dt: number): void {
       arc.pulse.position.copy(arcSamplePt);
       const pulseScale = 0.24 + Math.sin(uPulse * Math.PI) * 0.18;
       arc.pulse.scale.set(pulseScale, pulseScale, 1);
-      (arc.pulse.material as THREE.SpriteMaterial).opacity = arc.strength * 0.92;
+      (arc.pulse.material as THREE.SpriteMaterial).opacity =
+        arc.strength * 0.92 * (isMobilePhone ? 0.32 : 1.0);
     } else {
       arc.line.visible = false;
       (arc.pulse.material as THREE.SpriteMaterial).opacity = 0;

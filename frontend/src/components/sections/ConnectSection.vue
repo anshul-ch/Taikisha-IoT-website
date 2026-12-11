@@ -211,25 +211,25 @@ function resetForm(): void {
 </script>
 
 <template>
-  <!-- Crisp White Contact Section (#FFFFFF) — Uniform Vertical Rhythm & Unified Heading-First Reveal -->
+  <!-- Crisp White Contact Section (#FFFFFF) — Uniform Vertical Rhythm & Clean Mobile Tap Targets -->
   <section
     id="contact"
     ref="sectionRef"
     data-lower-section="contact"
     data-unified-section="true"
-    class="scroll-mt-20 relative z-[20] bg-white py-10 md:py-24 text-[#0F172A]"
+    class="scroll-mt-20 relative z-[20] bg-white py-12 sm:py-16 md:py-24 text-[#0F172A] overflow-x-clip"
   >
     <div
       data-hairline-draw
       class="absolute top-0 inset-x-0 h-px bg-[#E2E8F0] origin-left"
       aria-hidden="true"
     />
-    <div class="taikisha-container relative z-10 space-y-12">
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 xl:gap-14 items-start">
-        <!-- Left 5 Cols: "Let's talk." Editorial Lockup + One-Click Copy Email Pill + Gurugram HQ Card -->
-        <div class="lg:col-span-5 space-y-7">
-          <div class="space-y-4">
-            <div data-anim="heading" class="space-y-3">
+    <div class="taikisha-container px-5 sm:px-8 relative z-10 space-y-8 lg:space-y-12">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-7 sm:gap-9 lg:gap-10 xl:gap-14 items-start">
+        <!-- Left 5 Cols: "Let's talk." Editorial Lockup + Direct Engineering Desk + Gurugram HQ Card -->
+        <div class="lg:col-span-5 space-y-5 sm:space-y-6 lg:space-y-7 min-w-0">
+          <div class="space-y-3 sm:space-y-4">
+            <div data-anim="heading" class="space-y-2.5 sm:space-y-3">
               <p class="section-kicker">
                 CONTACT US
               </p>
@@ -246,78 +246,80 @@ function resetForm(): void {
             </p>
           </div>
 
-          <!-- One-Click Copy Email Pill + Direct Mailto Action (Clean Geometric Sans-Serif) -->
-          <div data-anim="stage" class="rounded-2xl bg-[#F4F7FB] border border-[#E2E8F0] p-4 sm:p-6 space-y-3.5 sm:space-y-4">
-            <div class="flex items-center justify-between gap-2">
-              <span class="font-sans font-medium text-xs uppercase tracking-wider text-[#475569]">
-                DIRECT ENGINEERING DESK
-              </span>
-              <span class="inline-flex items-center gap-1.5 font-sans font-medium text-xs uppercase tracking-wider text-[#0D9488]">
-                <span class="w-1.5 h-1.5 rounded-full bg-[#0D9488]" aria-hidden="true" />
-                On-Premise Team
-              </span>
-            </div>
-
-            <a
-              :href="`mailto:${company.contactEmail}`"
-              class="block font-sans font-semibold text-base sm:text-xl md:text-2xl tracking-tight text-[#0F172A] hover:text-[#2678C5] transition-colors sm:whitespace-nowrap"
-            >
-              {{ company.contactEmail }}
-            </a>
-
-            <div class="flex flex-wrap items-center gap-3 pt-1">
-              <button
-                type="button"
-                class="inline-flex items-center gap-2 min-h-[38px] sm:min-h-[42px] px-3 py-1.5 sm:px-4 sm:py-2 rounded-full text-xs sm:text-sm font-semibold transition-all duration-200 border"
-                :class="
-                  emailCopied
-                    ? 'bg-[#0D9488] text-white border-[#0D9488]'
-                    : 'bg-white text-[#0F172A] border-[#E2E8F0] hover:border-[#2678C5] hover:text-[#2678C5] shadow-xs'
-                "
-                @click="copyContactEmail"
-              >
-                <TechIcon :name="emailCopied ? 'check' : 'copy'" size-class="w-4 h-4" />
-                <ScrambleText :text="emailCopied ? 'Email Copied' : 'Copy Email'" />
-              </button>
+          <div class="space-y-4 sm:space-y-5">
+            <!-- One-Click Copy Email Pill + Direct Mailto Action (Zero Horizontal Overflow, 44px+ Tap Targets) -->
+            <div data-anim="stage" class="rounded-2xl bg-[#F4F7FB] border border-[#E2E8F0] p-4 sm:p-6 space-y-3.5 sm:space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="font-sans font-medium text-xs uppercase tracking-wider text-[#475569]">
+                  DIRECT ENGINEERING DESK
+                </span>
+                <span class="inline-flex items-center gap-1.5 font-sans font-medium text-xs uppercase tracking-wider text-[#0D9488]">
+                  <span class="w-1.5 h-1.5 rounded-full bg-[#0D9488]" aria-hidden="true" />
+                  On-Premise Team
+                </span>
+              </div>
 
               <a
                 :href="`mailto:${company.contactEmail}`"
-                class="inline-flex items-center gap-1.5 min-h-[42px] px-4 rounded-full bg-[#EEF3F9] text-[#2678C5] hover:bg-[#2678C5] hover:text-white text-sm font-semibold transition-colors"
+                class="block font-sans font-semibold text-base sm:text-xl md:text-2xl tracking-tight text-[#0F172A] hover:text-[#2678C5] transition-colors break-all sm:break-normal sm:whitespace-nowrap"
               >
-                <span>Open Mail</span>
-                <TechIcon name="arrow-up-right" size-class="w-4 h-4" />
+                {{ company.contactEmail }}
               </a>
-            </div>
-          </div>
 
-          <!-- Refined #F4F7FB Gurugram HQ Card (Clean Geometric Sans-Serif) -->
-          <div
-            data-anim="stage"
-            class="rounded-2xl bg-[#F4F7FB] text-[#0F172A] border border-[#E2E8F0] p-4 sm:p-6 flex items-start justify-between gap-4 hover:border-[#2678C5]/45 transition-colors"
-          >
-            <div class="flex items-start gap-3.5 min-w-0">
-              <div
-                class="w-11 h-11 rounded-xl bg-white border border-[#E2E8F0] text-[#2678C5] flex items-center justify-center shrink-0 mt-0.5"
-                aria-hidden="true"
-              >
-                <TechIcon name="building" size-class="w-5 h-5" />
-              </div>
-              <div class="min-w-0">
-                <p class="font-display text-lg font-bold text-[#0F172A]">{{ primaryOffice.label }}</p>
-                <p class="mt-1 text-sm sm:text-base text-[#334155] leading-relaxed">
-                  {{ primaryOffice.role }}
-                </p>
+              <div class="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-1">
+                <button
+                  type="button"
+                  class="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-full text-xs sm:text-sm font-semibold transition-all duration-200 border cursor-pointer"
+                  :class="
+                    emailCopied
+                      ? 'bg-[#0D9488] text-white border-[#0D9488]'
+                      : 'bg-white text-[#0F172A] border-[#E2E8F0] hover:border-[#2678C5] hover:text-[#2678C5] shadow-xs'
+                  "
+                  @click="copyContactEmail"
+                >
+                  <TechIcon :name="emailCopied ? 'check' : 'copy'" size-class="w-4 h-4" />
+                  <ScrambleText :text="emailCopied ? 'Email Copied' : 'Copy Email'" />
+                </button>
+
+                <a
+                  :href="`mailto:${company.contactEmail}`"
+                  class="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full bg-[#EEF3F9] text-[#2678C5] hover:bg-[#2678C5] hover:text-white text-xs sm:text-sm font-semibold transition-colors"
+                >
+                  <span>Open Mail</span>
+                  <TechIcon name="arrow-up-right" size-class="w-4 h-4" />
+                </a>
               </div>
             </div>
-            <span class="font-sans font-medium text-xs uppercase tracking-wider text-[#2678C5] shrink-0">
-              HQ · NCR
-            </span>
+
+            <!-- Refined #F4F7FB Gurugram HQ Card -->
+            <div
+              data-anim="stage"
+              class="rounded-2xl bg-[#F4F7FB] text-[#0F172A] border border-[#E2E8F0] p-4 sm:p-6 flex flex-wrap sm:flex-nowrap items-start justify-between gap-3 sm:gap-4 hover:border-[#2678C5]/45 transition-colors"
+            >
+              <div class="flex items-start gap-3.5 min-w-0">
+                <div
+                  class="w-11 h-11 rounded-xl bg-white border border-[#E2E8F0] text-[#2678C5] flex items-center justify-center shrink-0 mt-0.5"
+                  aria-hidden="true"
+                >
+                  <TechIcon name="building" size-class="w-5 h-5" />
+                </div>
+                <div class="min-w-0">
+                  <p class="font-display text-base sm:text-lg font-bold text-[#0F172A]">{{ primaryOffice.label }}</p>
+                  <p class="mt-1 text-sm sm:text-base text-[#334155] leading-relaxed">
+                    {{ primaryOffice.role }}
+                  </p>
+                </div>
+              </div>
+              <span class="font-sans font-medium text-xs uppercase tracking-wider text-[#2678C5] shrink-0">
+                HQ · NCR
+              </span>
+            </div>
           </div>
         </div>
 
         <!-- Right 7 Cols: Soft-Rounded Elevated Contact Form Wired to POST /api/contact -->
-        <div data-anim="stage" class="lg:col-span-7">
-          <div class="w-full rounded-2xl bg-white border border-[#E2E8F0] shadow-[0_20px_48px_-24px_rgba(15,23,42,0.14)] p-4 sm:p-8 lg:p-9">
+        <div data-anim="stage" class="lg:col-span-7 min-w-0">
+          <div class="w-full rounded-2xl bg-white border border-[#E2E8F0] shadow-[0_20px_48px_-24px_rgba(15,23,42,0.14)] p-5 sm:p-8 lg:p-9">
             <div
               v-if="submittedResult"
               role="status"
@@ -548,7 +550,7 @@ function resetForm(): void {
                 <button
                   type="submit"
                   :disabled="isSubmitting"
-                  class="btn-taikisha text-base disabled:opacity-60 disabled:cursor-not-allowed"
+                  class="btn-taikisha w-full sm:w-auto min-h-[48px] px-6 text-sm sm:text-base disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
                 >
                   <span
                     v-if="isSubmitting"

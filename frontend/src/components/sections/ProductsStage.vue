@@ -6,6 +6,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import ScrambleText from '@/components/common/ScrambleText.vue';
 import TipsScadaConsole from '@/components/visuals/TipsScadaConsole.vue';
 import ProductsMorph3D, { type MorphProductId } from '@/components/visuals/ProductsMorph3D.vue';
+import AssistNeuralShowcase from '@/components/visuals/AssistNeuralShowcase.vue';
 import { useSiteContent } from '@/composables/useSiteContent';
 import {
   getStickyTrackScrollY,
@@ -260,34 +261,18 @@ onUnmounted(() => {
             v-if="isShortLandscape"
             class="grid grid-cols-[1.1fr_1fr] gap-3.5 items-center"
           >
-            <!-- Left 1.1fr: Compact Visual Viewport -->
-            <div class="relative w-full h-[clamp(210px,68svh,360px)]">
-              <div
-                class="h-full transition-all duration-400"
-                :class="
-                  activeProductId === 'i-tips'
-                    ? 'relative z-20 opacity-100 scale-100 pointer-events-auto'
-                    : 'absolute inset-0 z-10 opacity-0 scale-[0.985] pointer-events-none'
-                "
-                :aria-hidden="activeProductId !== 'i-tips'"
-              >
-                <TipsScadaConsole />
-              </div>
-
-              <div
-                class="h-full transition-all duration-400"
-                :class="
-                  activeProductId !== 'i-tips'
-                    ? 'relative z-20 opacity-100 scale-100 pointer-events-auto'
-                    : 'absolute inset-0 z-10 opacity-0 scale-[0.985] pointer-events-none'
-                "
-                :aria-hidden="activeProductId === 'i-tips'"
-              >
+            <!-- Left 1.1fr: Compact Visual Viewport (Clean Out-In Swap — Zero Visual Overlap) -->
+            <div class="relative w-full max-h-[70svh] overflow-y-auto no-scrollbar rounded-[20px]">
+              <Transition name="product-stage-swap" mode="out-in">
+                <TipsScadaConsole v-if="activeProductId === 'i-tips'" key="land-tips" />
                 <ProductsMorph3D
-                  :active-product="activeProductId"
+                  v-else-if="activeProductId === 'i-vision'"
+                  key="land-vision"
+                  active-product="i-vision"
                   :scrub-progress="scrubProgress"
                 />
-              </div>
+                <AssistNeuralShowcase v-else key="land-assist" />
+              </Transition>
             </div>
 
             <!-- Right 1fr: Compact Tabs + Copy + CTA -->
@@ -318,28 +303,26 @@ onUnmounted(() => {
                 </span>
               </div>
 
-              <Transition name="product-morph" mode="out-in">
-                <div :key="`land-head-${activeSpec.id}`" class="space-y-1">
-                  <p
-                    class="font-sans text-[10px] font-semibold uppercase tracking-[0.12em]"
-                    :style="{ color: activeSpec.accent }"
-                  >
-                    {{ activeSpec.eyebrow }}
-                  </p>
-                  <h2 class="font-display text-fluid-h3 font-bold tracking-[-0.03em] leading-[1.06] text-[#0F172A]">
-                    {{ activeSpec.name }}
-                  </h2>
-                  <p class="text-fluid-body text-[#334155] line-clamp-2">
-                    {{ activeSpec.sentence }}
-                  </p>
-                </div>
-              </Transition>
+              <div :key="`land-head-${activeSpec.id}`" class="spec-copy-reveal space-y-1">
+                <p
+                  class="font-sans text-[10px] font-semibold uppercase tracking-[0.12em]"
+                  :style="{ color: activeSpec.accent }"
+                >
+                  {{ activeSpec.eyebrow }}
+                </p>
+                <h2 class="font-display text-fluid-h3 font-bold tracking-[-0.03em] leading-[1.06] text-[#0F172A]">
+                  {{ activeSpec.name }}
+                </h2>
+                <p class="text-fluid-body text-[#334155]">
+                  {{ activeSpec.sentence }}
+                </p>
+              </div>
 
-              <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              <div class="flex flex-wrap items-center gap-1.5">
                 <span
                   v-for="chip in activeSpec.chips"
                   :key="`land-chip-${activeSpec.id}-${chip}`"
-                  class="shrink-0 inline-flex items-center rounded-full bg-white border border-[#CBD5E1] px-2.5 py-1 font-sans text-[11px] font-medium text-[#0F172A] whitespace-nowrap"
+                  class="inline-flex items-center rounded-full bg-white border border-[#CBD5E1] px-2.5 py-1 font-sans text-[11px] font-medium text-[#0F172A]"
                 >
                   <span
                     class="w-1.5 h-1.5 rounded-full mr-1.5 shrink-0"
@@ -402,60 +385,42 @@ onUnmounted(() => {
               </div>
             </div>
 
-            <!-- Dedicated Visual / 3D Viewport on Top (clamp(230px, 38svh, 430px)) -->
+            <!-- Dedicated Visual / 3D Viewport on Top (Clean Out-In Swap — Zero Visual Overlap) -->
             <div class="relative w-full">
-              <div
-                class="transition-all duration-400"
-                :class="
-                  activeProductId === 'i-tips'
-                    ? 'relative z-20 opacity-100 scale-100 pointer-events-auto'
-                    : 'absolute inset-0 z-10 opacity-0 scale-[0.985] pointer-events-none'
-                "
-                :aria-hidden="activeProductId !== 'i-tips'"
-              >
-                <TipsScadaConsole />
-              </div>
-
-              <div
-                class="transition-all duration-400"
-                :class="
-                  activeProductId !== 'i-tips'
-                    ? 'relative z-20 opacity-100 scale-100 pointer-events-auto'
-                    : 'absolute inset-0 z-10 opacity-0 scale-[0.985] pointer-events-none'
-                "
-                :aria-hidden="activeProductId === 'i-tips'"
-              >
+              <Transition name="product-stage-swap" mode="out-in">
+                <TipsScadaConsole v-if="activeProductId === 'i-tips'" key="mob-tips" />
                 <ProductsMorph3D
-                  :active-product="activeProductId"
+                  v-else-if="activeProductId === 'i-vision'"
+                  key="mob-vision"
+                  active-product="i-vision"
                   :scrub-progress="scrubProgress"
                 />
-              </div>
+                <AssistNeuralShowcase v-else key="mob-assist" />
+              </Transition>
             </div>
 
-            <!-- Crisp Non-Overlapping Text, Chips & CTA Cleanly Below Visual -->
-            <div class="space-y-2 sm:space-y-2.5 pt-0.5">
-              <Transition name="product-morph" mode="out-in">
-                <div :key="`mob-head-${activeSpec.id}`" class="space-y-1">
-                  <p
-                    class="font-sans text-[11px] font-semibold uppercase tracking-[0.13em]"
-                    :style="{ color: activeSpec.accent }"
-                  >
-                    {{ activeSpec.eyebrow }}
-                  </p>
-                  <h2 class="font-display text-fluid-h3 font-bold tracking-[-0.03em] leading-[1.08] text-[#0F172A]">
-                    {{ activeSpec.name }}
-                  </h2>
-                  <p class="text-fluid-body leading-snug text-[#334155] line-clamp-2">
-                    {{ activeSpec.sentence }}
-                  </p>
-                </div>
-              </Transition>
+            <!-- Crisp Non-Overlapping Text, Wrapped Chips & CTA Cleanly Below Visual -->
+            <div class="space-y-2.5 pt-0.5">
+              <div :key="`mob-head-${activeSpec.id}`" class="spec-copy-reveal space-y-1">
+                <p
+                  class="font-sans text-[11px] font-semibold uppercase tracking-[0.13em]"
+                  :style="{ color: activeSpec.accent }"
+                >
+                  {{ activeSpec.eyebrow }}
+                </p>
+                <h2 class="font-display text-fluid-h3 font-bold tracking-[-0.03em] leading-[1.08] text-[#0F172A]">
+                  {{ activeSpec.name }}
+                </h2>
+                <p class="text-fluid-body leading-snug text-[#334155]">
+                  {{ activeSpec.sentence }}
+                </p>
+              </div>
 
-              <div class="flex items-center gap-2 overflow-x-auto no-scrollbar">
+              <div class="flex flex-wrap items-center gap-2">
                 <span
                   v-for="chip in activeSpec.chips"
                   :key="`mob-chip-${activeSpec.id}-${chip}`"
-                  class="shrink-0 inline-flex items-center rounded-full bg-white border border-[#CBD5E1] px-3 py-1.5 font-sans text-xs font-medium text-[#0F172A] shadow-2xs whitespace-nowrap"
+                  class="inline-flex items-center rounded-full bg-white border border-[#CBD5E1] px-3 py-1.5 font-sans text-xs font-medium text-[#0F172A] shadow-2xs"
                 >
                   <span
                     class="w-1.5 h-1.5 rounded-full mr-1.5 shrink-0"
@@ -466,7 +431,7 @@ onUnmounted(() => {
                 </span>
               </div>
 
-              <div class="flex items-center justify-between gap-3">
+              <div class="flex items-center justify-start gap-3">
                 <RouterLink
                   :to="activeSpec.routePath"
                   class="group inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl text-white text-xs sm:text-sm font-semibold shadow-sm transition-all duration-200"
@@ -475,9 +440,6 @@ onUnmounted(() => {
                   <ScrambleText text="Explore More" />
                   <span class="inline-block transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true">→</span>
                 </RouterLink>
-                <span class="text-[11px] font-medium text-[#64748B]">
-                  Scroll or tap tabs
-                </span>
               </div>
             </div>
           </div>
@@ -508,100 +470,82 @@ onUnmounted(() => {
                 </button>
               </nav>
 
-              <!-- Active Product Minimal Editorial Lockup (0.45s In-Place Cross-Fade, DPI-safe vertical rhythm) -->
+              <!-- Active Product Minimal Editorial Lockup (Immediate Full Opacity — Zero Blank Gap) -->
               <div class="flex flex-col justify-center">
-                <Transition name="product-morph" mode="out-in">
-                  <div :key="activeSpec.id" class="space-y-[clamp(0.75rem,2svh,1.5rem)]">
-                    <p
-                      class="font-sans text-xs sm:text-sm font-medium uppercase tracking-[0.14em]"
-                      :style="{ color: activeSpec.accent }"
+                <div :key="activeSpec.id" class="spec-copy-reveal space-y-[clamp(0.75rem,2svh,1.5rem)]">
+                  <p
+                    class="font-sans text-xs sm:text-sm font-medium uppercase tracking-[0.14em]"
+                    :style="{ color: activeSpec.accent }"
+                  >
+                    {{ activeSpec.eyebrow }}
+                  </p>
+
+                  <h2
+                    class="font-display text-fluid-h3 font-bold tracking-[-0.032em] leading-[1.06] text-[#0F172A]"
+                  >
+                    {{ activeSpec.name }}
+                  </h2>
+
+                  <p class="text-fluid-body text-[#334155] max-w-md">
+                    {{ activeSpec.sentence }}
+                  </p>
+
+                  <!-- 3 Minimal Keyword Chips -->
+                  <div class="flex flex-wrap items-center gap-2 pt-0.5">
+                    <span
+                      v-for="chip in activeSpec.chips"
+                      :key="chip"
+                      class="inline-flex items-center rounded-full bg-white border border-[#CBD5E1] px-3 py-1.5 sm:px-3.5 sm:py-1.5 font-sans text-xs sm:text-sm font-medium text-[#0F172A] shadow-xs"
                     >
-                      {{ activeSpec.eyebrow }}
-                    </p>
-
-                    <h2
-                      class="font-display text-fluid-h3 font-bold tracking-[-0.032em] leading-[1.06] text-[#0F172A]"
-                    >
-                      {{ activeSpec.name }}
-                    </h2>
-
-                    <p class="text-fluid-body text-[#334155] max-w-md">
-                      {{ activeSpec.sentence }}
-                    </p>
-
-                    <!-- 3 Minimal Keyword Chips -->
-                    <div class="flex flex-wrap items-center gap-2 pt-0.5">
                       <span
-                        v-for="chip in activeSpec.chips"
-                        :key="chip"
-                        class="inline-flex items-center rounded-full bg-white border border-[#CBD5E1] px-3 py-1.5 sm:px-3.5 sm:py-1.5 font-sans text-xs sm:text-sm font-medium text-[#0F172A] shadow-xs"
-                      >
-                        <span
-                          class="w-2 h-2 rounded-full mr-2 shrink-0"
-                          :style="{ backgroundColor: activeSpec.accent }"
-                          aria-hidden="true"
-                        />
-                        {{ chip }}
-                      </span>
-                    </div>
-
-                    <!-- Primary Explore More CTA -->
-                    <div class="pt-1 flex items-center justify-between gap-4">
-                      <RouterLink
-                        :to="activeSpec.routePath"
-                        class="group inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 sm:px-5 rounded-xl text-white text-xs sm:text-sm font-semibold shadow-sm hover:-translate-y-0.5 hover:shadow-md transition-all duration-200"
+                        class="w-2 h-2 rounded-full mr-2 shrink-0"
                         :style="{ backgroundColor: activeSpec.accent }"
-                      >
-                        <ScrambleText text="Explore More" />
-                        <span class="inline-block transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true">→</span>
-                      </RouterLink>
+                        aria-hidden="true"
+                      />
+                      {{ chip }}
+                    </span>
+                  </div>
 
-                      <div class="flex items-center gap-2.5 font-sans text-xs sm:text-sm font-medium text-[#334155] tabular-nums">
-                        <span class="w-12 sm:w-14 h-[3px] rounded-full bg-[#CBD5E1] overflow-hidden inline-block" aria-hidden="true">
-                          <span
-                            class="block h-full transition-all duration-150"
-                            :style="{
-                              width: `${Math.max(8, Math.round(scrubProgress * 100))}%`,
-                              backgroundColor: activeSpec.accent,
-                            }"
-                          />
-                        </span>
-                        <span>{{ activeSpec.index }} / 03</span>
-                      </div>
+                  <!-- Primary Explore More CTA -->
+                  <div class="pt-1 flex items-center justify-between gap-4">
+                    <RouterLink
+                      :to="activeSpec.routePath"
+                      class="group inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 sm:px-5 rounded-xl text-white text-xs sm:text-sm font-semibold shadow-sm hover:-translate-y-0.5 hover:shadow-md transition-all duration-200"
+                      :style="{ backgroundColor: activeSpec.accent }"
+                    >
+                      <ScrambleText text="Explore More" />
+                      <span class="inline-block transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true">→</span>
+                    </RouterLink>
+
+                    <div class="flex items-center gap-2.5 font-sans text-xs sm:text-sm font-medium text-[#334155] tabular-nums">
+                      <span class="w-12 sm:w-14 h-[3px] rounded-full bg-[#CBD5E1] overflow-hidden inline-block" aria-hidden="true">
+                        <span
+                          class="block h-full transition-all duration-150"
+                          :style="{
+                            width: `${Math.max(8, Math.round(scrubProgress * 100))}%`,
+                            backgroundColor: activeSpec.accent,
+                          }"
+                        />
+                      </span>
+                      <span>{{ activeSpec.index }} / 03</span>
                     </div>
                   </div>
-                </Transition>
+                </div>
               </div>
             </div>
 
-            <!-- RIGHT 8 COLS: Razor-Sharp 3D-Tilted Live SCADA Console (i-TIPS) & Clean Interactive 3D Models (i-Vision / i-Assist) -->
+            <!-- RIGHT 8 COLS: Dedicated Out-In Product Stage (i-TIPS Console · i-Vision 3D · i-Assist Radial Neural Core) -->
             <div class="col-span-7 lg:col-span-8 relative">
-              <div
-                class="transition-all duration-500"
-                :class="
-                  activeProductId === 'i-tips'
-                    ? 'relative z-20 opacity-100 scale-100 pointer-events-auto'
-                    : 'absolute inset-0 z-10 opacity-0 scale-[0.985] pointer-events-none'
-                "
-                :aria-hidden="activeProductId !== 'i-tips'"
-              >
-                <TipsScadaConsole />
-              </div>
-
-              <div
-                class="transition-all duration-500"
-                :class="
-                  activeProductId !== 'i-tips'
-                    ? 'relative z-20 opacity-100 scale-100 pointer-events-auto'
-                    : 'absolute inset-0 z-10 opacity-0 scale-[0.985] pointer-events-none'
-                "
-                :aria-hidden="activeProductId === 'i-tips'"
-              >
+              <Transition name="product-stage-swap" mode="out-in">
+                <TipsScadaConsole v-if="activeProductId === 'i-tips'" key="desk-tips" />
                 <ProductsMorph3D
-                  :active-product="activeProductId"
+                  v-else-if="activeProductId === 'i-vision'"
+                  key="desk-vision"
+                  active-product="i-vision"
                   :scrub-progress="scrubProgress"
                 />
-              </div>
+                <AssistNeuralShowcase v-else key="desk-assist" />
+              </Transition>
             </div>
           </div>
         </div>
@@ -642,10 +586,11 @@ onUnmounted(() => {
                 <TipsScadaConsole />
               </div>
               <ProductsMorph3D
-                v-else
-                :active-product="prod.id"
+                v-else-if="prod.id === 'i-vision'"
+                active-product="i-vision"
                 :mobile-standalone="true"
               />
+              <AssistNeuralShowcase v-else />
 
               <!-- 5. Keyword Chips + Primary Explore More CTA Cleanly Below the Visual -->
               <div class="flex flex-wrap items-center gap-2.5 pt-1">
@@ -682,21 +627,48 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-/* Smooth 0.45s In-Place Cross-Fade + y: 16px Motion (Zero residual transform at rest) */
-.product-morph-enter-active,
-.product-morph-leave-active {
+/* Strict Out-In Visual Stage Swap (Outgoing fades to 0 & unmounts cleanly before incoming enters) */
+.product-stage-swap-enter-active {
   transition:
-    opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.product-morph-enter-from {
-  opacity: 0;
-  transform: translateY(16px);
+.product-stage-swap-leave-active {
+  transition:
+    opacity 0.18s cubic-bezier(0.4, 0, 1, 1),
+    transform 0.18s cubic-bezier(0.4, 0, 1, 1);
 }
 
-.product-morph-leave-to {
+.product-stage-swap-enter-from {
   opacity: 0;
-  transform: translateY(-12px);
+  transform: translateY(8px) scale(0.99);
+}
+
+.product-stage-swap-leave-to {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.99);
+}
+
+/* Immediate-visibility copy transition (Never blanks out to opacity: 0 on fast scroll) */
+.spec-copy-reveal {
+  animation: specCopyFadeIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes specCopyFadeIn {
+  from {
+    opacity: 0.72;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spec-copy-reveal {
+    animation: none;
+  }
 }
 </style>

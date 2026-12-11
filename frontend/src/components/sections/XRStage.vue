@@ -8,6 +8,7 @@ import RevealText, { type RevealLineSpec } from '@/components/RevealText.vue';
 import ScrambleText from '@/components/common/ScrambleText.vue';
 import { useSiteContent } from '@/composables/useSiteContent';
 import {
+  animateScrollTo,
   getStickyTrackScrollY,
   registerModuleAnchor,
   scrollToTarget,
@@ -73,6 +74,9 @@ const restHoverY = ref(0);
 let stickyTrigger: ScrollTrigger | null = null;
 let tickerFn: ((time: number, deltaTime: number) => void) | null = null;
 let stageResizeObserver: ResizeObserver | null = null;
+let exitingViaButton = false;
+let exitResetTimer: number | null = null;
+let cancelExitScroll: (() => void) | null = null;
 const cleanups: Array<() => void> = [];
 
 // Realistic Meta Quest 3 Interior Visor Vector Geometry (800 x 500 CAD design space, optical center at 400, 242)
@@ -225,16 +229,21 @@ const xrNarrativeStyle = computed<CSSProperties>(() => {
     const t = easeInOutSine((p - 0.03) / 0.08);
     opacity = 1 - t;
     shift = -t * 16;
-  } else if (p < 0.86) {
+  } else if (p < 0.85) {
     opacity = 0;
     shift = -16;
-  } else if (p < 0.95) {
-    const t = easeInOutSine((p - 0.86) / 0.09);
+  } else if (p < 0.92) {
+    const t = easeInOutSine((p - 0.85) / 0.07);
     opacity = t;
     shift = -(1 - t) * 16;
-  } else {
+  } else if (p < 0.96) {
     opacity = 1;
     shift = 0;
+  } else {
+    // Cleanly fade out XR narrative right before sticky releases so dark pills never ride behind Navbar into Physical AI
+    const t = easeInOutSine((p - 0.96) / 0.038);
+    opacity = Math.max(0, 1 - t);
+    shift = -t * 14;
   }
 
   const transform = portrait
@@ -255,6 +264,71 @@ function jumpToXrExpanded(): void {
   } else {
     xrVisualRef.value?.openFullscreen();
   }
+}
+
+function exitXrWalkthrough(): void {
+  if (cancelExitScroll) {
+    cancelExitScroll();
+    cancelExitScroll = null;
+  }
+  if (exitResetTimer !== null) {
+    window.clearTimeout(exitResetTimer);
+    exitResetTimer = null;
+  }
+
+  const physEl = document.getElementById('physical-ai');
+  const trackEndY = xrTrackRef.value ? getStickyTrackScrollY(xrTrackRef.value, 1.0) : null;
+  const physTopY = physEl
+    ? Math.max(0, Math.round(physEl.getBoundingClientRect().top + window.scrollY - 64))
+    : null;
+
+  // Ensure the scroll travels smoothly through the full 65%->100% XRStage exit scrub range
+  // and settles cleanly at the top of Physical AI (never snapping past the Meta Quest pull-out)
+  const targetY =
+    physTopY !== null && trackEndY !== null
+      ? Math.max(trackEndY, physTopY)
+      : (physTopY ?? trackEndY);
+
+  if (targetY === null) {
+    return;
+  }
+
+  if (!useStickyExperience.value || prefersReducedMotionNow()) {
+    scrollToTarget(targetY, { offset: 0, immediate: true });
+    return;
+  }
+
+  const exitDuration =
+    typeof window !== 'undefined' && window.innerWidth >= 1024 ? 1.7 : 1.65;
+
+  exitingViaButton = true;
+  const finishExit = () => {
+    if (exitResetTimer !== null) {
+      window.clearTimeout(exitResetTimer);
+      exitResetTimer = null;
+    }
+    cancelExitScroll = null;
+    // Allow 140ms settle after scroll completes before restoring ultra-gentle idle scrub damping
+    exitResetTimer = window.setTimeout(() => {
+      exitingViaButton = false;
+      exitResetTimer = null;
+    }, 140);
+  };
+
+  cancelExitScroll = animateScrollTo(targetY, {
+    offset: 0,
+    duration: exitDuration,
+    easing: easeInOutPower2,
+    gsapEase: 'power2.inOut',
+    onComplete: finishExit,
+  });
+
+  // Safety fallback in case Lenis scroll is interrupted mid-flight by wheel/trackpad
+  exitResetTimer = window.setTimeout(() => {
+    exitingViaButton = false;
+    cancelExitScroll = null;
+    exitResetTimer = null;
+  }, Math.round(exitDuration * 1000) + 320);
 }
 
 onMounted(() => {
@@ -322,9 +396,9 @@ onMounted(() => {
 
   tickerFn = (time: number, deltaTime: number) => {
     const frames = Math.min(2.5, Math.max(0.25, deltaTime / 16.6667));
-    // Extra-gentle damping across the 35% exit window (0.65 -> 1.00) so visor pull-out never snaps
+    // Extra-gentle damping across manual scroll exit; tight real-time tracking during eased Exit XR tween
     const inExitWindow = smoothedProgress >= 0.63 || targetProgress >= 0.65;
-    const baseDamp = inExitWindow ? 0.032 : 0.048;
+    const baseDamp = exitingViaButton ? 0.24 : inExitWindow ? 0.036 : 0.052;
     const alpha = 1 - Math.pow(1 - baseDamp, frames);
     const diff = targetProgress - smoothedProgress;
 
@@ -374,6 +448,14 @@ onMounted(() => {
 
 onUnmounted(() => {
   setXrFullScreenActive(false);
+  if (cancelExitScroll) {
+    cancelExitScroll();
+    cancelExitScroll = null;
+  }
+  if (exitResetTimer !== null) {
+    window.clearTimeout(exitResetTimer);
+    exitResetTimer = null;
+  }
   if (tickerFn) {
     gsap.ticker.remove(tickerFn);
     tickerFn = null;
@@ -386,12 +468,12 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <!-- XR (Extended Reality) — Authentic Meta Quest Dual-Lens Immersion (Desktop 440vh + Mobile 350svh, Dedicated 35% Slow Exit) -->
+  <!-- XR (Extended Reality) — Authentic Meta Quest Dual-Lens Immersion (Mobile 260svh / Desktop 440vh) -->
   <div
     id="xr"
     ref="xrTrackRef"
-    class="scroll-mt-20 relative bg-[#0B111E] overflow-x-clip"
-    :class="useStickyExperience ? 'h-[350svh] lg:h-[440vh]' : 'py-10 md:py-20'"
+    class="scroll-mt-20 relative z-[10] isolate bg-[#0B111E] overflow-x-clip"
+    :class="useStickyExperience ? 'h-[260svh] lg:h-[440vh]' : 'py-10 md:py-20'"
   >
     <!-- Hidden Pixel-Exact SVG ClipPath Driving Realistic Curved Pancake Lenses + Seamless Full-Screen Merge -->
     <svg
@@ -465,22 +547,19 @@ onUnmounted(() => {
               class="font-display font-bold leading-[1.06] tracking-[-0.03em] text-fluid-h3"
             />
 
-            <p
-              class="text-[#E2E8F0] leading-[1.58] text-fluid-body"
-              :class="isPortraitViewport || isShortLandscape ? 'line-clamp-2' : ''"
-            >
+            <p class="text-[#E2E8F0] leading-[1.58] text-fluid-body">
               {{ xrSentence }}
             </p>
 
-            <!-- 3 Minimal Keyword Chips -->
+            <!-- 3 Minimal Keyword Chips (Always Flex-Wrap — Zero Right-Edge Clipping) -->
             <div
               v-if="!isShortLandscape"
-              class="flex items-center gap-2 overflow-x-auto no-scrollbar sm:flex-wrap pt-0.5"
+              class="flex flex-wrap items-center gap-2 pt-0.5"
             >
               <span
                 v-for="chip in xrChips"
                 :key="chip"
-                class="shrink-0 inline-flex items-center rounded-full bg-white/[0.07] border border-white/18 px-3 py-1.5 sm:px-4 sm:py-2 font-sans text-xs sm:text-sm font-medium text-white whitespace-nowrap"
+                class="inline-flex items-center rounded-full bg-white/[0.07] border border-white/18 px-3 py-1.5 sm:px-4 sm:py-2 font-sans text-xs sm:text-sm font-medium text-white"
               >
                 <span class="w-1.5 h-1.5 rounded-full bg-[#38BDF8] mr-1.5 sm:mr-2 shrink-0" aria-hidden="true" />
                 {{ chip }}
@@ -521,6 +600,7 @@ onUnmounted(() => {
               :hud-opacity="xrHudOpacity"
               :clip-mode="true"
               :portrait-mode="isPortraitViewport"
+              @exit-xr="exitXrWalkthrough"
             />
           </div>
         </div>

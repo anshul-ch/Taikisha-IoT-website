@@ -98,9 +98,9 @@ onMounted(() => {
 
   mm = gsap.matchMedia();
 
-  // Desktop (>= 1024px): smooth scroll-scrubbed word illumination
+  // Desktop (>= 1024px): smooth scroll-scrubbed word-by-word illumination (zero blur)
   mm.add('(min-width: 1024px)', () => {
-    gsap.set(words, { opacity: 0.22 });
+    gsap.set(words, { opacity: 0.18 });
     gsap.to(words, {
       opacity: 1,
       stagger: 0.065,
@@ -108,41 +108,30 @@ onMounted(() => {
       scrollTrigger: {
         trigger: section,
         start: 'top 80%',
-        end: 'bottom 58%',
-        scrub: true,
+        end: 'bottom 56%',
+        scrub: 0.3,
         pin: false,
         invalidateOnRefresh: true,
       },
     });
   });
 
-  // Mobile / Tablet (< 1024px): ZERO scrubbed ScrollTrigger — fast unified heading-first reveal
+  // Mobile & Tablet (< 1024px): smooth word-by-word scroll illumination (clean opacity, zero blur)
   mm.add('(max-width: 1023px)', () => {
-    gsap.set(words, { opacity: 1 });
-    const eyebrow = section.querySelector<HTMLElement>('[data-approach-eyebrow]');
-    const tl = gsap.timeline({
+    gsap.set(words, { opacity: 0.18 });
+    gsap.to(words, {
+      opacity: 1,
+      stagger: 0.06,
+      ease: 'none',
       scrollTrigger: {
         trigger: section,
-        start: 'top 88%',
-        once: false,
-        toggleActions: 'play none none reverse',
+        start: 'top 86%',
+        end: 'bottom 50%',
+        scrub: 0.35,
+        pin: false,
         invalidateOnRefresh: true,
       },
     });
-    if (eyebrow) {
-      tl.fromTo(
-        eyebrow,
-        { y: 16, opacity: 0 },
-        { y: 0, opacity: 1, duration: 0.4, ease: 'power2.out', clearProps: 'transform' },
-        0,
-      );
-    }
-    tl.fromTo(
-      textEl,
-      { y: 16, opacity: 0 },
-      { y: 0, opacity: 1, duration: 0.4, ease: 'power2.out', clearProps: 'transform' },
-      0.08,
-    );
   });
 });
 
@@ -162,7 +151,7 @@ onUnmounted(() => {
     id="approach"
     ref="sectionRef"
     data-showcase-chapter="approach"
-    class="scroll-mt-20 relative z-[20] bg-[#0B111E] border-t border-white/[0.10] py-10 md:py-24 lg:py-36 2xl:py-44 text-[#FFFFFF] overflow-clip"
+    class="scroll-mt-20 relative z-[20] bg-[#0B111E] border-t border-white/[0.10] py-20 sm:py-24 lg:py-36 2xl:py-44 text-[#FFFFFF] overflow-clip"
     aria-label="Taikisha India Engineering Approach"
     @pointermove="handlePointerMove"
     @pointerleave="handlePointerLeave"
@@ -189,13 +178,13 @@ onUnmounted(() => {
     />
 
     <!-- Main Scroll-Illuminated Statement -->
-    <div class="taikisha-container relative z-10">
-      <div class="max-w-5xl mx-auto text-center space-y-8">
+    <div class="taikisha-container px-5 sm:px-8 relative z-10">
+      <div class="max-w-5xl mx-auto text-center space-y-6 sm:space-y-8">
         <p
           data-approach-eyebrow
-          class="inline-flex items-center gap-2.5 font-sans text-xs sm:text-sm font-medium uppercase tracking-[0.16em] text-[#38BDF8]"
+          class="inline-flex flex-wrap items-center justify-center gap-2 sm:gap-2.5 font-sans text-xs sm:text-sm font-medium uppercase tracking-[0.16em] text-[#38BDF8]"
         >
-          <span class="w-6 h-[2px] rounded-full bg-[#38BDF8]" aria-hidden="true" />
+          <span class="w-5 sm:w-6 h-[2px] rounded-full bg-[#38BDF8] shrink-0" aria-hidden="true" />
           <span>OUR APPROACH · IN-HOUSE ENGINEERING</span>
         </p>
 

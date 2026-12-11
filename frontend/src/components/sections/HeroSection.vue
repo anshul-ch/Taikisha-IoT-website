@@ -87,15 +87,15 @@ onUnmounted(() => {
       <HeroNetwork3D />
     </div>
 
-    <!-- Mobile / Tablet (< 1024px) Subtle Vertical Readability Scrim (Zero Boxed Borders) -->
+    <!-- Mobile / Tablet (< 1024px) Readability Scrim (Strong Contrast Behind Copy, Zero Boxed Borders) -->
     <div
       class="pointer-events-none lg:hidden absolute inset-0 z-[2]"
-      style="background: linear-gradient(to bottom, rgba(11, 17, 30, 0.65) 0%, rgba(11, 17, 30, 0.48) 54%, rgba(11, 17, 30, 0.35) 100%);"
+      style="background: radial-gradient(ellipse 95% 65% at 35% 48%, rgba(11, 17, 30, 0.86) 0%, rgba(11, 17, 30, 0.68) 62%, rgba(11, 17, 30, 0.48) 100%);"
       aria-hidden="true"
     />
 
     <!-- Editorial Lockup Floating Cleanly Over Full-Bleed Interactive 3D Stage -->
-    <div class="pointer-events-none relative z-10 taikisha-container py-[clamp(1rem,4svh,5rem)]">
+    <div class="pointer-events-none relative z-10 taikisha-container px-5 sm:px-8 py-[clamp(1.25rem,4.5svh,5rem)]">
       <div class="grid grid-cols-1 lg:grid-cols-12 items-center">
         <div class="lg:col-span-6 xl:col-span-6 space-y-[clamp(0.75rem,2.2svh,1.65rem)]">
           <div

@@ -16,6 +16,27 @@ type AnchorResolver = () => number | HTMLElement | null;
 let lenisInstance: Lenis | null = null;
 let tickerFn: ((time: number) => void) | null = null;
 let resizeTimer: number | null = null;
+let activeNativeScrollTween: gsap.core.Tween | null = null;
+let activeNativeInterruptCleanup: (() => void) | null = null;
+
+export function easeInOutPower2(t: number): number {
+  return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+}
+
+function cleanupNativeScrollInterrupt(): void {
+  if (activeNativeInterruptCleanup) {
+    activeNativeInterruptCleanup();
+    activeNativeInterruptCleanup = null;
+  }
+}
+
+export function cancelActiveScrollAnimation(): void {
+  cleanupNativeScrollInterrupt();
+  if (activeNativeScrollTween) {
+    activeNativeScrollTween.kill();
+    activeNativeScrollTween = null;
+  }
+}
 
 const isSmoothActive = ref(false);
 const isXrFullScreenActive = ref(false);
@@ -53,6 +74,7 @@ function shouldEnableDesktopLenis(): boolean {
 
 export function forceScrollToTopImmediate(): void {
   if (typeof window === 'undefined') return;
+  cancelActiveScrollAnimation();
   if ('scrollRestoration' in window.history) {
     window.history.scrollRestoration = 'manual';
   }
@@ -100,6 +122,7 @@ export function initLenisScroll(): void {
 }
 
 export function destroyLenisScroll(): void {
+  cancelActiveScrollAnimation();
   if (resizeTimer !== null) {
     window.clearTimeout(resizeTimer);
     resizeTimer = null;
@@ -150,6 +173,8 @@ export function scrollToTarget(
     return;
   }
 
+  cancelActiveScrollAnimation();
+
   const offset = options.offset ?? -80;
   const duration = options.duration ?? 0.95;
 
@@ -179,6 +204,129 @@ export function scrollToTarget(
     top: destinationY,
     behavior,
   });
+}
+
+/**
+ * Programmatically drive page scroll smoothly across an eased duration (`power2.inOut`)
+ * so scroll-scrubbed timelines (such as XRStage's reverse Meta Quest visor pull-out)
+ * play out seamlessly on both desktop (Lenis) and mobile/touch (GSAP RAF scroll tween).
+ */
+export function animateScrollTo(
+  target: string | number | HTMLElement,
+  options: {
+    offset?: number;
+    duration?: number;
+    easing?: (t: number) => number;
+    gsapEase?: string;
+    onComplete?: () => void;
+  } = {},
+): () => void {
+  if (typeof window === 'undefined') {
+    return () => {};
+  }
+
+  cancelActiveScrollAnimation();
+
+  const offset = options.offset ?? 0;
+  const duration = options.duration ?? 1.7;
+  const maxScrollY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+
+  let destinationY: number;
+  if (typeof target === 'number') {
+    destinationY = Math.max(0, Math.min(maxScrollY, Math.round(target + offset)));
+  } else {
+    const element =
+      typeof target === 'string' ? document.querySelector<HTMLElement>(target) : target;
+    if (!element) {
+      return () => {};
+    }
+    destinationY = Math.max(
+      0,
+      Math.min(maxScrollY, Math.round(element.getBoundingClientRect().top + window.scrollY + offset)),
+    );
+  }
+
+  if (prefersReducedMotionNow() || Math.abs(destinationY - window.scrollY) < 2) {
+    if (lenisInstance) {
+      lenisInstance.scrollTo(destinationY, { immediate: true });
+    } else {
+      window.scrollTo({ top: destinationY, left: 0, behavior: 'instant' as ScrollBehavior });
+      ScrollTrigger.update();
+    }
+    options.onComplete?.();
+    return () => {};
+  }
+
+  let cancelled = false;
+
+  if (lenisInstance) {
+    lenisInstance.scrollTo(destinationY, {
+      duration,
+      easing: options.easing ?? easeInOutPower2,
+      onComplete: () => {
+        if (!cancelled) {
+          options.onComplete?.();
+        }
+      },
+    });
+    return () => {
+      cancelled = true;
+    };
+  }
+
+  // Mobile / touch / native scroll: drive exact RAF-synced scroll frames with GSAP power2.inOut
+  const proxy = { y: window.scrollY };
+  const handleUserInterrupt = () => {
+    if (cancelled) return;
+    cancelled = true;
+    cancelActiveScrollAnimation();
+    options.onComplete?.();
+  };
+
+  let rafAttachId: number | null = window.requestAnimationFrame(() => {
+    rafAttachId = null;
+    if (cancelled) return;
+    window.addEventListener('touchstart', handleUserInterrupt, { passive: true, once: true });
+    window.addEventListener('wheel', handleUserInterrupt, { passive: true, once: true });
+    activeNativeInterruptCleanup = () => {
+      window.removeEventListener('touchstart', handleUserInterrupt);
+      window.removeEventListener('wheel', handleUserInterrupt);
+    };
+  });
+
+  activeNativeScrollTween = gsap.to(proxy, {
+    y: destinationY,
+    duration,
+    ease: options.gsapEase ?? 'power2.inOut',
+    overwrite: true,
+    onUpdate: () => {
+      if (cancelled) return;
+      window.scrollTo({ top: proxy.y, left: 0, behavior: 'instant' as ScrollBehavior });
+      ScrollTrigger.update();
+    },
+    onComplete: () => {
+      if (rafAttachId !== null) {
+        window.cancelAnimationFrame(rafAttachId);
+        rafAttachId = null;
+      }
+      cleanupNativeScrollInterrupt();
+      activeNativeScrollTween = null;
+      if (!cancelled) {
+        window.scrollTo({ top: destinationY, left: 0, behavior: 'instant' as ScrollBehavior });
+        ScrollTrigger.update();
+        options.onComplete?.();
+      }
+    },
+  });
+
+  return () => {
+    cancelled = true;
+    if (rafAttachId !== null) {
+      window.cancelAnimationFrame(rafAttachId);
+      rafAttachId = null;
+    }
+    cancelActiveScrollAnimation();
+  };
 }
 
 export function scrollToModule(moduleId: string): boolean {
@@ -215,6 +363,9 @@ export function useLenisScroll() {
     syncLenisWithViewport,
     forceScrollToTopImmediate,
     scrollToTarget,
+    animateScrollTo,
+    cancelActiveScrollAnimation,
+    easeInOutPower2,
     scrollToModule,
     registerModuleAnchor,
     getStickyTrackScrollY,

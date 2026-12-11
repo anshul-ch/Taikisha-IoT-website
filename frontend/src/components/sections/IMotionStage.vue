@@ -157,27 +157,40 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <!-- Dedicated Crisp White (#FFFFFF) Unobstructed Sticky Stage (100svh across Phones, Foldables, Tablets, Laptops & 4K LEDs) -->
+  <!-- Dedicated Crisp White (#FFFFFF) Stage (Natural Auto-Height Clearance on Portrait Phones; Sticky 100svh on Landscape/Desktop/4K) -->
   <div
     id="physical-ai"
     ref="motionTrackRef"
     :data-unified-section="!useStickyStage ? 'true' : undefined"
     class="scroll-mt-20 relative z-[45] bg-white border-t border-slate-200 text-[#0F172A] overflow-x-clip"
-    :class="useStickyStage ? 'h-[135svh] lg:h-[148vh]' : 'py-10 md:py-24'"
+    :class="
+      useStickyStage && (useTwoColumnLayout || isShortLandscape)
+        ? 'h-[135svh] lg:h-[148vh]'
+        : 'py-12 pb-16 sm:py-16'
+    "
   >
-    <!-- Unified Sticky 100svh Stage -->
+    <!-- Unified Stage (Sticky 100svh on Desktop/Landscape; Natural Non-Clipping Flow on Portrait Phones) -->
     <div
       v-if="useStickyStage"
       ref="motionStickyRef"
-      class="relative z-10 w-full bg-white sticky top-0 h-[100svh] min-h-[100svh] flex items-center overflow-x-clip"
-      :style="{
-        paddingTop: isShortLandscape
-          ? 'calc(3.75rem + env(safe-area-inset-top, 0px))'
-          : 'calc(4.25rem + env(safe-area-inset-top, 0px))',
-        paddingBottom: isShortLandscape
-          ? 'max(0.5rem, env(safe-area-inset-bottom, 0px))'
-          : 'max(0.75rem, env(safe-area-inset-bottom, 0px))',
-      }"
+      class="relative z-10 w-full bg-white overflow-x-clip"
+      :class="
+        useTwoColumnLayout || isShortLandscape
+          ? 'sticky top-0 h-[100svh] min-h-[100svh] flex items-center'
+          : 'relative h-auto'
+      "
+      :style="
+        useTwoColumnLayout || isShortLandscape
+          ? {
+              paddingTop: isShortLandscape
+                ? 'calc(3.75rem + env(safe-area-inset-top, 0px))'
+                : 'calc(4.25rem + env(safe-area-inset-top, 0px))',
+              paddingBottom: isShortLandscape
+                ? 'max(0.5rem, env(safe-area-inset-bottom, 0px))'
+                : 'max(0.75rem, env(safe-area-inset-bottom, 0px))',
+            }
+          : undefined
+      "
     >
       <div class="taikisha-container relative z-10 w-full" :style="motionStageOpacityStyle">
         <!-- SHORT LANDSCAPE PHONES (<= 540px tall): Compact 1.1fr / 1fr Split -->
@@ -200,11 +213,11 @@ onUnmounted(() => {
             <p class="text-fluid-body text-[#334155] line-clamp-2">
               {{ motionSentence }}
             </p>
-            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <div class="flex flex-wrap items-center gap-1.5">
               <span
                 v-for="chip in motionChips"
                 :key="`land-mot-${chip}`"
-                class="shrink-0 inline-flex items-center rounded-full bg-[#F4F7FB] border border-slate-200 px-2.5 py-1 font-sans text-[11px] font-medium text-[#0F172A] whitespace-nowrap"
+                class="inline-flex items-center rounded-full bg-[#F4F7FB] border border-slate-200 px-2.5 py-1 font-sans text-[11px] font-medium text-[#0F172A]"
               >
                 <span class="w-1.5 h-1.5 rounded-full bg-[#0284C7] mr-1.5 shrink-0" aria-hidden="true" />
                 {{ chip }}
@@ -241,15 +254,15 @@ onUnmounted(() => {
               <span class="text-[#0F172A]">Embodied Control.</span>
             </h3>
 
-            <p class="text-fluid-body leading-snug text-[#334155] line-clamp-2">
+            <p class="text-fluid-body leading-snug text-[#334155]">
               {{ motionSentence }}
             </p>
 
-            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar">
+            <div class="flex flex-wrap items-center gap-2">
               <span
                 v-for="chip in motionChips"
                 :key="`mob-mot-${chip}`"
-                class="shrink-0 inline-flex items-center rounded-full bg-[#F4F7FB] border border-slate-200 px-3 py-1.5 font-sans text-xs font-medium text-[#0F172A] whitespace-nowrap"
+                class="inline-flex items-center rounded-full bg-[#F4F7FB] border border-slate-200 px-3 py-1.5 font-sans text-xs font-medium text-[#0F172A]"
               >
                 <span class="w-1.5 h-1.5 rounded-full bg-[#0284C7] mr-1.5 shrink-0" aria-hidden="true" />
                 {{ chip }}
@@ -343,11 +356,11 @@ onUnmounted(() => {
           <MotionVisual ref="motionVisualRef" :scroll-progress="0" />
         </div>
 
-        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar">
+        <div class="flex flex-wrap items-center gap-2">
           <span
             v-for="chip in motionChips"
             :key="`rm-mot-${chip}`"
-            class="shrink-0 inline-flex items-center rounded-full bg-[#F4F7FB] border border-slate-200 px-3 py-1.5 sm:px-4 sm:py-2 font-sans text-xs sm:text-sm font-medium text-[#0F172A] whitespace-nowrap"
+            class="inline-flex items-center rounded-full bg-[#F4F7FB] border border-slate-200 px-3 py-1.5 sm:px-4 sm:py-2 font-sans text-xs sm:text-sm font-medium text-[#0F172A]"
           >
             <span class="w-1.5 h-1.5 rounded-full bg-[#0284C7] mr-1.5 shrink-0" aria-hidden="true" />
             {{ chip }}
