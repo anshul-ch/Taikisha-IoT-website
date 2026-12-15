@@ -35,47 +35,28 @@ cp .env.example .env
 ```
 `EMAIL_DRY_RUN=true` is enabled by default so contact form submissions validate, generate a `reference_id` (e.g. `TKS-2026-8F4A`), and log structured JSON events without requiring SMTP credentials.
 
-### 2. Start Backend (Internal Loopback `127.0.0.1:8001` behind Caddy `https://localhost:8000`)
-```bash
-cd backend
-python -m venv .venv
-
-# Windows (PowerShell)
-.\.venv\Scripts\Activate.ps1
-# macOS / Linux
-# source .venv/bin/activate
-
-pip install -r requirements.txt
-uvicorn app.main:app --reload --host 127.0.0.1 --port 8001 --proxy-headers --forwarded-allow-ips="127.0.0.1"
-```
-
-Run backend checks:
-```bash
-cd backend
-ruff check app tests
-pytest -v
-```
-
-### 3. Start Frontend (Internal Loopback `127.0.0.1:5181` behind Caddy `https://localhost:5180`)
-```bash
-cd frontend
-npm install          # Automatically runs scripts/copy-draco.mjs -> public/draco/
-npm run dev
-```
-
-### 4. Generate Local Root CA (Once) & Start Caddy HTTPS Reverse Proxy
+### 2. Generate Local Root CA (Once) & Launch Local HTTPS Stack (Docker + Caddy)
 ```bash
 python deploy/scripts/generate_local_ca.py
-caddy run --config deploy/Caddyfile.local
+docker compose up -d --build
 ```
-`generate_local_ca.py` creates a 10-year Local Root CA and an 825-day server certificate in `.certs/` (gitignored). Caddy enforces the exact same security headers (`HSTS`, `CSP`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`) as cloud production (`deploy/Caddyfile`), and exposes:
+`generate_local_ca.py` creates a 10-year Local Root CA and an 825-day server certificate in `.certs/` (gitignored). Docker runs Caddy + baked SPA (`web`) and FastAPI (`backend:8000` on private bridge) using the single `docker-compose.yml` and `deploy/Caddyfile`:
 - **`https://localhost:5180/cert-setup`** (and **`https://localhost:5180/cert`**) → Download `taikisha-local-ca.crt` to import into Chrome/Edge/Firefox Trusted Root Authorities (without it, HSTS blocks HTTPS; once imported, HTTPS works cleanly)
-- **`https://localhost:5180`** (and **`https://localhost`**) → Frontend SPA + `/api/*` proxy
-- **`https://localhost:8000`** → Direct HTTPS Backend API
+- **`https://localhost:5180`** (and **`https://localhost`**) → Production-built SPA + `/api/*` proxy
 
-Verify frontend build:
+### 3. Run Local Checks (Optional, Without Docker)
 ```bash
+# Backend checks
+cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+ruff check app tests
+pytest -v
+
+# Frontend checks
 cd frontend
+npm install          # Automatically runs scripts/copy-draco.mjs -> public/draco/
 npm run type-check
 npm run build
 ```
@@ -103,32 +84,33 @@ npm run build
 
 ---
 
-## Stage 3 — Cloud Production Deployment
+## Stage 3 — Unified Docker Compose (Local & Cloud Production)
 
-### Option A: 2-Service Docker Compose with Automatic Let's Encrypt HTTPS
-1. Point your DNS `A`/`AAAA` record (e.g. `iot.taikishaindia.com`) to your server's public IP with ports `80` and `443` open.
-2. Create `.env` from `.env.example` and configure:
-   ```dotenv
-   APP_ENV=production
-   SITE_DOMAIN=iot.taikishaindia.com
-   CORS_ORIGINS=https://iot.taikishaindia.com
-   TRUSTED_HOSTS=iot.taikishaindia.com,localhost,127.0.0.1,backend
-   EMAIL_DRY_RUN=false
-   SMTP_HOST=smtp.office365.com
-   SMTP_PORT=587
-   SMTP_USE_TLS=true
-   SMTP_USERNAME=noreply@taikishaindia.com
-   SMTP_PASSWORD=<app-password-or-secret>
-   SMTP_FROM_EMAIL=noreply@taikishaindia.com
-   INQUIRY_RECIPIENT_EMAIL=iot-team@taikishaindia.com
+This repository uses a **single** `docker-compose.yml` and a **single** `deploy/Caddyfile` with clearly marked **LOCAL** (active by default) and **CLOUD / PRODUCTION** (commented out) blocks.
+
+### Local Laptop Docker (Active by Default)
+1. Generate the 10-year Local Root CA & 825-day TLS cert once:
+   ```bash
+   python deploy/scripts/generate_local_ca.py
    ```
-3. Launch the stack:
+2. Build and launch the 2-container stack (`web` Caddy + baked SPA, `backend` FastAPI on private `backend:8000`):
    ```bash
    docker compose up -d --build
    ```
-Caddy automatically provisions and renews TLS certificates, enforces strict CSP/HSTS headers, serves the baked SPA from `/srv`, and reverse-proxies `/api/*` to the non-root FastAPI container.
+3. Open:
+   - **`https://localhost:5180/cert-setup`** (or **`https://localhost:5180/cert`**) → Download & import `taikisha-local-ca.crt` into Chrome/Edge/Firefox Trusted Root Authorities
+   - **`https://localhost:5180`** (and **`https://localhost`**) → Production-built SPA + `/api/*` proxy over HTTPS
 
-### Option B: Cloud PaaS (Azure App Service / Render / Railway)
+### Cloud Production Docker (Automatic Let's Encrypt HTTPS)
+1. Point your DNS `A`/`AAAA` record (e.g. `iot.taikishaindia.com`) to your server's public IP with ports `80` and `443` open.
+2. In `docker-compose.yml` and `deploy/Caddyfile`, comment out the `LOCAL (ACTIVE)` lines and uncomment the `CLOUD / PRODUCTION` lines.
+3. Configure `.env` with `APP_ENV=production`, `EMAIL_DRY_RUN=false`, and SMTP credentials, then run:
+   ```bash
+   docker compose up -d --build
+   ```
+Caddy automatically provisions and renews Let's Encrypt TLS certificates, enforces strict CSP/HSTS headers, serves the baked SPA from `/srv`, and reverse-proxies `/api/*` to the non-root FastAPI container.
+
+### Cloud PaaS (Azure App Service / Render / Railway)
 - **Backend:** Deploy `deploy/backend.Dockerfile`; Uvicorn automatically binds to `0.0.0.0:$PORT` with `--proxy-headers`.
 - **Frontend:** Build `frontend/` with `VITE_API_BASE_URL=https://<your-backend-host>`, `VITE_BASE_PATH=/`, and `VITE_ROUTER_MODE=history`.
 

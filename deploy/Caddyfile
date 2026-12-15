@@ -1,11 +1,10 @@
-{
-	email {$ACME_EMAIL:contact@taikishaindia.com}
-}
+# =============================================================================
+# Taikisha India — IoT Department Website (Single Unified Caddyfile)
+# Switch between LOCAL (active) and CLOUD / PRODUCTION by commenting/uncommenting
+# the blocks below.
+# =============================================================================
 
-{$SITE_DOMAIN:localhost} {
-	encode zstd gzip
-
-	# Hardened Security Headers (Strict CSP compatible with Vue/Tailwind inline styles & local Three.js/Draco)
+(security_headers) {
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options "nosniff"
@@ -15,8 +14,10 @@
 		Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests;"
 		-Server
 	}
+}
 
-	# Reverse proxy API traffic to FastAPI backend
+(spa_and_api) {
+	# Reverse proxy API traffic to FastAPI container (`backend:8000` on private Docker bridge)
 	handle /api/* {
 		reverse_proxy backend:8000 {
 			header_up X-Real-IP {remote_host}
@@ -41,3 +42,70 @@
 		file_server
 	}
 }
+
+# =============================================================================
+# 1. LOCAL DOCKER MODE (ACTIVE)
+# Uses 10-year Local Root CA + 825-day Server Cert (.certs/) mounted at /etc/caddy/certs.
+# Exposes /cert-setup and /cert directly on https://localhost:5180 & https://localhost.
+# =============================================================================
+{
+	auto_https disable_redirects
+}
+
+https://localhost, https://127.0.0.1, https://localhost:5180, https://127.0.0.1:5180 {
+	tls /etc/caddy/certs/localhost.crt /etc/caddy/certs/localhost.key
+	encode zstd gzip
+	import security_headers
+
+	# Public Root CA download (/cert) & browser setup page (/cert-setup)
+	handle /cert {
+		header Content-Type "application/x-x509-ca-cert"
+		header Content-Disposition "attachment; filename=\"taikisha-local-ca.crt\""
+		header Cache-Control "no-store"
+		rewrite * /taikisha-local-ca.crt
+		root * /etc/caddy/certs
+		file_server
+	}
+
+	handle /cert/taikisha-local-ca.crt {
+		header Content-Type "application/x-x509-ca-cert"
+		header Content-Disposition "attachment; filename=\"taikisha-local-ca.crt\""
+		header Cache-Control "no-store"
+		rewrite * /taikisha-local-ca.crt
+		root * /etc/caddy/certs
+		file_server
+	}
+
+	handle /cert-setup {
+		header Content-Type "text/html; charset=utf-8"
+		header Cache-Control "no-store"
+		rewrite * /cert-setup.html
+		root * /etc/caddy
+		file_server
+	}
+
+	handle /cert-setup/ {
+		header Content-Type "text/html; charset=utf-8"
+		header Cache-Control "no-store"
+		rewrite * /cert-setup.html
+		root * /etc/caddy
+		file_server
+	}
+
+	import spa_and_api
+}
+
+# =============================================================================
+# 2. CLOUD / PRODUCTION MODE (comment LOCAL block above & uncomment below)
+# Caddy automatically obtains & renews Let's Encrypt TLS certificates and
+# redirects HTTP (80) -> HTTPS (443).
+# =============================================================================
+# {
+# 	email {$ACME_EMAIL:contact@taikishaindia.com}
+# }
+#
+# {$SITE_DOMAIN:iot.taikishaindia.com} {
+# 	encode zstd gzip
+# 	import security_headers
+# 	import spa_and_api
+# }
