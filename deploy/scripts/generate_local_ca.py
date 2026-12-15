@@ -10,6 +10,7 @@ Outputs (all inside gitignored `<repo>/.certs/`):
 from __future__ import annotations
 
 import argparse
+import platform
 import socket
 import subprocess
 from pathlib import Path
@@ -179,8 +180,44 @@ def generate_local_pki(force: bool = False) -> None:
     print(f"  Server Cert (825d):   {SERVER_CRT}")
 
 
+def trust_local_ca() -> None:
+    """Install the Local Root CA into the current user's OS trust store (Chrome/Edge/Safari)."""
+    system = platform.system().lower()
+    if system == "windows":
+        subprocess.run(
+            ["certutil", "-user", "-addstore", "Root", str(CA_CRT)],
+            check=True,
+        )
+        print("Trusted Root CA in Windows Current User store. Restart Chrome/Edge to apply.")
+    elif system == "darwin":
+        subprocess.run(
+            [
+                "security",
+                "add-trusted-cert",
+                "-r",
+                "trustRoot",
+                "-k",
+                str(Path.home() / "Library/Keychains/login.keychain-db"),
+                str(CA_CRT),
+            ],
+            check=True,
+        )
+        print("Trusted Root CA in macOS login keychain. Restart Chrome/Safari to apply.")
+    else:
+        print("On Linux, run:")
+        print(f"  sudo cp {CA_CRT} /usr/local/share/ca-certificates/taikisha-local-ca.crt")
+        print("  sudo update-ca-certificates")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Generate local Root CA and 825-day server cert.")
     parser.add_argument("--force", action="store_true", help="Regenerate CA and server certificates.")
+    parser.add_argument(
+        "--trust",
+        action="store_true",
+        help="Install the Local Root CA into the OS/browser trust store after generating.",
+    )
     args = parser.parse_args()
     generate_local_pki(force=args.force)
+    if args.trust:
+        trust_local_ca()

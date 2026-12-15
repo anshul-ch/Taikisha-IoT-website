@@ -21,6 +21,7 @@ from app.logging_config import (
 )
 
 _SAFE_REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._-]{8,64}$")
+_QUIET_HEALTH_PATHS = {"/api/health", "/api/v1/health"}
 
 
 class RequestLoggerMiddleware:
@@ -83,6 +84,8 @@ class RequestLoggerMiddleware:
                 if status_code >= 500
                 else logging.WARNING
                 if status_code >= 400
+                else logging.DEBUG
+                if path in _QUIET_HEALTH_PATHS
                 else logging.INFO
             )
             log_event(

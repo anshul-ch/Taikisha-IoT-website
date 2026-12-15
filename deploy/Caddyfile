@@ -4,6 +4,17 @@
 # the blocks below.
 # =============================================================================
 
+(edge_logging) {
+	log {
+		output file /var/log/caddy/access.log {
+			roll_size 10mb
+			roll_keep 5
+			roll_keep_for 168h
+		}
+		format json
+	}
+}
+
 (security_headers) {
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
@@ -46,7 +57,6 @@
 # =============================================================================
 # 1. LOCAL DOCKER MODE (ACTIVE)
 # Uses 10-year Local Root CA + 825-day Server Cert (.certs/) mounted at /etc/caddy/certs.
-# Exposes /cert-setup and /cert directly on https://localhost:5180 & https://localhost.
 # =============================================================================
 {
 	auto_https disable_redirects
@@ -55,43 +65,8 @@
 https://localhost, https://127.0.0.1, https://localhost:5180, https://127.0.0.1:5180 {
 	tls /etc/caddy/certs/localhost.crt /etc/caddy/certs/localhost.key
 	encode zstd gzip
+	import edge_logging
 	import security_headers
-
-	# Public Root CA download (/cert) & browser setup page (/cert-setup)
-	handle /cert {
-		header Content-Type "application/x-x509-ca-cert"
-		header Content-Disposition "attachment; filename=\"taikisha-local-ca.crt\""
-		header Cache-Control "no-store"
-		rewrite * /taikisha-local-ca.crt
-		root * /etc/caddy/certs
-		file_server
-	}
-
-	handle /cert/taikisha-local-ca.crt {
-		header Content-Type "application/x-x509-ca-cert"
-		header Content-Disposition "attachment; filename=\"taikisha-local-ca.crt\""
-		header Cache-Control "no-store"
-		rewrite * /taikisha-local-ca.crt
-		root * /etc/caddy/certs
-		file_server
-	}
-
-	handle /cert-setup {
-		header Content-Type "text/html; charset=utf-8"
-		header Cache-Control "no-store"
-		rewrite * /cert-setup.html
-		root * /etc/caddy
-		file_server
-	}
-
-	handle /cert-setup/ {
-		header Content-Type "text/html; charset=utf-8"
-		header Cache-Control "no-store"
-		rewrite * /cert-setup.html
-		root * /etc/caddy
-		file_server
-	}
-
 	import spa_and_api
 }
 
@@ -106,6 +81,7 @@ https://localhost, https://127.0.0.1, https://localhost:5180, https://127.0.0.1:
 #
 # {$SITE_DOMAIN:iot.taikishaindia.com} {
 # 	encode zstd gzip
+# 	import edge_logging
 # 	import security_headers
 # 	import spa_and_api
 # }

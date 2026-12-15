@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 LOGGER_NAME = "taikisha.iot.api"
+SERVICE_NAME = "taikisha-iot-backend"
 
 # Per-request contextvars populated by RequestLoggerMiddleware so every log record carries request metadata
 request_id_ctx: contextvars.ContextVar[str] = contextvars.ContextVar("request_id", default="-")
@@ -106,12 +107,20 @@ class RequestContextFilter(logging.Filter):
 
 
 class StandardJsonFormatter(logging.Formatter):
-    """Production single-line JSON formatter with guaranteed schema and secret redaction."""
+    """Production single-line NDJSON formatter (RFC 3339 UTC, service/env metadata, secret redaction)."""
+
+    def __init__(self, *, service: str = SERVICE_NAME, app_env: str = "development") -> None:
+        super().__init__()
+        self.service = service
+        self.app_env = app_env
 
     def format(self, record: logging.LogRecord) -> str:
+        ts = datetime.fromtimestamp(record.created, tz=timezone.utc).isoformat(timespec="milliseconds")
         payload: dict[str, Any] = {
-            "timestamp": datetime.fromtimestamp(record.created, tz=timezone.utc).isoformat(),
+            "timestamp": ts.replace("+00:00", "Z"),
             "level": record.levelname,
+            "service": self.service,
+            "env": self.app_env,
             "logger": record.name,
             "request_id": getattr(record, "request_id", request_id_ctx.get()),
             "method": getattr(record, "method", method_ctx.get()),
@@ -133,6 +142,7 @@ class StandardJsonFormatter(logging.Formatter):
 
         if record.exc_info and record.exc_info[0] is not None:
             payload["exception_type"] = record.exc_info[0].__name__
+            payload["traceback"] = _sanitize_message(self.formatException(record.exc_info))
 
         return json.dumps(payload, ensure_ascii=True, default=str)
 
@@ -141,7 +151,11 @@ class StructuredDevFormatter(logging.Formatter):
     """Clean, readable structured development formatter carrying all standard fields."""
 
     def format(self, record: logging.LogRecord) -> str:
-        ts = datetime.fromtimestamp(record.created, tz=timezone.utc).isoformat()
+        ts = (
+            datetime.fromtimestamp(record.created, tz=timezone.utc)
+            .isoformat(timespec="milliseconds")
+            .replace("+00:00", "Z")
+        )
         req_id = getattr(record, "request_id", request_id_ctx.get())
         method = getattr(record, "method", method_ctx.get())
         path = getattr(record, "path", path_ctx.get())
@@ -176,7 +190,7 @@ def configure_logging(
     log_file: Path | None = None,
     app_env: str = "development",
 ) -> logging.Logger:
-    """Configure unified stdout + rotating file logging via logging.config.dictConfig."""
+    """Configure unified stdout + rotating NDJSON app.log & error.log via dictConfig."""
     level_name = log_level.upper()
     if level_name not in {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}:
         level_name = "INFO"
@@ -198,6 +212,7 @@ def configure_logging(
     if log_file is not None:
         try:
             log_file.parent.mkdir(parents=True, exist_ok=True)
+            error_log_file = log_file.with_name("error.log")
             handlers["rotating_file"] = {
                 "class": "logging.handlers.RotatingFileHandler",
                 "filename": str(log_file),
@@ -208,7 +223,17 @@ def configure_logging(
                 "formatter": "json",
                 "filters": ["request_context"],
             }
-            active_handler_names.append("rotating_file")
+            handlers["error_file"] = {
+                "class": "logging.handlers.RotatingFileHandler",
+                "filename": str(error_log_file),
+                "maxBytes": 10 * 1024 * 1024,  # 10 MB
+                "backupCount": 5,
+                "encoding": "utf-8",
+                "level": "WARNING",
+                "formatter": "json",
+                "filters": ["request_context"],
+            }
+            active_handler_names.extend(["rotating_file", "error_file"])
         except OSError:
             pass
 
@@ -223,6 +248,8 @@ def configure_logging(
         "formatters": {
             "json": {
                 "()": "app.logging_config.StandardJsonFormatter",
+                "service": SERVICE_NAME,
+                "app_env": app_env,
             },
             "dev": {
                 "()": "app.logging_config.StructuredDevFormatter",
@@ -250,9 +277,10 @@ def configure_logging(
                 "level": level_name,
                 "propagate": False,
             },
+            # Silenced below WARNING to avoid duplicate request lines alongside RequestLoggerMiddleware
             "uvicorn.access": {
                 "handlers": active_handler_names,
-                "level": level_name,
+                "level": "WARNING",
                 "propagate": False,
             },
         },

@@ -43,7 +43,7 @@ class Settings(BaseSettings):
     app_env: Literal["development", "production"] = "development"
     app_log_level: str = "INFO"
     port: int = Field(default=8000, ge=1, le=65535)
-    log_file_path: str = "logs/app.log"
+    log_file_path: str = "logs/backend/app.log"
 
     # Security
     cors_origins: str = Field(
@@ -115,7 +115,7 @@ class Settings(BaseSettings):
         path = Path(self.log_file_path)
         if path.is_absolute():
             return path
-        return BACKEND_ROOT / path
+        return REPO_ROOT / path
 
 
 @lru_cache(maxsize=1)

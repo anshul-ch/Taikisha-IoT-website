@@ -1,10 +1,11 @@
 # Taikisha India — IoT Department Official Website
 
-Official flagship web platform for **Taikisha Engineering India Pvt. Ltd. — IoT Department**, engineered for executive demonstrations across mobile phones, tablets, laptops, 1080p TVs, and 55"–75" LED event displays.
+Official flagship web platform for **Taikisha Engineering India Pvt. Ltd. — IoT Department**, engineered for executive demonstrations across mobile phones, tablets, laptops, 1080p TVs, and 4K LED event displays.
 
 - **Repository:** `https://github.com/anshul-ch/Taikisha-IoT-website.git`
-- **Frontend:** Vue 3 · Vite · TypeScript · Tailwind CSS v3.4 · Three.js (local Draco WASM) · GSAP ScrollTrigger + Lenis · 100% self-hosted fonts (`@fontsource/plus-jakarta-sans` & `@fontsource/inter`)
-- **Backend:** FastAPI · Pydantic v2 · Async SMTP (`aiosmtplib`) · Structured JSON logging · IP sliding-window rate limiter · Proxy-aware security middleware
+- **Frontend:** Vue 3 · Vite · TypeScript · Tailwind CSS v3.4 · Three.js (local Draco WASM) · GSAP ScrollTrigger + Lenis · Self-hosted fonts (`@fontsource`)
+- **Backend:** FastAPI · Pydantic v2 · Async SMTP (`aiosmtplib`) · Structured NDJSON logging · IP sliding-window rate limiter · Proxy-aware security middleware
+- **Edge & Security:** Caddy 2 (TLS termination, HSTS, strict CSP, `X-Frame-Options: DENY`, `/api/*` reverse proxy) · Docker Compose
 
 ---
 
@@ -12,131 +13,228 @@ Official flagship web platform for **Taikisha Engineering India Pvt. Ltd. — Io
 
 ```text
 IOT-website/
-├── .env.example                 # Documented environment template (zero secrets)
-├── docker-compose.yml           # 2-service production stack: web (Caddy + SPA) & backend
+├── .env.example                        # Environment variable template (never commit .env)
+├── docker-compose.yml                  # Single unified compose file (LOCAL active; CLOUD commented)
 ├── .github/workflows/
-│   ├── ci.yml                   # Frontend type-check/build + backend ruff/pytest
-│   └── deploy-pages.yml         # Optional GitHub Pages preview (/Taikisha-IoT-website/)
+│   ├── ci.yml                          # Frontend type-check/build + backend ruff/pytest
+│   └── deploy-pages.yml                # GitHub Pages static preview (/Taikisha-IoT-website/)
 ├── deploy/
-│   ├── Caddyfile                # Auto HTTPS, strict CSP & security headers, /api proxy
-│   ├── frontend.Dockerfile      # 2-stage Node 20 -> Caddy 2 with baked SPA
-│   └── backend.Dockerfile       # Multi-stage Python 3.11-slim, non-root appuser
-├── backend/                     # FastAPI API, async SMTP service, structured logs, pytest
-└── frontend/                    # Vue 3 SPA, Three.js scenes, local Draco & font assets
+│   ├── Caddyfile                       # Single unified Caddyfile (LOCAL active; CLOUD commented)
+│   ├── frontend.Dockerfile             # 2-stage Node 20 -> Caddy 2 with baked SPA
+│   ├── backend.Dockerfile              # Multi-stage Python 3.11-slim, non-root appuser
+│   └── scripts/
+│       └── generate_local_ca.py        # Generates & trusts 10-year Local Root CA + 825-day TLS cert (.certs/)
+├── logs/                               # Unified gitignored runtime logs (created automatically)
+│   ├── backend/
+│   │   ├── app.log                     # Backend INFO+ structured NDJSON (10 MB x 5 rotation)
+│   │   └── error.log                   # Backend WARNING/ERROR/CRITICAL NDJSON (instant debugging)
+│   └── caddy/
+│       └── access.log                  # Caddy edge JSON access logs (10 MB x 5, 7-day retention)
+├── backend/                            # FastAPI API, async SMTP service, structured logs, pytest
+└── frontend/                           # Vue 3 SPA, Three.js scenes, local Draco & font assets
 ```
 
 ---
 
-## Stage 1 — Local Development (Windows / macOS / Linux, No Docker Required)
+## 1. Local Setup with Docker & HTTPS (Recommended — Active by Default)
 
-### 1. Configure Environment
+Runs the exact same 2-container architecture as cloud production (`taikisha-iot-web` Caddy + baked SPA, `taikisha-iot-backend` FastAPI on private `backend:8000`) with zero host port conflicts.
+
+### Step 1 — Create `.env`
 ```bash
 cp .env.example .env
 ```
-`EMAIL_DRY_RUN=true` is enabled by default so contact form submissions validate, generate a `reference_id` (e.g. `TKS-2026-8F4A`), and log structured JSON events without requiring SMTP credentials.
+`EMAIL_DRY_RUN=true` is enabled by default so contact form submissions validate, return a `reference_id` (e.g. `TKS-2026-8F4A`), and emit structured audit logs without requiring SMTP credentials.
 
-### 2. Generate Local Root CA (Once) & Launch Local HTTPS Stack (Docker + Caddy)
+### Step 2 — Generate & Trust the Local Root CA + 825-Day Certificate (Once)
 ```bash
-python deploy/scripts/generate_local_ca.py
+python deploy/scripts/generate_local_ca.py --trust
+```
+This single command creates a 10-year Local Root CA (`taikisha-local-ca.crt`) and an 825-day server certificate (`localhost.crt`) inside `.certs/` (gitignored), and registers the Root CA into your OS trust store (`certutil -user -addstore Root` on Windows, login keychain on macOS) so Chrome and Edge recognize local HTTPS automatically. Restart your browser once after running it.
+
+*(For Firefox, which uses its own certificate store: `about:preferences#privacy` → **View Certificates…** → **Authorities** → **Import…** → select `.certs/taikisha-local-ca.crt`.)*
+
+### Step 3 — Build & Launch Docker Containers
+Make sure **Docker Desktop** is running, then run:
+```bash
 docker compose up -d --build
 ```
-`generate_local_ca.py` creates a 10-year Local Root CA and an 825-day server certificate in `.certs/` (gitignored). Docker runs Caddy + baked SPA (`web`) and FastAPI (`backend:8000` on private bridge) using the single `docker-compose.yml` and `deploy/Caddyfile`:
-- **`https://localhost:5180/cert-setup`** (and **`https://localhost:5180/cert`**) → Download `taikisha-local-ca.crt` to import into Chrome/Edge/Firefox Trusted Root Authorities (without it, HSTS blocks HTTPS; once imported, HTTPS works cleanly)
-- **`https://localhost:5180`** (and **`https://localhost`**) → Production-built SPA + `/api/*` proxy
 
-### 3. Run Local Checks (Optional, Without Docker)
+### Step 4 — Open Local HTTPS URLs
+| URL | Purpose |
+| --- | --- |
+| `https://localhost:5180` | Frontend SPA + `/api/*` proxy (primary local URL) |
+| `https://localhost` | Cloud-identical port `443` URL |
+| `https://localhost:5180/api/health` | Backend health check through Caddy |
+
+### Common Docker Commands
 ```bash
-# Backend checks
+docker compose ps                  # Check container health
+docker compose logs -f             # Stream live container stdout logs
+docker compose up -d --build       # Rebuild after code or Caddyfile changes
+docker compose down                # Stop and remove containers
+```
+
+---
+
+## 2. Local Code Checks & Development (Without Docker)
+
+### Backend (FastAPI)
+```bash
 cd backend
 python -m venv .venv
+
+# Windows (PowerShell)
 .\.venv\Scripts\Activate.ps1
+# macOS / Linux
+# source .venv/bin/activate
+
 pip install -r requirements.txt
 ruff check app tests
 pytest -v
+```
 
-# Frontend checks
+### Frontend (Vue 3 + TypeScript)
+```bash
 cd frontend
-npm install          # Automatically runs scripts/copy-draco.mjs -> public/draco/
-npm run type-check
-npm run build
+npm install          # Automatically copies Draco decoders into public/draco/
+npm run type-check   # vue-tsc --noEmit
+npm run build        # Production Vite bundle -> frontend/dist/
 ```
 
 ---
 
-## Stage 2 — GitHub Hosting, CI & Static Pages Preview
+## 3. Cloud Production Deployment (Automatic Let's Encrypt HTTPS)
 
-1. Initialize and connect your local repository to `https://github.com/anshul-ch/Taikisha-IoT-website.git`:
-   ```bash
-   git init
-   git branch -M main
-   git remote add origin https://github.com/anshul-ch/Taikisha-IoT-website.git
-   git add .
-   git commit -m "Initial scaffold for Taikisha India IoT website"
-   git push -u origin main
+In cloud production, **users never download or install any certificate**. Caddy automatically obtains and renews a publicly trusted Let's Encrypt TLS certificate, redirects all `http://` traffic on port `80` to `https://` on port `443`, and enforces HSTS + strict CSP.
+
+### Step-by-Step Cloud Switch Checklist
+1. **DNS & Firewall:** Point your domain's `A`/`AAAA` record (e.g. `iot.taikishaindia.com`) to your server's public IP and open TCP `80`, TCP `443`, and UDP `443`.
+2. **Switch `deploy/Caddyfile` to Cloud Mode:**
+   - Comment out the `1. LOCAL DOCKER MODE (ACTIVE)` block.
+   - Uncomment the `2. CLOUD / PRODUCTION MODE` block.
+3. **Switch `docker-compose.yml` to Cloud Mode:**
+   - Under `backend.environment`: comment out the `LOCAL (ACTIVE)` lines and uncomment `CLOUD / PRODUCTION`.
+   - Under `web.environment`: uncomment `SITE_DOMAIN: ${SITE_DOMAIN:-iot.taikishaindia.com}` and comment out `SITE_DOMAIN: localhost`.
+   - Under `web.ports`: comment out the `LOCAL` ports (`8080:80`, `5180:443`) and uncomment the `CLOUD / PRODUCTION` ports (`80:80`, `443:443`, `443:443/udp`).
+   - Under `web.volumes`: comment out the local `.certs` bind mount (`./.certs:/etc/caddy/certs:ro`).
+4. **Configure Production `.env`:**
+   ```dotenv
+   APP_ENV=production
+   SITE_DOMAIN=iot.taikishaindia.com
+   ACME_EMAIL=contact@taikishaindia.com
+   ALLOWED_ORIGINS=https://iot.taikishaindia.com
+   TRUSTED_HOSTS=iot.taikishaindia.com,backend,localhost,127.0.0.1
+   EMAIL_DRY_RUN=false
+   SMTP_HOST=smtp.office365.com
+   SMTP_PORT=587
+   SMTP_USE_TLS=true
+   SMTP_USER=noreply@taikishaindia.com
+   SMTP_PASSWORD=<app-password-or-secret>
+   SMTP_FROM=noreply@taikishaindia.com
+   CONTACT_RECIPIENT=iot-team@taikishaindia.com
    ```
-2. **CI (`ci.yml`):** Automatically runs `npm ci`, `npm run type-check`, `npm run build`, `ruff check`, and `pytest -v` on every push and pull request.
-3. **GitHub Pages Preview (`deploy-pages.yml`):**
-   - In GitHub Repository **Settings → Pages**, set **Source** to **GitHub Actions**.
-   - Run **Actions → Deploy GitHub Pages Preview → Run workflow** (or push to `main`).
-   - Builds automatically with `VITE_BASE_PATH=/Taikisha-IoT-website/` and `VITE_ROUTER_MODE=hash`.
-   - When no live backend URL is configured (`VITE_API_BASE_URL` unset), the Connect form detects static hosting gracefully and offers a pre-filled `mailto:` executive fallback.
-   - To connect GitHub Pages to a cloud-hosted backend, set repository variable `VITE_API_BASE_URL` (e.g., `https://api.iot.taikishaindia.com`) and include `https://anshul-ch.github.io` in backend `CORS_ORIGINS`.
+   > **`TRUSTED_HOSTS`:** Security allowlist enforced by FastAPI's `TrustedHostMiddleware` to block HTTP Host Header Injection. Keep `backend`, `localhost`, and `127.0.0.1` alongside your public domain so Caddy proxying and Docker healthchecks succeed.
+5. **Prepare Log Directories (Linux Cloud Hosts) & Deploy:**
+   ```bash
+   mkdir -p logs/backend logs/caddy && chmod -R 775 logs
+   docker compose up -d --build
+   ```
 
 ---
 
-## Stage 3 — Unified Docker Compose (Local & Cloud Production)
+## 4. Logging & Debugging
 
-This repository uses a **single** `docker-compose.yml` and a **single** `deploy/Caddyfile` with clearly marked **LOCAL** (active by default) and **CLOUD / PRODUCTION** (commented out) blocks.
+All application and edge logs are centralized in a single gitignored `logs/` folder with automatic rotation and zero duplicate noise (duplicate `uvicorn.access` lines are silenced and healthy `200` `/api/health` probes are logged at `DEBUG` only).
 
-### Local Laptop Docker (Active by Default)
-1. Generate the 10-year Local Root CA & 825-day TLS cert once:
-   ```bash
-   python deploy/scripts/generate_local_ca.py
-   ```
-2. Build and launch the 2-container stack (`web` Caddy + baked SPA, `backend` FastAPI on private `backend:8000`):
-   ```bash
-   docker compose up -d --build
-   ```
-3. Open:
-   - **`https://localhost:5180/cert-setup`** (or **`https://localhost:5180/cert`**) → Download & import `taikisha-local-ca.crt` into Chrome/Edge/Firefox Trusted Root Authorities
-   - **`https://localhost:5180`** (and **`https://localhost`**) → Production-built SPA + `/api/*` proxy over HTTPS
+### Log Files & Rotation
+| File | Contents | Format & Rotation |
+| --- | --- | --- |
+| `logs/backend/app.log` | All backend `INFO+` events (requests, startup, inquiries, email audit) | Standard NDJSON · 10 MB × 5 files |
+| `logs/backend/error.log` | **Only `WARNING`, `ERROR`, and `CRITICAL`** events (with redacted tracebacks) | Standard NDJSON · 10 MB × 5 files |
+| `logs/caddy/access.log` | Caddy HTTPS edge access logs | Structured JSON · 10 MB × 5 files (7-day retention) |
+| Docker container stdout | Capped via `json-file` driver (`max-size: 10m`, `max-file: 3`) | Dev readable / Prod NDJSON |
 
-### Cloud Production Docker (Automatic Let's Encrypt HTTPS)
-1. Point your DNS `A`/`AAAA` record (e.g. `iot.taikishaindia.com`) to your server's public IP with ports `80` and `443` open.
-2. In `docker-compose.yml` and `deploy/Caddyfile`, comment out the `LOCAL (ACTIVE)` lines and uncomment the `CLOUD / PRODUCTION` lines.
-3. Configure `.env` with `APP_ENV=production`, `EMAIL_DRY_RUN=false`, and SMTP credentials, then run:
-   ```bash
-   docker compose up -d --build
-   ```
-Caddy automatically provisions and renews Let's Encrypt TLS certificates, enforces strict CSP/HSTS headers, serves the baked SPA from `/srv`, and reverse-proxies `/api/*` to the non-root FastAPI container.
+### Standard Backend NDJSON Schema
+Every line in `logs/backend/app.log` and `logs/backend/error.log` follows a consistent, PII/secret-redacted JSON schema compatible with ELK, Loki, Datadog, and CloudWatch:
+```json
+{
+  "timestamp": "2026-12-15T11:14:50.933Z",
+  "level": "WARNING",
+  "service": "taikisha-iot-backend",
+  "env": "development",
+  "logger": "taikisha.iot.api",
+  "request_id": "e2df4aef-f900-4b9a-96bf-4fd5ce408919",
+  "method": "GET",
+  "path": "/api/nonexistent",
+  "status_code": 404,
+  "duration_ms": 0.23,
+  "client_ip": "172.18.0.1",
+  "message": "HTTP request completed",
+  "event_type": "http_request"
+}
+```
+- **End-to-end request correlation:** Every API response returns an `X-Request-ID` header matching `request_id` in the logs.
+- **Secret & PII redaction:** Passwords, tokens, raw email bodies, and full sender email addresses are automatically stripped/redacted (only `email_domain` is logged).
 
-### Cloud PaaS (Azure App Service / Render / Railway)
-- **Backend:** Deploy `deploy/backend.Dockerfile`; Uvicorn automatically binds to `0.0.0.0:$PORT` with `--proxy-headers`.
+### Quick Debug Commands
+```powershell
+# View only warnings & errors (fastest way to spot issues)
+Get-Content logs\backend\error.log -Tail 30
+
+# Trace a specific X-Request-ID across backend logs
+Select-String -Path logs\backend\app.log -Pattern "<request_id>"
+
+# Tail Caddy edge access logs
+Get-Content logs\caddy\access.log -Tail 20
+```
+
+---
+
+## 5. GitHub Pages Preview & CI
+
+- **CI (`.github/workflows/ci.yml`):** Automatically runs `npm ci`, `npm run type-check`, `npm run build`, `ruff check`, and `pytest -v` on every push and pull request.
+- **GitHub Pages (`.github/workflows/deploy-pages.yml`):**
+  1. In GitHub **Settings → Pages**, set **Source** to **GitHub Actions**.
+  2. Builds automatically with `VITE_BASE_PATH=/Taikisha-IoT-website/` and `VITE_ROUTER_MODE=hash`.
+  3. Without a backend URL (`VITE_API_BASE_URL` unset), the Contact form gracefully falls back to a pre-filled `mailto:` link.
+  4. To connect GitHub Pages to a cloud-hosted backend, set repository variable `VITE_API_BASE_URL=https://<your-backend-host>` and uncomment the `GITHUB PAGES API ONLY` `CORS_ORIGINS` line in `docker-compose.yml`.
+
+---
+
+## 6. Cloud PaaS Split Deployment (Azure App Service / Render / Railway)
+
+If deploying frontend and backend separately instead of using Docker Compose:
+- **Backend:** Deploy `deploy/backend.Dockerfile`; Uvicorn binds to `0.0.0.0:$PORT` with `--proxy-headers`.
 - **Frontend:** Build `frontend/` with `VITE_API_BASE_URL=https://<your-backend-host>`, `VITE_BASE_PATH=/`, and `VITE_ROUTER_MODE=history`.
 
 ---
 
-## SMTP Configuration Guide
+## 7. SMTP Email Configuration Guide
 
 | Provider | `SMTP_HOST` | `SMTP_PORT` | `SMTP_USE_TLS` | Notes |
 | --- | --- | --- | --- | --- |
 | Microsoft 365 | `smtp.office365.com` | `587` | `true` | Uses STARTTLS; enable Authenticated SMTP on mailbox |
-| Google Workspace | `smtp.gmail.com` | `587` (or `465`) | `true` | Use an App Password (`587` = STARTTLS, `465` = implicit TLS) |
+| Google Workspace | `smtp.gmail.com` | `587` (or `465`) | `true` | Use a 16-char App Password (`587` = STARTTLS, `465` = implicit TLS) |
 | Custom Relay | `mail.company.com` | `587` / `465` | `true` | 10-second async timeout with structured `email_sent` / `email_failed` logs |
 
 ---
 
-## Drop-In Brand Logos & 3D `.glb` Model
+## 8. Brand Assets & 3D `.glb` Model Drop-In Guide
 
-### Official Taikisha Logo PNGs
-Official transparent PNG logo assets live inside `frontend/public/assets/logos/`:
-- `frontend/public/assets/logos/taikisha-blue-black.png` — Light Mode header
-- `frontend/public/assets/logos/taikisha-blue-white.png` — Dark Mode header & `#060B16` footer
+- **Official Taikisha Logos (`frontend/public/assets/logos/`):**
+  - `taikisha-blue-black.png` — Light surfaces / header
+  - `taikisha-blue-white.png` — Dark surfaces / hero / footer
+- **Custom XR Plant Interior Model:** Drop a Draco-compressed or standard `.glb` at `frontend/public/models/plant-interior.glb`. `XrInterior3D.vue` decodes it via local `public/draco/` WASM decoders (zero CDN calls) and falls back cleanly to the procedural 3D factory hall if absent.
 
-`BrandLogo.vue` automatically loads from `${import.meta.env.BASE_URL}assets/logos/` and switches cleanly between Light and Dark themes.
+---
 
-### Custom XR Plant Interior `.glb`
-Drop a Draco-compressed or standard glTF binary model at:
-- `frontend/public/models/plant-interior.glb`
+## 9. Troubleshooting Quick Reference
 
-`XrInterior3D.vue` automatically checks for `plant-interior.glb` and decodes it via the local `public/draco/` WASM decoders (zero external CDN requests). If the file is not present, it renders the built-in procedural Three.js interior factory hall with zero console errors.
+- **Windows port `80` already in use:** Windows System (`HTTP.sys`, PID 4) reserves port `80` by default. `docker-compose.yml` maps `8080:80` locally while exposing HTTPS on `443` and `5180`.
+- **Regenerating local certificates (e.g. after switching Wi-Fi / LAN IP):**
+  ```bash
+  python deploy/scripts/generate_local_ca.py --force --trust
+  docker compose restart web
+  ```
+- **Certificate trust error on `https://localhost:5180`:** Run `python deploy/scripts/generate_local_ca.py --trust` and restart Chrome/Edge.
