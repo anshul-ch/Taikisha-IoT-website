@@ -22,15 +22,14 @@ IOT-website/
 │   ├── Caddyfile                       # Single unified Caddyfile (LOCAL active; CLOUD commented)
 │   ├── frontend.Dockerfile             # 2-stage Node 20 -> Caddy 2 with baked SPA
 │   ├── backend.Dockerfile              # Multi-stage Python 3.11-slim, non-root appuser
-│   └── scripts/
-│       └── generate_local_ca.py        # Generates & trusts 10-year Local Root CA + 825-day TLS cert (.certs/)
-├── logs/                               # Unified gitignored runtime logs (created automatically)
-│   ├── backend/
-│   │   ├── app.log                     # Backend INFO+ structured NDJSON (10 MB x 5 rotation)
-│   │   └── error.log                   # Backend WARNING/ERROR/CRITICAL NDJSON (instant debugging)
-│   └── caddy/
-│       └── access.log                  # Caddy edge JSON access logs (10 MB x 5, 7-day retention)
+│   ├── scripts/
+│   │   └── generate_local_ca.py        # Generates & trusts 10-year Local Root CA + 825-day TLS cert (.certs/)
+│   └── logs/                           # Caddy edge logs (gitignored, created automatically)
+│       └── caddy-access.log            # HTTPS edge access & proxy logs (10 MB x 5, 7-day retention)
 ├── backend/                            # FastAPI API, async SMTP service, structured logs, pytest
+│   └── logs/                           # Backend logs (gitignored, created automatically)
+│       ├── backend-app.log             # All INFO+ requests, lifecycle & email audit events (NDJSON)
+│       └── backend-errors.log          # Only WARNING / ERROR / CRITICAL events & tracebacks (NDJSON)
 └── frontend/                           # Vue 3 SPA, Three.js scenes, local Draco & font assets
 ```
 
@@ -137,7 +136,7 @@ In cloud production, **users never download or install any certificate**. Caddy 
    > **`TRUSTED_HOSTS`:** Security allowlist enforced by FastAPI's `TrustedHostMiddleware` to block HTTP Host Header Injection. Keep `backend`, `localhost`, and `127.0.0.1` alongside your public domain so Caddy proxying and Docker healthchecks succeed.
 5. **Prepare Log Directories (Linux Cloud Hosts) & Deploy:**
    ```bash
-   mkdir -p logs/backend logs/caddy && chmod -R 775 logs
+   mkdir -p backend/logs deploy/logs && chmod -R 775 backend/logs deploy/logs
    docker compose up -d --build
    ```
 
@@ -145,18 +144,18 @@ In cloud production, **users never download or install any certificate**. Caddy 
 
 ## 4. Logging & Debugging
 
-All application and edge logs are centralized in a single gitignored `logs/` folder with automatic rotation and zero duplicate noise (duplicate `uvicorn.access` lines are silenced and healthy `200` `/api/health` probes are logged at `DEBUG` only).
+Each service stores its logs inside its own parent folder (`backend/logs/` and `deploy/logs/`, both gitignored) with descriptive file names, automatic rotation, and zero duplicate noise (duplicate `uvicorn.access` lines are silenced and healthy `200` `/api/health` probes log at `DEBUG` only).
 
-### Log Files & Rotation
-| File | Contents | Format & Rotation |
-| --- | --- | --- |
-| `logs/backend/app.log` | All backend `INFO+` events (requests, startup, inquiries, email audit) | Standard NDJSON · 10 MB × 5 files |
-| `logs/backend/error.log` | **Only `WARNING`, `ERROR`, and `CRITICAL`** events (with redacted tracebacks) | Standard NDJSON · 10 MB × 5 files |
-| `logs/caddy/access.log` | Caddy HTTPS edge access logs | Structured JSON · 10 MB × 5 files (7-day retention) |
-| Docker container stdout | Capped via `json-file` driver (`max-size: 10m`, `max-file: 3`) | Dev readable / Prod NDJSON |
+### Log Files, Locations & What They Do
+| File Path | Component | What It Records | Format & Rotation |
+| --- | --- | --- | --- |
+| `backend/logs/backend-app.log` | FastAPI Backend | All `INFO+` events: API request audit (`http_request`), startup/shutdown lifecycle, inquiry submissions, and email delivery status | Standard NDJSON · 10 MB × 5 files |
+| `backend/logs/backend-errors.log` | FastAPI Backend | **Only `WARNING`, `ERROR`, and `CRITICAL`** events (4xx/5xx responses, validation failures, rate limits, SMTP errors, unhandled exceptions with redacted tracebacks) | Standard NDJSON · 10 MB × 5 files |
+| `deploy/logs/caddy-access.log` | Caddy Edge Proxy | Every incoming HTTPS edge request, TLS handshake metadata, status code, upstream latency, and `/api/*` proxy routing | Structured JSON · 10 MB × 5 files (7-day retention) |
+| Docker container stdout | Both Containers | Capped container console output via Docker `json-file` driver (`max-size: 10m`, `max-file: 3`) | Dev readable / Prod NDJSON |
 
 ### Standard Backend NDJSON Schema
-Every line in `logs/backend/app.log` and `logs/backend/error.log` follows a consistent, PII/secret-redacted JSON schema compatible with ELK, Loki, Datadog, and CloudWatch:
+Every line in `backend/logs/backend-app.log` and `backend/logs/backend-errors.log` follows a consistent, PII/secret-redacted JSON schema compatible with ELK, Loki, Datadog, and CloudWatch:
 ```json
 {
   "timestamp": "2026-12-15T11:14:50.933Z",
@@ -179,14 +178,14 @@ Every line in `logs/backend/app.log` and `logs/backend/error.log` follows a cons
 
 ### Quick Debug Commands
 ```powershell
-# View only warnings & errors (fastest way to spot issues)
-Get-Content logs\backend\error.log -Tail 30
+# View only warnings & errors (fastest way to spot backend issues)
+Get-Content backend\logs\backend-errors.log -Tail 30
 
 # Trace a specific X-Request-ID across backend logs
-Select-String -Path logs\backend\app.log -Pattern "<request_id>"
+Select-String -Path backend\logs\backend-app.log -Pattern "<request_id>"
 
-# Tail Caddy edge access logs
-Get-Content logs\caddy\access.log -Tail 20
+# Tail Caddy HTTPS edge access logs
+Get-Content deploy\logs\caddy-access.log -Tail 20
 ```
 
 ---

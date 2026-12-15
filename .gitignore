@@ -31,6 +31,7 @@ htmlcov/
 # Logs
 logs/
 backend/logs/
+deploy/logs/
 *.log
 
 # OS & Editors

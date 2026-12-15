@@ -28,7 +28,7 @@ services:
 
       # --- SHARED SETTINGS ---
       APP_LOG_LEVEL: ${APP_LOG_LEVEL:-INFO}
-      LOG_FILE_PATH: /app/logs/app.log
+      LOG_FILE_PATH: /app/logs/backend-app.log
       PORT: ${PORT:-8000}
       RATE_LIMIT_MAX_REQUESTS: ${RATE_LIMIT_MAX_REQUESTS:-5}
       RATE_LIMIT_WINDOW_SECONDS: ${RATE_LIMIT_WINDOW_SECONDS:-3600}
@@ -43,7 +43,7 @@ services:
       INQUIRY_RECIPIENT_EMAIL: ${CONTACT_RECIPIENT:-${INQUIRY_RECIPIENT_EMAIL:-contact@taikishaindia.com}}
       EMAIL_DRY_RUN: ${EMAIL_DRY_RUN:-true}
     volumes:
-      - ./logs/backend:/app/logs
+      - ./backend/logs:/app/logs
     logging:
       driver: json-file
       options:
@@ -104,7 +104,7 @@ services:
     volumes:
       - caddy_data:/data
       - caddy_config:/config
-      - ./logs/caddy:/var/log/caddy
+      - ./deploy/logs:/var/log/caddy
       # --- LOCAL (ACTIVE: mounts long-lived local Root CA + 825-day cert) ---
       # Comment out this line when deploying to CLOUD (Caddy uses Let's Encrypt automatically).
       - ./.certs:/etc/caddy/certs:ro

@@ -212,7 +212,7 @@ def configure_logging(
     if log_file is not None:
         try:
             log_file.parent.mkdir(parents=True, exist_ok=True)
-            error_log_file = log_file.with_name("error.log")
+            error_log_file = log_file.with_name("backend-errors.log")
             handlers["rotating_file"] = {
                 "class": "logging.handlers.RotatingFileHandler",
                 "filename": str(log_file),
