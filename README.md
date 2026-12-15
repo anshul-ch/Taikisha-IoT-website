@@ -35,7 +35,7 @@ cp .env.example .env
 ```
 `EMAIL_DRY_RUN=true` is enabled by default so contact form submissions validate, generate a `reference_id` (e.g. `TKS-2026-8F4A`), and log structured JSON events without requiring SMTP credentials.
 
-### 2. Start Backend (`http://127.0.0.1:8000`)
+### 2. Start Backend (Internal Loopback `127.0.0.1:8001` behind Caddy `https://localhost:8000`)
 ```bash
 cd backend
 python -m venv .venv
@@ -46,7 +46,7 @@ python -m venv .venv
 # source .venv/bin/activate
 
 pip install -r requirements.txt
-uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8001 --proxy-headers --forwarded-allow-ips="127.0.0.1"
 ```
 
 Run backend checks:
@@ -56,13 +56,22 @@ ruff check app tests
 pytest -v
 ```
 
-### 3. Start Frontend (`http://localhost:5173`)
+### 3. Start Frontend (Internal Loopback `127.0.0.1:5181` behind Caddy `https://localhost:5180`)
 ```bash
 cd frontend
 npm install          # Automatically runs scripts/copy-draco.mjs -> public/draco/
 npm run dev
 ```
-Vite proxies `/api/*` directly to `http://127.0.0.1:8000`.
+
+### 4. Generate Local Root CA (Once) & Start Caddy HTTPS Reverse Proxy
+```bash
+python deploy/scripts/generate_local_ca.py
+caddy run --config deploy/Caddyfile.local
+```
+`generate_local_ca.py` creates a 10-year Local Root CA and an 825-day server certificate in `.certs/` (gitignored). Caddy enforces the exact same security headers (`HSTS`, `CSP`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`) as cloud production (`deploy/Caddyfile`), and exposes:
+- **`https://localhost:5180/cert-setup`** (and **`https://localhost:5180/cert`**) → Download `taikisha-local-ca.crt` to import into Chrome/Edge/Firefox Trusted Root Authorities (without it, HSTS blocks HTTPS; once imported, HTTPS works cleanly)
+- **`https://localhost:5180`** (and **`https://localhost`**) → Frontend SPA + `/api/*` proxy
+- **`https://localhost:8000`** → Direct HTTPS Backend API
 
 Verify frontend build:
 ```bash

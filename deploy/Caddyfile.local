@@ -1,0 +1,94 @@
+# Local Development Caddyfile — mirrors production deploy/Caddyfile security edge
+# Uses a long-lived 10-year Local Root CA + 825-day Server Certificate (.certs/localhost.crt).
+#
+# URLs:
+#   - https://localhost:5180/cert-setup  (One-click Root CA download & Chrome/browser import steps)
+#   - https://localhost:5180/cert        (Direct download of taikisha-local-ca.crt)
+#   - https://localhost:5180             (Frontend + /api/* proxy — HSTS enforced)
+#   - https://localhost                  (Cloud-identical port 443 Frontend + /api/* proxy)
+#   - https://localhost:8000             (Direct HTTPS Backend API)
+#
+# Internal loopback upstreams: Vite on 127.0.0.1:5181, FastAPI on 127.0.0.1:8001.
+{
+	http_port 8080
+	https_port 443
+	auto_https disable_redirects
+}
+
+(local_security_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' wss: blob: data:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests;"
+		-Server
+	}
+}
+
+https://localhost, https://127.0.0.1, https://localhost:5180, https://127.0.0.1:5180 {
+	tls .certs/localhost.crt .certs/localhost.key
+	encode zstd gzip
+	import local_security_headers
+
+	# Direct Root CA download on the frontend port (/cert and /cert/taikisha-local-ca.crt)
+	handle /cert {
+		header Content-Type "application/x-x509-ca-cert"
+		header Content-Disposition "attachment; filename=\"taikisha-local-ca.crt\""
+		header Cache-Control "no-store"
+		rewrite * /taikisha-local-ca.crt
+		root * .certs
+		file_server
+	}
+
+	handle /cert/taikisha-local-ca.crt {
+		header Content-Type "application/x-x509-ca-cert"
+		header Content-Disposition "attachment; filename=\"taikisha-local-ca.crt\""
+		header Cache-Control "no-store"
+		rewrite * /taikisha-local-ca.crt
+		root * .certs
+		file_server
+	}
+
+	# Browser certificate setup & import guide on the frontend port (/cert-setup)
+	handle /cert-setup {
+		header Content-Type "text/html; charset=utf-8"
+		header Cache-Control "no-store"
+		rewrite * /cert-setup.html
+		root * deploy
+		file_server
+	}
+
+	handle /cert-setup/ {
+		header Content-Type "text/html; charset=utf-8"
+		header Cache-Control "no-store"
+		rewrite * /cert-setup.html
+		root * deploy
+		file_server
+	}
+
+	# Reverse proxy API traffic to local FastAPI backend (loopback upstream 8001)
+	handle /api/* {
+		reverse_proxy 127.0.0.1:8001 {
+			header_up X-Real-IP {remote_host}
+		}
+	}
+
+	# Reverse proxy SPA & HMR WebSockets to local Vite dev server (loopback upstream 5181)
+	handle {
+		reverse_proxy 127.0.0.1:5181 {
+			header_up X-Real-IP {remote_host}
+		}
+	}
+}
+
+https://localhost:8000, https://127.0.0.1:8000 {
+	tls .certs/localhost.crt .certs/localhost.key
+	encode zstd gzip
+	import local_security_headers
+
+	reverse_proxy 127.0.0.1:8001 {
+		header_up X-Real-IP {remote_host}
+	}
+}

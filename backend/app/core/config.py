@@ -48,7 +48,9 @@ class Settings(BaseSettings):
     # Security
     cors_origins: str = Field(
         default=(
-            "http://localhost:5180,http://127.0.0.1:5180,"
+            "https://localhost:5180,https://127.0.0.1:5180,"
+            "https://localhost,https://127.0.0.1,"
+            "https://localhost:8443,https://127.0.0.1:8443,"
             "https://anshul-ch.github.io,https://iot.taikishaindia.com"
         ),
         validation_alias=AliasChoices("ALLOWED_ORIGINS", "CORS_ORIGINS"),

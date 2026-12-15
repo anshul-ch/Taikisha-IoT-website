@@ -11,7 +11,7 @@ services:
       APP_LOG_LEVEL: ${APP_LOG_LEVEL:-INFO}
       PORT: ${PORT:-8000}
       LOG_FILE_PATH: ${LOG_FILE_PATH:-logs/app.log}
-      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-${CORS_ORIGINS:-https://iot.taikishaindia.com,http://localhost}}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-${CORS_ORIGINS:-https://iot.taikishaindia.com,https://localhost}}
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-${TRUSTED_HOSTS:-localhost,127.0.0.1,backend,iot.taikishaindia.com}}
       RATE_LIMIT_MAX_REQUESTS: ${RATE_LIMIT_MAX_REQUESTS:-5}
       RATE_LIMIT_WINDOW_SECONDS: ${RATE_LIMIT_WINDOW_SECONDS:-900}
